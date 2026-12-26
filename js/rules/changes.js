@@ -1,0 +1,66 @@
+// 일정 등록, 수정, 삭제. 받은 데이터는 바꾸지 않고 새 데이터를 돌려준다.
+
+import { undoComplete } from './completion.js';
+import { createItem } from './items.js';
+
+const notFound = () => ({ ok: false, error: { code: 'not-found', message: '일정을 찾을 수 없습니다.' } });
+
+function sameRepeat(a, b) {
+  return Boolean(a && b) && a.kind === b.kind && a.months === b.months;
+}
+
+/**
+ * 입력값으로 일정을 만든다. previous가 있으면 id와 완료 상태를 이어받는다.
+ * 기한과 반복이 그대로면 원래 기준일을 지키고, 하나라도 바뀌면 새 기한이 기준일이 된다.
+ */
+export function buildItem(fields, previous = null) {
+  if (!previous) return createItem(fields);
+  const item = {
+    ...createItem(fields, previous.id),
+    completedAt: previous.completedAt,
+    nextId: previous.nextId,
+  };
+  if (item.dueDate === previous.dueDate && sameRepeat(item.repeat, previous.repeat)) {
+    item.repeat.anchorDate = previous.repeat.anchorDate;
+  }
+  return item;
+}
+
+export function addItem(data, item) {
+  return { ok: true, data: { ...data, items: [...data.items, item] } };
+}
+
+export function updateItem(data, id, fields) {
+  const previous = data.items.find((item) => item.id === id);
+  if (!previous) return notFound();
+  const changed = buildItem(fields, previous);
+  return { ok: true, data: { ...data, items: data.items.map((item) => (item.id === id ? changed : item)) } };
+}
+
+/** 되돌릴 수 있도록 지운 일정과 자리를 함께 돌려준다. */
+export function removeItem(data, id) {
+  const index = data.items.findIndex((item) => item.id === id);
+  if (index < 0) return notFound();
+  return { ok: true, data: { ...data, items: data.items.toSpliced(index, 1) }, removed: data.items[index], index };
+}
+
+/** 지운 일정을 원래 자리에 돌려놓는다. 이미 있으면 그대로 둔다. */
+export function restoreItem(data, item, index) {
+  if (data.items.some((candidate) => candidate.id === item.id)) return { ok: true, changed: false, data };
+  return { ok: true, data: { ...data, items: data.items.toSpliced(index, 0, item) } };
+}
+
+/**
+ * 완료를 취소하고, 완료 직후 이어서 등록한 일정(added)도 지운다.
+ * 그 일정이 그 사이에 바뀌었으면 지우지 않고 notice로 알린다.
+ */
+export function undoCompleteAndAdded(data, id, added) {
+  const result = undoComplete(data, id);
+  if (!result.ok || !added) return result;
+  const current = result.data.items.find((item) => item.id === added.id);
+  if (!current) return result;
+  if (JSON.stringify(current) !== JSON.stringify(added)) {
+    return { ...result, notice: { code: 'added-edited', message: '이어서 등록한 일정은 내용이 바뀌어 지우지 않았습니다.' } };
+  }
+  return { ...result, data: removeItem(result.data, added.id).data };
+}

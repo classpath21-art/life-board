@@ -1,0 +1,53 @@
+// 입력칸의 글자를 검사해 일정 값으로 바꾼다.
+
+import { isValidDate, medicineEndDate } from './dates.js';
+
+const TITLE_MESSAGE = '이름을 입력해 주세요.';
+const DUE_MESSAGE = { payment: '납부일을 골라 주세요.', visit: '방문일을 골라 주세요.' };
+
+function parseInteger(text) {
+  return /^\d+$/.test(text) ? Number(text) : NaN;
+}
+
+/**
+ * 성공: { ok: true, fields }, 실패: { ok: false, errors: { 칸 이름: 쉬운 설명 } }
+ * timeIncomplete는 시간 칸을 일부만 채운 경우다. 비운 것과 구분해 알린다.
+ */
+export function parseForm(values) {
+  const { type } = values;
+  if (!['payment', 'visit', 'medicine'].includes(type)) return { ok: false, errors: { type: '종류를 골라 주세요.' } };
+
+  const errors = {};
+  const fields = { type, title: values.title.trim(), sensitive: values.sensitive, memo: values.memo };
+  if (!fields.title) errors.title = TITLE_MESSAGE;
+
+  if (type === 'medicine') {
+    fields.startDate = values.startDate;
+    fields.days = parseInteger(values.days.trim());
+    const validStart = isValidDate(fields.startDate);
+    if (!validStart) errors.startDate = '시작일을 골라 주세요.';
+    if (!(fields.days >= 1)) errors.days = '처방 일수는 1 이상의 숫자로 입력해 주세요.';
+    else if (!Number.isSafeInteger(fields.days) || (validStart && !medicineEndDate(fields.startDate, fields.days))) {
+      errors.days = '처방 일수가 너무 큽니다.';
+    }
+  } else {
+    fields.dueDate = values.dueDate;
+    if (!isValidDate(fields.dueDate)) errors.dueDate = DUE_MESSAGE[type];
+    if (type === 'payment') {
+      const amount = values.amount.replace(/[,\s]/g, '').replace(/원$/, '');
+      fields.amount = amount === '' ? null : parseInteger(amount);
+      if (Number.isNaN(fields.amount)) errors.amount = '금액은 숫자만 입력해 주세요.';
+      else if (fields.amount !== null && !Number.isSafeInteger(fields.amount)) errors.amount = '금액이 너무 큽니다.';
+    } else {
+      fields.time = values.time === '' ? null : values.time;
+      if (values.timeIncomplete) errors.time = '시간을 끝까지 입력하거나 비워 주세요.';
+    }
+    fields.repeat = values.repeat === 'none' ? null : { kind: values.repeat };
+    if (values.repeat === 'everyNMonths') {
+      fields.repeat.months = parseInteger(values.months.trim());
+      if (!(fields.repeat.months >= 1)) errors.months = '개월 수는 1 이상의 숫자로 입력해 주세요.';
+      else if (!Number.isSafeInteger(fields.repeat.months)) errors.months = '개월 수가 너무 큽니다.';
+    }
+  }
+  return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, fields };
+}

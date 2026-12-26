@@ -1,0 +1,36 @@
+// 현황판과 전체 화면에 보일 일정을 고르고 순서를 정한다.
+
+import { classifyDueDate } from './dates.js';
+
+function compareText(a, b) {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
+// 급한 순서: 기한, 시간(없으면 뒤), 이름.
+function byUrgency(a, b) {
+  return compareText(a.dueDate, b.dueDate)
+    || compareText(a.time ?? '99', b.time ?? '99')
+    || compareText(a.title, b.title);
+}
+
+/** 미완료 일정을 기한 구분별로 묶는다. 각 묶음은 급한 순서다. */
+export function groupPending(items, today) {
+  const groups = { overdue: [], today: [], within7: [], within30: [], later: [] };
+  for (const item of items.filter((candidate) => candidate.completedAt === null).sort(byUrgency)) {
+    groups[classifyDueDate(item.dueDate, today)].push(item);
+  }
+  return groups;
+}
+
+/** 미완료는 급한 순서, 완료 이력은 최근에 완료한 순서. type이 'all'이면 모든 종류. */
+export function filterItems(items, { completed, type, query }) {
+  const needle = query.trim().normalize('NFC').toLowerCase();
+  return items
+    .filter((item) => (item.completedAt !== null) === completed
+      && (type === 'all' || item.type === type)
+      && item.title.normalize('NFC').toLowerCase().includes(needle))
+    .sort(completed
+      ? (a, b) => compareText(b.completedAt, a.completedAt) || byUrgency(b, a)
+      : byUrgency);
+}
