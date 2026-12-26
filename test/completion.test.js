@@ -6,7 +6,7 @@ import { createItem, validateData } from '../js/rules/items.js';
 const today = '2027-06-15';
 
 function dataWith(...items) {
-  return { schemaVersion: 2, items };
+  return { schemaVersion: 3, clinics: [{ id: 'c', name: '가짜 의원', phone: '02-000-0000', address: '가짜 주소', memo: '', sensitive: false }], items };
 }
 
 function monthly(dueDate = '2027-01-31') {
@@ -48,7 +48,7 @@ test('두 번 완료해도 다음 회차는 하나다', () => {
 });
 
 test('반복이 없는 일정과 약은 다음 회차를 만들지 않는다', () => {
-  const visit = createItem({ type: 'visit', title: '가짜 방문', dueDate: today, time: '09:30' }, 'v');
+  const visit = createItem({ type: 'visit', title: '가짜 방문', clinicId: 'c', dueDate: today, time: '09:30' }, 'v');
   const medicine = createItem({ type: 'medicine', title: '가짜 약', startDate: today, days: 3 }, 'm');
   let { data } = complete(dataWith(visit, medicine), 'v');
   ({ data } = complete(data, 'm'));

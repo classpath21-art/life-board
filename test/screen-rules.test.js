@@ -9,7 +9,7 @@ import { filterItems, groupPending } from '../js/rules/lists.js';
 
 const blank = {
   type: 'payment', title: '가짜', dueDate: '2027-01-31', amount: '', time: '', timeIncomplete: false,
-  startDate: '', days: '', repeat: 'none', months: '', sensitive: false, memo: '',
+  startDate: '', days: '', clinicId: 'c', repeat: 'none', months: '', sensitive: false, memo: '',
 };
 const errorsOf = (values) => parseForm({ ...blank, ...values }).errors;
 
@@ -52,7 +52,7 @@ test('수정: 기한과 반복이 그대로면 원래 기준일을 지킨다', (
     ...createItem({ type: 'payment', title: '가짜', dueDate: '2027-02-28', repeat: { kind: 'monthly', anchorDate: '2027-01-31' } }, 'a'),
     completedAt: '2027-02-28', nextId: 'b',
   };
-  const data = { schemaVersion: 2, items: [original] };
+  const data = { schemaVersion: 3, clinics: [], items: [original] };
   const edit = (values) => updateItem(data, 'a', parsed({ dueDate: '2027-02-28', repeat: 'monthly', ...values })).data.items[0];
   assert.deepEqual(edit({ title: '바꿈' }), { ...original, title: '바꿈' });
   assert.equal(edit({ dueDate: '2027-02-27' }).repeat.anchorDate, '2027-02-27');
@@ -62,8 +62,8 @@ test('수정: 기한과 반복이 그대로면 원래 기준일을 지킨다', (
 });
 
 test('삭제한 일정을 원래 자리로 되돌린다', () => {
-  const items = ['a', 'b', 'c'].map((id) => createItem({ type: 'visit', title: id, dueDate: '2027-01-01' }, id));
-  const data = { schemaVersion: 2, items };
+  const items = ['a', 'b', 'c'].map((id) => createItem({ type: 'visit', title: id, clinicId: 'c', dueDate: '2027-01-01' }, id));
+  const data = { schemaVersion: 3, clinics: [], items };
   const { data: after, removed, index } = removeItem(data, 'b');
   assert.deepEqual(after.items.map((item) => item.id), ['a', 'c']);
   assert.deepEqual(restoreItem(after, removed, index).data, data);
@@ -72,9 +72,9 @@ test('삭제한 일정을 원래 자리로 되돌린다', () => {
 });
 
 test('완료 취소는 이어서 등록한 일정도 지우되 바뀌었으면 남긴다', () => {
-  const visit = createItem({ type: 'visit', title: '가짜', dueDate: '2027-01-01' }, 'a');
-  const added = createItem({ type: 'visit', title: '가짜', dueDate: '2027-02-01' }, 'b');
-  const before = { schemaVersion: 2, items: [visit] };
+  const visit = createItem({ type: 'visit', title: '가짜', clinicId: 'c', dueDate: '2027-01-01' }, 'a');
+  const added = createItem({ type: 'visit', title: '가짜', clinicId: 'c', dueDate: '2027-02-01' }, 'b');
+  const before = { schemaVersion: 3, clinics: [], items: [visit] };
   const after = addItem(completeItem(before, 'a').data, added).data;
   assert.deepEqual(undoCompleteAndAdded(after, 'a', added).data, before);
   assert.equal(undoCompleteAndAdded(after, 'a', null).data.items.length, 2);
@@ -85,7 +85,7 @@ test('완료 취소는 이어서 등록한 일정도 지우되 바뀌었으면 �
 });
 
 test('목록은 급한 순서로 묶고 종류, 완료, 이름으로 고른다', () => {
-  const make = (id, dueDate, extra = {}) => ({ ...createItem({ type: 'visit', title: id, dueDate, time: extra.time }, id), ...extra });
+  const make = (id, dueDate, extra = {}) => ({ ...createItem({ type: 'visit', title: id, clinicId: 'c', dueDate, time: extra.time }, id), ...extra });
   const items = [
     make('늦음', '2027-01-20'), make('오후', '2027-01-10', { time: '15:00' }), make('시간없음', '2027-01-10', { time: null }),
     make('오전', '2027-01-10', { time: '09:00' }), make('지남', '2027-01-01'),
@@ -95,7 +95,7 @@ test('목록은 급한 순서로 묶고 종류, 완료, 이름으로 고른다',
   const groups = groupPending(items, '2027-01-10');
   assert.deepEqual(groups.today.map((item) => item.id), ['오전', '오후', '시간없음']);
   assert.deepEqual([groups.overdue.length, groups.within7.length, groups.within30.length, groups.later.length], [1, 0, 1, 1]);
-  const ids = (options) => filterItems(items, { completed: false, type: 'all', query: '', ...options }).map((item) => item.id);
+  const ids = (options) => filterItems(items, [], { completed: false, type: 'all', query: '', ...options }).map((item) => item.id);
   assert.deepEqual(ids({ completed: true }), ['완료2', '완료1']);
   assert.deepEqual(ids({ type: 'payment' }), ['Test']);
   assert.deepEqual(ids({ query: ' test ' }), ['Test']);

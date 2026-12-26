@@ -1,4 +1,4 @@
-// 설정 화면: 저장 상태, 백업과 복원, 안내, 전체 삭제.
+// 설정 화면: 저장 상태, 병원 관리, 백업과 복원, 안내, 전체 삭제.
 
 import { button, h } from './dom.js';
 import { formatFullDate } from './format.js';
@@ -30,13 +30,17 @@ export function createSettings({ load, loadLastBackup, actions }) {
     h('div', { class: 'settings' },
       status,
       h('section', { class: 'panel' },
+        h('h2', {}, '병원 관리'),
+        h('p', {}, '병원 이름, 전화번호, 주소를 한 번만 등록해 두고 방문과 약에서 고릅니다.'),
+        button('병원 관리 열기', actions.clinics)),
+      h('section', { class: 'panel' },
         h('h2', {}, '백업'),
         lastBackup,
-        h('p', {}, '모든 일정과 완료 이력을 파일 하나로 저장합니다. 암호화되지 않은 파일이니 안전한 곳에 보관해 주세요.'),
+        h('p', {}, '모든 일정, 완료 이력, 병원 정보를 파일 하나로 저장합니다. 암호화되지 않은 파일이니 안전한 곳에 보관해 주세요.'),
         exportButton),
       h('section', { class: 'panel' },
         h('h2', {}, '복원'),
-        h('p', {}, '백업 파일의 일정으로 전체를 바꿉니다. 지금 일정과 합치지 않습니다.'),
+        h('p', {}, '백업 파일의 일정과 병원으로 전체를 바꿉니다. 지금 내용과 합치지 않습니다.'),
         button('백업 파일에서 복원', () => picker.click()),
         picker,
         fileError),
@@ -46,7 +50,7 @@ export function createSettings({ load, loadLastBackup, actions }) {
         h('p', {}, '알림은 울리지 않습니다. 앱을 열어 현황판을 직접 확인해 주세요.')),
       h('section', { class: 'panel' },
         h('h2', {}, '전체 삭제'),
-        h('p', {}, '모든 일정과 직전 저장본을 지웁니다. 내려받은 백업 파일은 지워지지 않습니다.'),
+        h('p', {}, '모든 일정, 병원, 직전 저장본을 지웁니다. 내려받은 백업 파일은 지워지지 않습니다.'),
         button('전체 삭제', actions.clearAll, { class: 'danger' }))));
 
   function refresh() {
@@ -55,7 +59,7 @@ export function createSettings({ load, loadLastBackup, actions }) {
     status.replaceChildren(result.ok
       ? h('section', { class: 'panel' },
         h('h2', {}, '저장 상태'),
-        h('p', {}, `정상 · 일정 ${result.data.items.length}건`))
+        h('p', {}, `정상 · 일정 ${result.data.items.length}건 · 병원 ${result.data.clinics.length}곳`))
       : storageProblem(result, actions));
     lastBackup.textContent = `마지막 백업: ${date ? formatFullDate(date) : '없음'}`;
     exportButton.disabled = !result.ok;

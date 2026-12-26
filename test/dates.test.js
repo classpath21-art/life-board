@@ -94,7 +94,7 @@ test('이번 달 남은 납부액은 밀린 금액을 포함하고 완료, 다�
     pay('2026-12-20', 1), pay('2027-02-01', 10), pay('2027-02-28', 100), pay('2027-03-01', 1000),
     { ...pay('2027-02-10', 10000), completedAt: '2027-02-09' },
     pay('2027-02-15', undefined),
-    createItem({ type: 'visit', title: '가짜 방문', dueDate: '2027-02-15' }),
+    createItem({ type: 'visit', title: '가짜 방문', clinicId: 'c', dueDate: '2027-02-15' }),
   ];
   assert.equal(endOfMonth('2028-02-10'), '2028-02-29');
   assert.equal(remainingPaymentTotal(items, '2027-02-10'), 111);
