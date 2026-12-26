@@ -36,6 +36,7 @@ const FILES = [
   './js/ui/flow.js',
   './js/ui/form.js',
   './js/ui/format.js',
+  './js/ui/kind.js',
   './js/ui/list.js',
   './js/ui/period.js',
   './js/ui/problem.js',

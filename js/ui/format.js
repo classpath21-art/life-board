@@ -4,7 +4,6 @@ import { daysBetween, weekday } from '../rules/dates.js';
 
 export const TYPE_LABEL = { payment: '납부', visit: '병원', medicine: '약' };
 export const DUE_LABEL = { payment: '납부일', visit: '방문일', medicine: '소진일' };
-export const GROUP_LABEL = { overdue: '지남', today: '오늘', visits: '방문 예정', medicines: '복용 중인 약', payments: '납부 예정' };
 export const REPEAT_LABEL = { none: '없음', weekly: '매주', monthly: '매월', yearly: '매년', everyNMonths: 'N개월마다' };
 
 /** 완료 버튼과 완료한 뒤의 상태에 함께 쓴다. */
@@ -26,6 +25,13 @@ export function formatFullDate(date) {
 export function formatDate(date, today) {
   const full = formatFullDate(date);
   return date.slice(0, 4) === today.slice(0, 4) ? full.slice(full.indexOf(' ') + 1) : full;
+}
+
+/** 짧은 날짜. 연도가 헷갈릴 만큼 멀 때만 연도를 붙인다. */
+export function formatShortDate(date, today) {
+  const [year, month, day] = date.split('-').map(Number);
+  const text = `${month}월 ${day}일`;
+  return Math.abs(daysBetween(today, date)) > 300 ? `${year}년 ${text}` : text;
 }
 
 export function formatRelative(date, today) {

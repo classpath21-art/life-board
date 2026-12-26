@@ -31,20 +31,30 @@ const BOARD_GROUP = { visit: 'visits', medicine: 'medicines', payment: 'payments
 /**
  * 현황판의 묶음. 지난 일정과 오늘 일정은 종류와 상관없이 모으고, 그 뒤는 종류별로 나눈다.
  * 방문과 약은 날짜가 멀어도 보여주고, 납부는 30일보다 뒤이면 laterPayments에 건수만 센다.
- * within7은 1~7일 뒤 일정의 건수다. 각 묶음은 급한 순서다.
+ * 각 묶음은 급한 순서다.
  */
 export function groupBoard(items, today) {
   const groups = { overdue: [], today: [], visits: [], medicines: [], payments: [] };
   let laterPayments = 0;
-  let within7 = 0;
   for (const item of items.filter((candidate) => candidate.completedAt === null).sort(byUrgency)) {
     const due = classifyDueDate(item.dueDate, today);
-    if (due === 'within7') within7 += 1;
     if (due === 'overdue' || due === 'today') groups[due].push(item);
     else if (due === 'later' && item.type === 'payment') laterPayments += 1;
     else groups[BOARD_GROUP[item.type]].push(item);
   }
-  return { groups, laterPayments, within7 };
+  return { groups, laterPayments };
+}
+
+/**
+ * 현황판의 숫자. medicines는 복용 완료하지 않은 약에서 시작 전인 약을 뺀 수,
+ * clinics는 미완료 방문이 있거나 그 약을 처방한 병원의 수다.
+ */
+export function boardCounts(items, today) {
+  const pending = items.filter((item) => item.completedAt === null);
+  const medicines = pending.filter((item) => item.type === 'medicine' && item.startDate <= today);
+  const visits = pending.filter((item) => item.type === 'visit');
+  const clinicIds = new Set([...visits, ...medicines].map((item) => item.clinicId).filter((id) => id !== null));
+  return { clinics: clinicIds.size, medicines: medicines.length };
 }
 
 /** 같은 종류의 최근 등록. 이름과 병원이 같으면 가장 나중 것만 남긴다. */

@@ -6,6 +6,7 @@ import { buildFlow, flowPosition, inRange, medicineDay, monthStarts, pointDate }
 import { statusTag } from './card.js';
 import { h, svg } from './dom.js';
 import { TYPE_LABEL, formatDate, formatFullDate, formatRelative } from './format.js';
+import { kindHeading } from './kind.js';
 import { storageProblem } from './problem.js';
 
 const percent = (value) => `${value}%`;
@@ -93,10 +94,10 @@ export function createFlow({ load, actions }) {
     const { clinics, items } = result.data;
     const { medicines, visits, payments, range } = buildFlow(items, clinics, today);
     const sections = [
-      ['복용 중인 약', '진한 막대는 지난 기간, 연한 막대는 남은 기간입니다.', medicines.map((item) => medicineRow(item, clinics, range, today, actions))],
-      ['병원 방문', '●는 다녀온 방문, ○는 예정, 빨간 ○는 날짜가 지난 방문입니다.', visits.map((row) => pointRow(row, range, today, actions))],
-      ['납부', '●는 납부함, ○는 예정, 빨간 ○는 날짜가 지난 납부입니다.', payments.map((row) => pointRow(row, range, today, actions))],
-    ].filter(([, , rows]) => rows.length > 0);
+      ['visit', '병원 방문', '●는 다녀온 방문, ○는 예정, 빨간 ○는 날짜가 지난 방문입니다.', visits.map((row) => pointRow(row, range, today, actions))],
+      ['medicine', '복용 중인 약', '진한 막대는 지난 기간, 연한 막대는 남은 기간입니다.', medicines.map((item) => medicineRow(item, clinics, range, today, actions))],
+      ['payment', '납부', '●는 납부함, ○는 예정, 빨간 ○는 날짜가 지난 납부입니다.', payments.map((row) => pointRow(row, range, today, actions))],
+    ].filter(([, , , rows]) => rows.length > 0);
     if (sections.length === 0) {
       element.replaceChildren(header, h('p', { class: 'none' }, '진행 중인 일정이 없습니다.'));
       return;
@@ -108,8 +109,8 @@ export function createFlow({ load, actions }) {
           monthStarts(range).map((date) => line(flowPosition(range, date), 'flow-month')),
           line(flowPosition(range, today, 0.5), 'flow-now')),
         axis(range, today),
-        sections.map(([title, legend, rows]) => h('section', { class: 'flow-group' },
-          h('h2', {}, h('span', {}, title)),
+        sections.map(([type, title, legend, rows]) => h('section', { class: `flow-group kind-${type}` },
+          kindHeading(type, title),
           h('p', { class: 'flow-text hint' }, h('span', {}, legend)),
           h('ul', {}, rows)))));
   }
