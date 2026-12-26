@@ -2,16 +2,15 @@
 
 import { BACKUP_REMIND_DAYS, needsBackup } from '../rules/backup.js';
 import { remainingPaymentTotal, todayLocal } from '../rules/dates.js';
-import { groupPending } from '../rules/lists.js';
+import { groupBoard } from '../rules/lists.js';
 import { boardCard } from './card.js';
 import { button, h } from './dom.js';
 import { GROUP_LABEL, formatFullDate, formatMoney } from './format.js';
 import { storageProblem } from './problem.js';
 
-function goTo(group) {
-  const heading = document.getElementById(`group-${group}`);
-  heading.focus({ preventScroll: true });
-  heading.scrollIntoView({ block: 'start' });
+function goTo(target) {
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: 'start' });
 }
 
 export function createBoard({ load, loadLastBackup, actions }) {
@@ -28,7 +27,7 @@ export function createBoard({ load, loadLastBackup, actions }) {
       return;
     }
     const { clinics, items } = result.data;
-    const groups = groupPending(items, today);
+    const { groups, later, within7 } = groupBoard(items, today);
 
     const lastBackup = loadLastBackup();
     const reminder = needsBackup(items, lastBackup, today)
@@ -39,12 +38,17 @@ export function createBoard({ load, loadLastBackup, actions }) {
         button('설정에서 백업하기', actions.settings))
       : null;
 
+    const headings = Object.fromEntries(Object.entries(groups).map(([group, members]) => [group,
+      h('h2', { id: `group-${group}`, tabindex: '-1' }, `${GROUP_LABEL[group]} ${members.length}건`)]));
+    const countButton = (group, label, count, onclick) => h('button',
+      { type: 'button', class: `count ${group}`, onclick }, h('span', {}, label), h('strong', {}, `${count}건`));
+
     const summary = h('section', { class: 'summary', 'aria-label': '요약' },
       h('div', { class: 'counts' },
-        ['overdue', 'today', 'within7'].map((group) => h('button',
-          { type: 'button', class: `count ${group}`, onclick: () => goTo(group) },
-          h('span', {}, GROUP_LABEL[group]),
-          h('strong', {}, `${groups[group].length}건`)))),
+        countButton('overdue', GROUP_LABEL.overdue, groups.overdue.length, () => goTo(headings.overdue)),
+        countButton('today', GROUP_LABEL.today, groups.today.length, () => goTo(headings.today)),
+        // 종류별로 나뉘어 있으므로 가장 위의 7일 이내 카드로 간다.
+        countButton('within7', '7일 이내', within7, () => goTo(lists.querySelector('.card.within7') ?? headings.visits))),
       h('div', { class: 'total' },
         h('span', {}, '이번 달 남은 납부액'),
         h('strong', {}, formatMoney(remainingPaymentTotal(items, today)))),
@@ -56,11 +60,15 @@ export function createBoard({ load, loadLastBackup, actions }) {
           h('p', {}, '아직 등록한 일정이 없습니다.'),
           button('첫 일정 등록', actions.add, { class: 'primary' }))
         : null,
-      ['overdue', 'today', 'within7', 'within30'].map((group) => h('section', { class: 'group' },
-        h('h2', { id: `group-${group}`, tabindex: '-1' }, `${GROUP_LABEL[group]} ${groups[group].length}건`),
-        groups[group].length > 0
-          ? h('ul', { class: 'cards' }, groups[group].map((item) => boardCard(item, clinics, today, actions)))
-          : h('p', { class: 'none' }, '일정이 없습니다.'))));
+      Object.entries(groups).map(([group, members]) => h('section', { class: 'group' },
+        headings[group],
+        members.length > 0
+          ? h('ul', { class: 'cards' }, members.map((item) => boardCard(item, clinics, today, actions)))
+          : null,
+        members.length === 0 && !later[group] ? h('p', { class: 'none' }, '일정이 없습니다.') : null,
+        later[group]
+          ? h('p', { class: 'none' }, `${group === 'medicines' ? '소진일' : '납부일'}이 30일보다 뒤인 ${later[group]}건은 전체에서 볼 수 있습니다.`)
+          : null)));
 
     element.replaceChildren(header, summary, lists);
   }

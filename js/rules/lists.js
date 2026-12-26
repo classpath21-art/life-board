@@ -26,13 +26,26 @@ function byUrgency(a, b) {
     || compareText(a.title, b.title);
 }
 
-/** 미완료 일정을 기한 구분별로 묶는다. 각 묶음은 급한 순서다. */
-export function groupPending(items, today) {
-  const groups = { overdue: [], today: [], within7: [], within30: [], later: [] };
+const BOARD_GROUP = { visit: 'visits', medicine: 'medicines', payment: 'payments' };
+
+/**
+ * 현황판의 묶음. 지난 일정과 오늘 일정은 종류와 상관없이 모으고, 그 뒤는 종류별로 나눈다.
+ * 방문은 날짜가 멀어도 보여주고, 약과 납부는 30일보다 뒤이면 later에 건수만 센다.
+ * within7은 1~7일 뒤 일정의 건수다. 각 묶음은 급한 순서다.
+ */
+export function groupBoard(items, today) {
+  const groups = { overdue: [], today: [], visits: [], medicines: [], payments: [] };
+  const later = { visits: 0, medicines: 0, payments: 0 };
+  let within7 = 0;
   for (const item of items.filter((candidate) => candidate.completedAt === null).sort(byUrgency)) {
-    groups[classifyDueDate(item.dueDate, today)].push(item);
+    const due = classifyDueDate(item.dueDate, today);
+    const kind = BOARD_GROUP[item.type];
+    if (due === 'within7') within7 += 1;
+    if (due === 'overdue' || due === 'today') groups[due].push(item);
+    else if (due === 'later' && kind !== 'visits') later[kind] += 1;
+    else groups[kind].push(item);
   }
-  return groups;
+  return { groups, later, within7 };
 }
 
 /** 같은 종류의 최근 등록. 이름과 병원이 같으면 가장 나중 것만 남긴다. */
@@ -49,14 +62,21 @@ export function recentItems(items, type, limit = 5) {
   return recent;
 }
 
-/** 미완료는 급한 순서, 완료 이력은 최근에 완료한 순서. type이 'all'이면 모든 종류. 이름과 병원 이름에서 찾는다. */
-export function filterItems(items, clinics, { completed, type, query }) {
+/**
+ * 전체 화면의 목록. state는 'check' 확인 필요(기한이 지남), 'active' 예정·복용 중(오늘 포함), 'done' 완료 이력.
+ * 완료 이력은 최근에 완료한 순서, 나머지는 급한 순서. type이 'all'이면 모든 종류. 이름과 병원 이름에서 찾는다.
+ */
+export function filterItems(items, clinics, { state, type, query }, today) {
   const needle = query.trim().normalize('NFC').toLowerCase();
+  const stateOf = (item) => {
+    const status = itemStatus(item, today);
+    return status === 'done' || status === 'check' ? status : 'active';
+  };
   return items
-    .filter((item) => (item.completedAt !== null) === completed
+    .filter((item) => stateOf(item) === state
       && (type === 'all' || item.type === type)
       && `${item.title}\n${findClinic(clinics, item.clinicId)?.name ?? ''}`.normalize('NFC').toLowerCase().includes(needle))
-    .sort(completed
+    .sort(state === 'done'
       ? (a, b) => compareText(b.completedAt, a.completedAt) || byUrgency(b, a)
       : byUrgency);
 }

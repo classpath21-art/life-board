@@ -26,16 +26,21 @@ function doneButton(item, name, actions) {
   return button(label, () => actions.complete(item), { class: 'primary', 'aria-label': `${name} ${label}` });
 }
 
+function statusTag(item, today) {
+  const status = itemStatus(item, today);
+  return h('span', { class: `tag tag-${status}${status === 'planned' ? ` tag-${item.type}` : ''}` }, formatStatus(item.type, status));
+}
+
 /** 현황판 카드. 일정이나 병원이 이름 숨기기이면 종류와 숨김 표시만 보여준다. */
 export function boardCard(item, clinics, today, actions) {
   const hidden = isHidden(item, clinics);
   const name = hidden ? `${TYPE_LABEL[item.type]} (이름 숨김)` : itemTitle(item, clinics);
   const extra = hidden ? null : subtitle(item, clinics);
-  return h('li', { class: `card ${classifyDueDate(item.dueDate, today)}` },
+  return h('li', { class: `card ${classifyDueDate(item.dueDate, today)}`, tabindex: '-1' },
     h('div', { class: 'card-main' },
       h('p', { class: 'card-meta' },
         h('span', { class: 'badge' }, formatRelative(item.dueDate, today)),
-        h('span', { class: 'status' }, formatStatus(item.type, itemStatus(item, today)))),
+        statusTag(item, today)),
       h('h3', { class: 'card-title' }, name),
       extra ? h('p', {}, extra) : null,
       h('p', {}, `${DUE_LABEL[item.type]} ${formatDate(item.dueDate, today)}`),
@@ -52,7 +57,7 @@ export function listCard(item, clinics, today, actions) {
     h('button', { type: 'button', class: 'card-main card-open', onclick: () => actions.edit(item.id) },
       h('span', { class: 'card-meta' },
         done ? null : h('span', { class: 'badge' }, formatRelative(item.dueDate, today)),
-        h('span', { class: done ? 'badge' : 'status' }, formatStatus(item.type, itemStatus(item, today))),
+        statusTag(item, today),
         item.repeat ? h('span', {}, formatRepeat(item.repeat)) : null,
         isHidden(item, clinics) ? h('span', {}, '민감') : null),
       h('span', { class: 'card-title' }, name),

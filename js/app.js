@@ -207,7 +207,7 @@ function createAddForm(initial = null) {
           afterComplete(result.data, item.id);
           return result;
         }
-        showToast(classifyDueDate(item.dueDate, todayLocal()) === 'later'
+        showToast(item.type !== 'visit' && classifyDueDate(item.dueDate, todayLocal()) === 'later'
           ? '등록했습니다. 30일보다 뒤의 일정은 전체에서 볼 수 있습니다.'
           : '등록했습니다.');
       }

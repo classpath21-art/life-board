@@ -1,4 +1,4 @@
-// 전체 화면: 미완료와 완료 이력, 종류별 보기, 이름 검색.
+// 전체 화면: 확인 필요, 예정·복용 중, 완료 이력과 종류별 보기, 이름 검색.
 
 import { todayLocal } from '../rules/dates.js';
 import { filterItems } from '../rules/lists.js';
@@ -8,9 +8,9 @@ import { TYPE_LABEL } from './format.js';
 import { storageProblem } from './problem.js';
 
 export function createList({ load, actions }) {
-  const filter = { completed: false, type: 'all', query: '' };
+  const filter = { state: 'active', type: 'all', query: '' };
 
-  // 하나만 고르는 버튼 묶음. 고른 값은 filter에 둔다.
+  // 하나만 고르는 버튼 묶음. 고른 값은 filter에 둔다. 글자는 결과에 따라 바꿀 수 있게 버튼을 함께 돌려준다.
   function choices(label, key, options) {
     const buttons = options.map(([value, text]) => button(text, () => {
       filter[key] = value;
@@ -21,8 +21,11 @@ export function createList({ load, actions }) {
       element.setAttribute('aria-pressed', String(options[index][0] === filter[key]));
     });
     mark();
-    return h('div', { class: 'choices', role: 'group', 'aria-label': label }, buttons);
+    return { element: h('div', { class: 'choices', role: 'group', 'aria-label': label }, buttons), buttons };
   }
+
+  const states = [['check', '확인 필요'], ['active', '예정/복용 중'], ['done', '완료 이력']];
+  const stateChoices = choices('상태', 'state', states);
 
   // 검색 중에 다시 그려도 입력칸은 그대로 두도록 결과만 바꾼다.
   const results = h('div', { class: 'results' });
@@ -32,8 +35,8 @@ export function createList({ load, actions }) {
   });
   const element = h('div', { class: 'narrow' },
     h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, '전체')),
-    choices('완료 여부', 'completed', [[false, '미완료'], [true, '완료 이력']]),
-    choices('종류', 'type', [['all', '모두'], ...Object.entries(TYPE_LABEL)]),
+    stateChoices.element,
+    choices('종류', 'type', [['all', '모두'], ...Object.entries(TYPE_LABEL)]).element,
     h('div', { class: 'field' }, h('label', { for: 'search' }, '이름, 병원 검색'), search),
     results);
 
@@ -45,7 +48,12 @@ export function createList({ load, actions }) {
     }
     const today = todayLocal();
     const { clinics } = result.data;
-    const items = filterItems(result.data.items, clinics, filter);
+    const find = (state) => filterItems(result.data.items, clinics, { ...filter, state }, today);
+    // 다른 상태에 일정이 있는지 알 수 있게, 고른 종류와 검색어에 맞는 건수를 버튼에 보여준다.
+    states.forEach(([state, text], index) => {
+      stateChoices.buttons[index].textContent = state === 'done' ? text : `${text} ${find(state).length}`;
+    });
+    const items = find(filter.state);
     results.replaceChildren(
       h('p', { class: 'result-count', role: 'status' }, `${items.length}건`),
       items.length > 0
