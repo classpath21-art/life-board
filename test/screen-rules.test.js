@@ -5,7 +5,7 @@ import { completeItem } from '../js/rules/completion.js';
 import { weekday } from '../js/rules/dates.js';
 import { parseForm } from '../js/rules/form.js';
 import { createItem, validateItem } from '../js/rules/items.js';
-import { filterItems, groupPending } from '../js/rules/lists.js';
+import { filterItems, groupBoard } from '../js/rules/lists.js';
 
 const blank = {
   type: 'payment', title: '가짜', dueDate: '2027-01-31', amount: '', time: '', timeIncomplete: false,
@@ -92,12 +92,31 @@ test('목록은 급한 순서로 묶고 종류, 완료, 이름으로 고른다',
     make('완료1', '2027-01-02', { completedAt: '2027-01-03' }), make('완료2', '2027-01-01', { completedAt: '2027-01-05' }),
     createItem({ type: 'payment', title: 'Test', dueDate: '2027-03-01' }, 'Test'),
   ];
-  const groups = groupPending(items, '2027-01-10');
+  const { groups, later, within7 } = groupBoard(items, '2027-01-10');
   assert.deepEqual(groups.today.map((item) => item.id), ['오전', '오후', '시간없음']);
-  assert.deepEqual([groups.overdue.length, groups.within7.length, groups.within30.length, groups.later.length], [1, 0, 1, 1]);
-  const ids = (options) => filterItems(items, [], { completed: false, type: 'all', query: '', ...options }).map((item) => item.id);
-  assert.deepEqual(ids({ completed: true }), ['완료2', '완료1']);
+  assert.deepEqual([groups.overdue.length, groups.visits.length, groups.payments.length, later.payments, within7], [1, 1, 0, 1, 0]);
+  const ids = (options) => filterItems(items, [], { state: 'active', type: 'all', query: '', ...options }, '2027-01-10').map((item) => item.id);
+  assert.deepEqual(ids({ state: 'done' }), ['완료2', '완료1']);
+  assert.deepEqual(ids({ state: 'check' }), ['지남']);
+  assert.deepEqual(ids({ type: 'visit' }), ['오전', '오후', '시간없음', '늦음']);
   assert.deepEqual(ids({ type: 'payment' }), ['Test']);
   assert.deepEqual(ids({ query: ' test ' }), ['Test']);
   assert.deepEqual(ids({ query: '오전'.normalize('NFD') }), ['오전']);
+});
+
+test('현황판은 지남과 오늘을 먼저 모으고 나머지를 종류별로 나눈다', () => {
+  const today = '2027-01-10';
+  const visit = (id, dueDate) => createItem({ type: 'visit', clinicId: 'c', dueDate }, id);
+  const pay = (id, dueDate) => createItem({ type: 'payment', title: id, dueDate }, id);
+  const medicine = (id, startDate, days) => createItem({ type: 'medicine', title: id, startDate, days }, id);
+  const { groups, later, within7 } = groupBoard([
+    visit('먼 방문', '2027-06-01'), visit('방문', '2027-01-17'), visit('지난 방문', '2027-01-09'),
+    pay('오늘 납부', today), pay('납부', '2027-02-09'), pay('먼 납부', '2027-02-10'),
+    medicine('복용 중', '2027-01-01', 12), medicine('시작 전', '2027-01-11', 10), medicine('긴 약', '2027-01-01', 90), medicine('마지막 날', '2027-01-10', 1),
+    { ...visit('완료', today), completedAt: today },
+  ], today);
+  assert.deepEqual(Object.fromEntries(Object.entries(groups).map(([name, members]) => [name, members.map((item) => item.id)])), {
+    overdue: ['지난 방문'], today: ['마지막 날', '오늘 납부'], visits: ['방문', '먼 방문'], medicines: ['복용 중', '시작 전'], payments: ['납부'],
+  });
+  assert.deepEqual([later, within7], [{ visits: 0, medicines: 1, payments: 1 }, 2]);
 });

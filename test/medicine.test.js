@@ -89,5 +89,5 @@ test('최근 등록은 같은 종류에서 겹치지 않게 최근 것부터 고
   assert.equal(recentItems(items, 'medicine', 1).length, 1);
   assert.deepEqual(recentItems(items, 'payment'), []);
   const clinics = [{ id: '병원1', name: '첫째 의원' }, { id: '병원2', name: '둘째 의원' }];
-  assert.deepEqual(filterItems(items, clinics, { completed: false, type: 'all', query: '첫째' }), [items[1]]);
+  assert.deepEqual(filterItems(items, clinics, { state: 'active', type: 'all', query: '첫째' }, '2027-01-01'), [items[1]]);
 });

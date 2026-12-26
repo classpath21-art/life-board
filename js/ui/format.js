@@ -4,7 +4,7 @@ import { daysBetween, weekday } from '../rules/dates.js';
 
 export const TYPE_LABEL = { payment: '납부', visit: '병원', medicine: '약' };
 export const DUE_LABEL = { payment: '납부일', visit: '방문일', medicine: '소진일' };
-export const GROUP_LABEL = { overdue: '지남', today: '오늘', within7: '7일 이내', within30: '30일 이내', later: '30일 이후' };
+export const GROUP_LABEL = { overdue: '지남', today: '오늘', visits: '방문 예정', medicines: '복용 중인 약', payments: '납부 예정' };
 export const REPEAT_LABEL = { none: '없음', weekly: '매주', monthly: '매월', yearly: '매년', everyNMonths: 'N개월마다' };
 
 /** 완료 버튼과 완료한 뒤의 상태에 함께 쓴다. */
