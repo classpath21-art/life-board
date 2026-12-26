@@ -1,0 +1,40 @@
+// 화면에 보일 글자.
+
+import { daysBetween, weekday } from '../rules/dates.js';
+
+export const TYPE_LABEL = { payment: '납부', visit: '병원', medicine: '약' };
+export const DUE_LABEL = { payment: '납부일', visit: '방문일', medicine: '소진일' };
+export const GROUP_LABEL = { overdue: '지남', today: '오늘', within7: '7일 이내', within30: '30일 이내', later: '30일 이후' };
+export const REPEAT_LABEL = { none: '없음', weekly: '매주', monthly: '매월', yearly: '매년', everyNMonths: 'N개월마다' };
+
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+export function formatFullDate(date) {
+  const [year, month, day] = date.split('-').map(Number);
+  return `${year}년 ${month}월 ${day}일 (${WEEKDAYS[weekday(date)]})`;
+}
+
+/** 올해 날짜는 연도를 뺀다. */
+export function formatDate(date, today) {
+  const full = formatFullDate(date);
+  return date.slice(0, 4) === today.slice(0, 4) ? full.slice(full.indexOf(' ') + 1) : full;
+}
+
+export function formatRelative(date, today) {
+  const days = daysBetween(today, date);
+  if (days === 0) return '오늘';
+  return days < 0 ? `${-days}일 지남` : `${days}일 뒤`;
+}
+
+export function formatMoney(amount) {
+  return `${amount.toLocaleString('ko-KR')}원`;
+}
+
+export function formatTime(time) {
+  const [hour, minute] = time.split(':').map(Number);
+  return `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}:${String(minute).padStart(2, '0')}`;
+}
+
+export function formatRepeat(repeat) {
+  return repeat.kind === 'everyNMonths' ? `${repeat.months}개월마다` : REPEAT_LABEL[repeat.kind];
+}

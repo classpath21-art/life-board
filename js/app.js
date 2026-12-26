@@ -1,0 +1,182 @@
+// 화면 전환과 동작 연결. 규칙과 저장소를 화면에 이어 준다.
+
+import { addItem, buildItem, removeItem, restoreItem, undoCompleteAndAdded, updateItem } from './rules/changes.js';
+import { completeItem } from './rules/completion.js';
+import { classifyDueDate, todayLocal } from './rules/dates.js';
+import { createStore } from './storage/store.js';
+import { createBoard } from './ui/board.js';
+import { askFollowUp, confirmDelete } from './ui/dialogs.js';
+import { createForm } from './ui/form.js';
+import { createList } from './ui/list.js';
+import { createSettings } from './ui/settings.js';
+import { showToast } from './ui/toast.js';
+
+const DAY_CHECK_MS = 15000;
+const DOUBLE_TAP_MS = 700;
+
+const store = createStore();
+const container = document.getElementById('view');
+const navButtons = [...document.querySelectorAll('.nav button')];
+
+let current = null;
+let shownDay = todayLocal();
+let lastCompleteTap = -Infinity;
+
+/** 바꾸기 직전에 다시 읽고, 규칙을 적용하고, 저장한다. */
+function change(apply) {
+  const loaded = store.load();
+  if (!loaded.ok) return loaded;
+  const result = apply(loaded.data);
+  if (!result.ok || result.changed === false) return result;
+  const saved = store.save(result.data);
+  return saved.ok ? result : saved;
+}
+
+function refresh() {
+  shownDay = todayLocal();
+  current?.refresh?.();
+}
+
+function focusHeading() {
+  container.querySelector('h1')?.focus({ preventScroll: true });
+}
+
+function reportFailure(result) {
+  showToast(result.error.message, { isError: true });
+  refresh();
+}
+
+// 바꾼 내용을 화면에 반영한다. 누른 버튼이 사라지므로 제목으로 초점을 옮긴다.
+function afterChange(message, onUndo = null) {
+  refresh();
+  focusHeading();
+  showToast(message, { onUndo });
+}
+
+function undoCompletion(id, added = null) {
+  const result = change((data) => undoCompleteAndAdded(data, id, added));
+  if (!result.ok) reportFailure(result);
+  else afterChange(['완료를 취소했습니다.', result.notice?.message].filter(Boolean).join(' '));
+}
+
+const actions = {
+  async complete(item) {
+    // 연달아 누르면 목록이 당겨지면서 다음 일정까지 완료될 수 있어 막는다.
+    if (performance.now() - lastCompleteTap < DOUBLE_TAP_MS) return;
+    lastCompleteTap = performance.now();
+
+    const result = change((data) => completeItem(data, item.id));
+    if (!result.ok) {
+      reportFailure(result);
+      return;
+    }
+    refresh();
+    if (!result.changed) return;
+
+    const completed = result.data.items.find((candidate) => candidate.id === item.id);
+    const asksNext = completed.type === 'medicine' || (completed.type === 'visit' && completed.repeat === null);
+    const added = asksNext ? await askFollowUp(completed, (next) => change((data) => addItem(data, next))) : null;
+    afterChange(added ? '완료하고 다음 일정을 등록했습니다.' : '완료했습니다.', () => undoCompletion(item.id, added));
+  },
+  undoComplete: (id) => undoCompletion(id),
+  edit: (id) => navigate('edit', id),
+  add: () => navigate('add'),
+  restoreBackup() {
+    const result = store.restoreBackup();
+    if (result.ok) afterChange('직전 저장본으로 복구했습니다.');
+    else reportFailure(result);
+  },
+};
+
+const context = { load: store.load, actions };
+const views = { board: createBoard(context), list: createList(context), settings: createSettings(context) };
+
+// 다른 메뉴를 보고 와도 쓰던 내용이 남도록 등록할 때까지 같은 화면을 쓴다.
+let addForm = null;
+
+function createAddForm() {
+  return createForm({
+    onSave(fields) {
+      const item = buildItem(fields);
+      const result = change((data) => addItem(data, item));
+      if (result.ok) {
+        addForm = null;
+        navigate('board');
+        showToast(classifyDueDate(item.dueDate, todayLocal()) === 'later'
+          ? '등록했습니다. 30일보다 뒤의 일정은 전체에서 볼 수 있습니다.'
+          : '등록했습니다.');
+      }
+      return result;
+    },
+  });
+}
+
+function createEditForm(id) {
+  const loaded = store.load();
+  const item = loaded.ok && loaded.data.items.find((candidate) => candidate.id === id);
+  if (!item) return null;
+  const leave = () => navigate('list', null, true);
+  return createForm({
+    previous: item,
+    onCancel: leave,
+    onSave(fields) {
+      const result = change((data) => updateItem(data, id, fields));
+      if (result.ok) {
+        leave();
+        showToast('수정했습니다.');
+      }
+      return result;
+    },
+    async onDelete() {
+      if (!await confirmDelete(item)) return;
+      const result = change((data) => removeItem(data, id));
+      if (!result.ok) {
+        reportFailure(result);
+        return;
+      }
+      leave();
+      showToast('삭제했습니다.', {
+        onUndo() {
+          const restored = change((data) => restoreItem(data, result.removed, result.index));
+          if (restored.ok) afterChange('삭제를 취소했습니다.');
+          else reportFailure(restored);
+        },
+      });
+    },
+  });
+}
+
+function show(name, id) {
+  let view = views[name];
+  if (name === 'add') view = addForm ??= createAddForm();
+  if (name === 'edit') view = createEditForm(id);
+  if (!view) {
+    name = 'list';
+    view = views.list;
+  }
+  current = view;
+  refresh();
+  container.replaceChildren(view.element);
+  for (const element of navButtons) {
+    const active = element.dataset.view === (name === 'edit' ? 'list' : name);
+    if (active) element.setAttribute('aria-current', 'page');
+    else element.removeAttribute('aria-current');
+  }
+  window.scrollTo(0, 0);
+  focusHeading();
+}
+
+function navigate(name, id = null, replace = false) {
+  history[replace ? 'replaceState' : 'pushState']({ name, id }, '');
+  show(name, id);
+}
+
+for (const element of navButtons) element.addEventListener('click', () => navigate(element.dataset.view));
+window.addEventListener('popstate', (event) => show(event.state?.name ?? 'board', event.state?.id));
+
+// 앱으로 돌아오거나 자정이 지나면 날짜 구분을 다시 계산한다. 입력 화면은 다시 그리지 않는다.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+window.addEventListener('pageshow', (event) => { if (event.persisted) refresh(); });
+setInterval(() => { if (todayLocal() !== shownDay) refresh(); }, DAY_CHECK_MS);
+
+navigate('board', null, true);

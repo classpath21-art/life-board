@@ -129,3 +129,8 @@ export function remainingPaymentTotal(items, today) {
     .filter((item) => item.type === 'payment' && item.completedAt === null && item.dueDate <= end)
     .reduce((sum, item) => sum + (item.amount ?? 0), 0);
 }
+
+/** 요일. 0은 일요일, 6은 토요일. */
+export function weekday(date) {
+  return new Date(toDayNumber(date) * DAY_MS).getUTCDay();
+}
