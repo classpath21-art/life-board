@@ -7,6 +7,7 @@ import { button, h } from './dom.js';
 import {
   DONE_LABEL, DUE_LABEL, TYPE_LABEL, formatDate, formatMoney, formatRelative, formatRepeat, formatStatus, formatTime,
 } from './format.js';
+import { kindIcon } from './kind.js';
 
 function detailText(item, today) {
   if (item.type === 'payment') return item.amount === null ? '금액 미입력' : formatMoney(item.amount);
@@ -36,12 +37,12 @@ export function boardCard(item, clinics, today, actions) {
   const hidden = isHidden(item, clinics);
   const name = hidden ? `${TYPE_LABEL[item.type]} (이름 숨김)` : itemTitle(item, clinics);
   const extra = hidden ? null : subtitle(item, clinics);
-  return h('li', { class: `card ${classifyDueDate(item.dueDate, today)}`, tabindex: '-1' },
+  return h('li', { class: `card kind-${item.type} ${classifyDueDate(item.dueDate, today)}` },
     h('div', { class: 'card-main' },
       h('p', { class: 'card-meta' },
         h('span', { class: 'badge' }, formatRelative(item.dueDate, today)),
         statusTag(item, today)),
-      h('h3', { class: 'card-title' }, name),
+      h('h3', { class: 'card-title' }, kindIcon(item.type), h('span', {}, name)),
       extra ? h('p', {}, extra) : null,
       h('p', {}, `${DUE_LABEL[item.type]} ${formatDate(item.dueDate, today)}`),
       h('p', { class: 'card-detail' }, detailText(item, today))),
@@ -53,14 +54,14 @@ export function listCard(item, clinics, today, actions) {
   const name = itemTitle(item, clinics);
   const extra = subtitle(item, clinics);
   const done = item.completedAt !== null;
-  return h('li', { class: `card ${done ? 'done' : classifyDueDate(item.dueDate, today)}` },
+  return h('li', { class: `card kind-${item.type} ${done ? 'done' : classifyDueDate(item.dueDate, today)}` },
     h('button', { type: 'button', class: 'card-main card-open', onclick: () => actions.edit(item.id) },
       h('span', { class: 'card-meta' },
         done ? null : h('span', { class: 'badge' }, formatRelative(item.dueDate, today)),
         statusTag(item, today),
         item.repeat ? h('span', {}, formatRepeat(item.repeat)) : null,
         isHidden(item, clinics) ? h('span', {}, '민감') : null),
-      h('span', { class: 'card-title' }, name),
+      h('span', { class: 'card-title' }, kindIcon(item.type), h('span', {}, name)),
       extra ? h('span', {}, extra) : null,
       h('span', {}, `${DUE_LABEL[item.type]} ${formatDate(item.dueDate, today)}`),
       done

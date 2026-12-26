@@ -5,7 +5,10 @@ import { filterItems } from '../rules/lists.js';
 import { listCard } from './card.js';
 import { button, h } from './dom.js';
 import { TYPE_LABEL } from './format.js';
+import { KIND_ORDER, kindHeading } from './kind.js';
 import { storageProblem } from './problem.js';
+
+const KIND_TITLE = { visit: '병원 방문', medicine: '약', payment: '납부' };
 
 export function createList({ load, actions }) {
   const filter = { state: 'active', type: 'all', query: '' };
@@ -54,11 +57,16 @@ export function createList({ load, actions }) {
       stateChoices.buttons[index].textContent = state === 'done' ? text : `${text} ${find(state).length}`;
     });
     const items = find(filter.state);
-    results.replaceChildren(
+    results.replaceChildren(...[
       h('p', { class: 'result-count', role: 'status' }, `${items.length}건`),
       items.length > 0
-        ? h('ul', { class: 'cards' }, items.map((item) => listCard(item, clinics, today, actions)))
-        : h('p', { class: 'none' }, filter.query.trim() ? '찾는 일정이 없습니다.' : '일정이 없습니다.'));
+        ? KIND_ORDER.map((type) => [type, items.filter((item) => item.type === type)])
+          .filter(([, members]) => members.length > 0)
+          .map(([type, members]) => h('section', { class: 'group' },
+            kindHeading(type, `${KIND_TITLE[type]} ${members.length}건`),
+            h('ul', { class: 'cards' }, members.map((item) => listCard(item, clinics, today, actions)))))
+        : h('p', { class: 'none' }, filter.query.trim() ? '찾는 일정이 없습니다.' : '일정이 없습니다.'),
+    ].flat());
   }
 
   return { element, refresh };
