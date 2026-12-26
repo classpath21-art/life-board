@@ -10,7 +10,7 @@ import { BACKUP_KEY, DATA_KEY, createStore } from '../js/storage/store.js';
 
 const values = (extra) => ({
   type: 'medicine', title: '가짜 약', startDate: '2026-11-14', clinicId: '', sensitive: false, memo: '',
-  periodUnit: 'days', days: '', periodMonths: '', ...extra,
+  medicineId: 'x', periodUnit: 'days', days: '', periodMonths: '', ...extra,
 });
 
 // 1단계 형식 그대로의 데이터. 고치지 않는다.
@@ -45,21 +45,21 @@ test('기간을 일수나 개월로 입력한다', () => {
 test('개월로 넣은 약의 시작일을 고치면 실제 일수를 다시 센다', () => {
   const item = buildItem(parseForm(values({ periodUnit: 'months', periodMonths: '1' })).fields);
   const { fields } = parseForm(values({ periodUnit: 'months', periodMonths: '1', startDate: '2027-02-01' }));
-  const [changed] = updateItem({ schemaVersion: 3, clinics: [], items: [item] }, item.id, fields).data.items;
+  const [changed] = updateItem({ schemaVersion: 4, medicines: [], clinics: [], items: [item] }, item.id, fields).data.items;
   assert.deepEqual([item.days, changed.days, changed.dueDate], [30, 28, '2027-02-28']);
 });
 
 test('개월, 일수, 병원이 맞지 않으면 형식 오류다', () => {
-  const item = createItem({ type: 'medicine', title: '가짜 약', startDate: '2026-11-14', months: 2, clinicId: 'c' });
+  const item = createItem({ type: 'medicine', medicineId: 'x', startDate: '2026-11-14', months: 2, clinicId: 'c' });
   assert.equal(validateItem(item), null);
-  for (const patch of [{ months: 1 }, { months: 0 }, { months: '2' }, { clinicId: '' }, { clinicId: 1 }, { clinic: '가짜 의원' }]) {
+  for (const patch of [{ months: 1 }, { months: 0 }, { months: '2' }, { clinicId: '' }, { clinicId: 1 }, { medicineId: null }, { title: '가짜 약' }, { clinic: '가짜 의원' }]) {
     assert.ok(validateItem({ ...item, ...patch }), JSON.stringify(patch));
   }
 });
 
 test('예전 형식의 저장본과 백업 파일을 내용 그대로 바꿔 읽는다', () => {
   const [medicine, payment] = version1().items;
-  const expected = { schemaVersion: 3, clinics: [], items: [{ ...medicine, months: null, clinicId: null }, payment] };
+  const expected = { schemaVersion: 4, medicines: [{ id: 'medicine-1', name: '가짜 약', condition: null, description: null, memo: '' }], clinics: [], items: [{ ...medicine, title: '', months: null, clinicId: null, medicineId: 'medicine-1' }, payment] };
   const raw = JSON.stringify(version1());
   const values_ = new Map([[DATA_KEY, raw]]);
   const store = createStore({
@@ -83,11 +83,13 @@ test('예전 형식이라도 잘못된 데이터는 거부한다', () => {
 });
 
 test('최근 등록은 같은 종류에서 겹치지 않게 최근 것부터 고른다', () => {
-  const make = (title, clinicId = null) => createItem({ type: 'medicine', title, startDate: '2027-01-01', days: 1, clinicId });
+  const make = (medicineId, clinicId = null) => createItem({ type: 'medicine', medicineId, startDate: '2027-01-01', days: 1, clinicId });
   const items = [make('가'), make('나', '병원1'), make('가'), make('나', '병원2'), createItem({ type: 'visit', title: '방문', clinicId: 'c', dueDate: '2027-01-01' })];
   assert.deepEqual(recentItems(items, 'medicine'), [items[3], items[2], items[1]]);
   assert.equal(recentItems(items, 'medicine', 1).length, 1);
   assert.deepEqual(recentItems(items, 'payment'), []);
   const clinics = [{ id: '병원1', name: '첫째 의원' }, { id: '병원2', name: '둘째 의원' }];
-  assert.deepEqual(filterItems(items, clinics, { state: 'active', type: 'all', query: '첫째' }, '2027-01-01'), [items[1]]);
+  const data = { items, clinics, medicines: [{ id: '가', name: '가짜 약 가' }, { id: '나', name: '가짜 약 나' }] };
+  assert.deepEqual(filterItems(data, { state: 'active', type: 'all', query: '첫째' }, '2027-01-01'), [items[1]]);
+  assert.deepEqual(filterItems(data, { state: 'active', type: 'all', query: '가짜 약 가' }, '2027-01-01').length, 2);
 });

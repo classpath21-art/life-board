@@ -73,7 +73,7 @@ test('기한이 반복 회차에 속하는지 확인한다', () => {
 test('약 소진일과 남은 일수는 첫날과 오늘을 포함한다', () => {
   assert.equal(medicineEndDate('2027-01-01', 1), '2027-01-01');
   assert.equal(medicineEndDate('2026-12-30', 5), '2027-01-03');
-  const item = createItem({ type: 'medicine', title: '가짜 약', startDate: '2027-01-01', days: 10 });
+  const item = createItem({ type: 'medicine', medicineId: 'x', startDate: '2027-01-01', days: 10 });
   assert.equal(item.dueDate, '2027-01-10');
   assert.equal(medicineDaysLeft(item, '2027-01-01'), 10);
   assert.equal(medicineDaysLeft(item, '2027-01-10'), 1);

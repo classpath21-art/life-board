@@ -8,12 +8,12 @@ import { itemStatus } from '../js/rules/lists.js';
 const today = '2026-12-26';
 const clinic = { id: 'c', name: '가짜 의원', phone: null, address: null, memo: '', sensitive: false };
 const visit = (dueDate, repeat = null) => createItem({ type: 'visit', clinicId: 'c', dueDate, repeat }, 'v');
-const empty = () => ({ schemaVersion: 3, clinics: [clinic], items: [] });
+const empty = () => ({ schemaVersion: 4, medicines: [], clinics: [clinic], items: [] });
 
 test('상태는 날짜와 완료 여부로 정한다', () => {
   assert.deepEqual(['2026-12-25', today, '2026-12-27'].map((date) => itemStatus(visit(date), today)), ['check', 'today', 'planned']);
   assert.equal(itemStatus({ ...visit('2026-12-25'), completedAt: today }, today), 'done');
-  const medicine = (startDate, days) => itemStatus(createItem({ type: 'medicine', title: '가짜 약', startDate, days }), today);
+  const medicine = (startDate, days) => itemStatus(createItem({ type: 'medicine', medicineId: 'x', startDate, days }), today);
   assert.equal(medicine('2026-12-27', 1), 'planned');
   assert.equal(medicine('2026-12-26', 5), 'taking');
   assert.equal(medicine('2026-12-20', 7), 'taking'); // 소진일이 오늘

@@ -1,8 +1,9 @@
 // 일정 카드. 현황판과 전체 화면이 함께 쓴다.
 
-import { findClinic, isHidden, itemTitle } from '../rules/clinics.js';
+import { findEntry } from '../rules/catalog.js';
 import { classifyDueDate, medicineDaysLeft } from '../rules/dates.js';
 import { itemStatus } from '../rules/lists.js';
+import { isHidden, itemTitle } from '../rules/names.js';
 import { button, h } from './dom.js';
 import {
   DONE_LABEL, DUE_LABEL, TYPE_LABEL, formatDate, formatMoney, formatRelative, formatRepeat, formatStatus, formatTime,
@@ -16,9 +17,9 @@ function detailText(item, today) {
 }
 
 // 제목 아래에 붙는 설명: 방문은 목적, 약은 처방 병원.
-function subtitle(item, clinics) {
+function subtitle(item, data) {
   if (item.type === 'visit') return item.title || null;
-  const clinic = findClinic(clinics, item.clinicId);
+  const clinic = findEntry(data.clinics, item.clinicId);
   return clinic && `처방 병원 ${clinic.name}`;
 }
 
@@ -33,10 +34,10 @@ export function statusTag(item, today) {
 }
 
 /** 현황판 카드. 일정이나 병원이 이름 숨기기이면 종류와 숨김 표시만 보여준다. */
-export function boardCard(item, clinics, today, actions) {
-  const hidden = isHidden(item, clinics);
-  const name = hidden ? `${TYPE_LABEL[item.type]} (이름 숨김)` : itemTitle(item, clinics);
-  const extra = hidden ? null : subtitle(item, clinics);
+export function boardCard(item, data, today, actions) {
+  const hidden = isHidden(item, data);
+  const name = hidden ? `${TYPE_LABEL[item.type]} (이름 숨김)` : itemTitle(item, data);
+  const extra = hidden ? null : subtitle(item, data);
   return h('li', { class: `card kind-${item.type} ${classifyDueDate(item.dueDate, today)}` },
     h('div', { class: 'card-main' },
       h('p', { class: 'card-meta' },
@@ -50,9 +51,10 @@ export function boardCard(item, clinics, today, actions) {
 }
 
 /** 전체 화면 카드. 본문을 누르면 수정한다. */
-export function listCard(item, clinics, today, actions) {
-  const name = itemTitle(item, clinics);
-  const extra = subtitle(item, clinics);
+export function listCard(item, data, today, actions) {
+  const name = itemTitle(item, data);
+  const extra = subtitle(item, data);
+  const condition = findEntry(data.medicines, item.medicineId)?.condition;
   const done = item.completedAt !== null;
   return h('li', { class: `card kind-${item.type} ${done ? 'done' : classifyDueDate(item.dueDate, today)}` },
     h('button', { type: 'button', class: 'card-main card-open', onclick: () => actions.edit(item.id) },
@@ -60,8 +62,9 @@ export function listCard(item, clinics, today, actions) {
         done ? null : h('span', { class: 'badge' }, formatRelative(item.dueDate, today)),
         statusTag(item, today),
         item.repeat ? h('span', {}, formatRepeat(item.repeat)) : null,
-        isHidden(item, clinics) ? h('span', {}, '민감') : null),
+        isHidden(item, data) ? h('span', {}, '민감') : null),
       h('span', { class: 'card-title' }, kindIcon(item.type), h('span', {}, name)),
+      condition ? h('span', {}, `관련 병명 ${condition}`) : null,
       extra ? h('span', {}, extra) : null,
       h('span', {}, `${DUE_LABEL[item.type]} ${formatDate(item.dueDate, today)}`),
       done

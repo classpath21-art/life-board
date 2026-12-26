@@ -1,7 +1,8 @@
 // 현황판과 전체 화면에 보일 일정을 고르고 순서를 정한다.
 
-import { findClinic } from './clinics.js';
+import { findEntry } from './catalog.js';
 import { classifyDueDate } from './dates.js';
+import { itemTitle } from './names.js';
 
 /**
  * 일정의 지금 상태. 'done' 완료, 'check' 날짜가 지나 확인이 필요함, 'today' 오늘,
@@ -62,7 +63,7 @@ export function recentItems(items, type, limit = 5) {
   const seen = new Set();
   const recent = [];
   for (const item of items.filter((candidate) => candidate.type === type).reverse()) {
-    const key = JSON.stringify([item.title, item.clinicId ?? null]);
+    const key = JSON.stringify([item.title, item.medicineId ?? null, item.clinicId ?? null]);
     if (seen.has(key)) continue;
     seen.add(key);
     recent.push(item);
@@ -75,16 +76,16 @@ export function recentItems(items, type, limit = 5) {
  * 전체 화면의 목록. state는 'check' 확인 필요(기한이 지남), 'active' 예정·복용 중(오늘 포함), 'done' 완료 이력.
  * 완료 이력은 최근에 완료한 순서, 나머지는 급한 순서. type이 'all'이면 모든 종류. 이름과 병원 이름에서 찾는다.
  */
-export function filterItems(items, clinics, { state, type, query }, today) {
+export function filterItems(data, { state, type, query }, today) {
   const needle = query.trim().normalize('NFC').toLowerCase();
   const stateOf = (item) => {
     const status = itemStatus(item, today);
     return status === 'done' || status === 'check' ? status : 'active';
   };
-  return items
+  return data.items
     .filter((item) => stateOf(item) === state
       && (type === 'all' || item.type === type)
-      && `${item.title}\n${findClinic(clinics, item.clinicId)?.name ?? ''}`.normalize('NFC').toLowerCase().includes(needle))
+      && [item.title, itemTitle(item, data), findEntry(data.clinics, item.clinicId)?.name ?? ''].join('\n').normalize('NFC').toLowerCase().includes(needle))
     .sort(state === 'done'
       ? (a, b) => compareText(b.completedAt, a.completedAt) || byUrgency(b, a)
       : byUrgency);

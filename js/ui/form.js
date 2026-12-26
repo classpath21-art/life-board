@@ -1,35 +1,37 @@
 // 등록과 수정 화면.
 
 import { buildItem } from '../rules/changes.js';
-import { itemTitle, latestVisitDate } from '../rules/clinics.js';
+import { findEntry } from '../rules/catalog.js';
+import { latestVisitDate } from '../rules/clinics.js';
 import { nextDueDate, todayLocal } from '../rules/dates.js';
 import { parseForm } from '../rules/form.js';
 import { recentItems } from '../rules/lists.js';
+import { itemTitle } from '../rules/names.js';
 import { button, h } from './dom.js';
 import { createField, dateInput, numberInput, showErrors, timeInput } from './field.js';
 import { DUE_LABEL, REPEAT_LABEL, TYPE_LABEL, formatFullDate } from './format.js';
+import { medicineInfo } from './medicines.js';
 import { createPeriod, medicinePreview } from './period.js';
 
-const TITLE_LABEL = { payment: '납부 이름', visit: '방문 목적 (선택)', medicine: '약 이름' };
+const TITLE_LABEL = { payment: '납부 이름', visit: '방문 목적 (선택)' };
 const TYPE_FIELDS = {
   payment: ['title', 'dueDate', 'amount', 'repeat', 'memo'],
   visit: ['clinicId', 'title', 'dueDate', 'time', 'repeat', 'memo'],
-  medicine: ['clinicId', 'title', 'startDate', 'memo'],
+  medicine: ['clinicId', 'medicineId', 'startDate', 'memo'],
 };
 
-function recentLabel(item, clinics) {
-  const clinicName = itemTitle({ ...item, type: 'visit' }, clinics);
-  const names = item.type === 'visit' ? [clinicName, item.title] : [item.title, clinicName];
+function recentLabel(item, data) {
+  const names = [itemTitle(item, data), item.type === 'visit' ? item.title : findEntry(data.clinics, item.clinicId)?.name];
   return names.filter(Boolean).join(' · ');
 }
 
 /**
  * previous가 있으면 수정, 없으면 등록 화면이다.
  * initial은 등록 화면에 미리 채울 { type, clinicId, startDate }다.
- * loadData()는 최근 등록과 병원 목록에 쓸 데이터를, onAddClinic()은 새로 추가한 병원이나 null을 돌려준다.
+ * loadData()는 최근 등록과 목록에 쓸 데이터를, onAddClinic()과 onAddMedicine()은 새로 추가한 항목이나 null을 돌려준다.
  * onSave(fields)와, 약을 이어서 등록하는 onSaveMore(fields)는 저장 결과를 돌려준다. onSave는 등록을 그만두면 null을 돌려줄 수 있다. 실패해도 입력한 내용은 그대로 남는다.
  */
-export function createForm({ previous = null, initial = null, loadData, onAddClinic, onSave, onSaveMore, onCancel, onDelete }) {
+export function createForm({ previous = null, initial = null, loadData, onAddClinic, onAddMedicine, onSave, onSaveMore, onCancel, onDelete }) {
   let type = previous?.type ?? initial?.type ?? '';
 
   const typeRadios = Object.entries(TYPE_LABEL).map(([value, label]) => h('label', { class: 'type-choice' },
@@ -41,6 +43,7 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
 
   const fields = {
     clinicId: createField('clinicId', '병원', h('select')),
+    medicineId: createField('medicineId', '약', h('select')),
     title: createField('title', '이름', h('input', { type: 'text', autocomplete: 'off' })),
     dueDate: createField('dueDate', '기한', dateInput()),
     startDate: createField('startDate', '시작일', dateInput()),
@@ -64,6 +67,17 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
   }));
   fields.clinicId.control.addEventListener('change', () => fillVisitDate());
 
+  // 고른 약이 어떤 약인지 바로 아래에 보여준다.
+  const info = h('div', { class: 'panel medicine-info', role: 'status', hidden: true });
+  fields.medicineId.element.append(button('새 약 추가', async () => {
+    const medicine = await onAddMedicine();
+    if (!medicine) return;
+    refresh();
+    fields.medicineId.control.value = medicine.id;
+    fields.medicineId.setError(null);
+    update();
+  }));
+
   // 병원의 최근 방문일로 채운 시작일. 직접 고치면 null이 되고 더는 바꾸지 않는다.
   let filledStart = null;
   const startNote = h('p', { class: 'hint', role: 'status', hidden: true });
@@ -84,7 +98,10 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
 
   const details = h('div', { class: 'details' },
     recent,
-    ['clinicId', 'title', 'dueDate', 'startDate', 'amount', 'time', 'repeat', 'months'].map((name) => fields[name].element),
+    fields.clinicId.element,
+    fields.medicineId.element,
+    info,
+    ['title', 'dueDate', 'startDate', 'amount', 'time', 'repeat', 'months'].map((name) => fields[name].element),
     period.element,
     preview,
     h('label', { class: 'check' }, sensitive, h('span', {}, '현황판에서 이름 숨기기')),
@@ -105,7 +122,7 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
 
   function previewText() {
     // 이름을 아직 쓰지 않았어도 날짜는 미리 보여준다.
-    const parsed = parseForm({ ...values(), title: '-', clinicId: '-', amount: '', timeIncomplete: false });
+    const parsed = parseForm({ ...values(), title: '-', clinicId: '-', medicineId: '-', amount: '', timeIncomplete: false });
     if (type === 'medicine') return medicinePreview(parsed);
     if (fields.repeat.control.value === 'none') return '';
     if (!parsed.ok) return '날짜와 반복을 넣으면 다음 반복일을 보여 드립니다.';
@@ -122,7 +139,8 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
     for (const [name, field] of Object.entries(fields)) field.element.hidden = !visible.has(name);
     period.element.hidden = type !== 'medicine';
     if (moreButton) moreButton.hidden = type !== 'medicine';
-    fields.title.label.textContent = TITLE_LABEL[type];
+    if (visible.has('title')) fields.title.label.textContent = TITLE_LABEL[type];
+    showMedicine();
     fields.clinicId.label.textContent = type === 'visit' ? '병원' : '처방 병원 (선택)';
     fields.dueDate.label.textContent = DUE_LABEL[type];
     const text = previewText();
@@ -130,20 +148,31 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
     preview.hidden = text === '';
   }
 
-  // 최근 등록과 병원 목록만 새로 만든다. 입력한 내용은 건드리지 않는다.
-  function refresh() {
-    const { clinics, items } = loadData();
-    const picker = fields.clinicId.control;
-    const picked = picker.value;
-    picker.replaceChildren(h('option', { value: '' }, type === 'visit' ? '병원을 골라 주세요' : '고르지 않음'),
-      ...clinics.toSorted((a, b) => a.name.localeCompare(b.name, 'ko')).map((clinic) => h('option', { value: clinic.id }, clinic.name)));
-    picker.value = clinics.some((clinic) => clinic.id === picked) ? picked : '';
+  function showMedicine() {
+    const medicine = type === 'medicine' ? findEntry(loadData().medicines, fields.medicineId.control.value) : null;
+    info.hidden = medicine === null;
+    info.replaceChildren(...(medicine ? medicineInfo(medicine).filter(Boolean) : []));
+  }
 
-    const choices = previous || type === '' ? [] : recentItems(items, type);
+  function fillPicker(picker, entries, emptyLabel) {
+    const picked = picker.value;
+    picker.replaceChildren(h('option', { value: '' }, emptyLabel),
+      ...entries.toSorted((a, b) => a.name.localeCompare(b.name, 'ko')).map((entry) => h('option', { value: entry.id }, entry.name)));
+    picker.value = findEntry(entries, picked) ? picked : '';
+  }
+
+  // 최근 등록과 병원·약 목록만 새로 만든다. 입력한 내용은 건드리지 않는다.
+  function refresh() {
+    const data = loadData();
+    fillPicker(fields.clinicId.control, data.clinics, type === 'visit' ? '병원을 골라 주세요' : '고르지 않음');
+    fillPicker(fields.medicineId.control, data.medicines, '약을 골라 주세요');
+    showMedicine();
+
+    const choices = previous || type === '' ? [] : recentItems(data.items, type);
     recent.hidden = choices.length === 0;
     recent.replaceChildren(
       h('p', { class: 'group-label' }, '최근 등록에서 불러오기'),
-      h('div', { class: 'recent-items' }, choices.map((item) => button(recentLabel(item, clinics), () => copyFrom(item)))));
+      h('div', { class: 'recent-items' }, choices.map((item) => button(recentLabel(item, data), () => copyFrom(item)))));
   }
 
   // 약의 시작일이 비었거나 앞서 자동으로 채운 값이면 고른 병원의 최근 방문일로 채운다.
@@ -173,7 +202,7 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
   }
 
   function fill(item) {
-    for (const name of ['title', 'clinicId', 'memo', 'amount']) fields[name].control.value = item[name] ?? '';
+    for (const name of ['title', 'clinicId', 'medicineId', 'memo', 'amount']) fields[name].control.value = item[name] ?? '';
     fields.repeat.control.value = item.repeat?.kind ?? 'none';
     fields.months.control.value = item.repeat?.months ?? '';
     sensitive.checked = item.sensitive;
@@ -181,9 +210,9 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
   }
 
   function startNextMedicine() {
-    fields.title.control.value = '';
+    fields.medicineId.control.value = '';
     refresh();
-    fields.title.control.focus();
+    fields.medicineId.control.focus();
   }
 
   async function save(store, afterSave = null) {

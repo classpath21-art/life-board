@@ -2,13 +2,13 @@
 
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
 const TYPE_KEYS = {
   payment: ['amount', 'repeat'],
   visit: ['clinicId', 'time', 'repeat'],
-  medicine: ['startDate', 'days', 'months', 'clinicId'],
+  medicine: ['startDate', 'days', 'months', 'clinicId', 'medicineId'],
 };
 const REPEAT_KEYS = {
   weekly: ['kind', 'anchorDate'],
@@ -18,9 +18,10 @@ const REPEAT_KEYS = {
 };
 
 const CLINIC_KEYS = ['id', 'name', 'phone', 'address', 'memo', 'sensitive'];
+const MEDICINE_KEYS = ['id', 'name', 'condition', 'description', 'memo'];
 
 export function emptyData() {
-  return { schemaVersion: SCHEMA_VERSION, clinics: [], items: [] };
+  return { schemaVersion: SCHEMA_VERSION, clinics: [], medicines: [], items: [] };
 }
 
 // 1 → 2: 약에 처방 개월 수(months)와 처방 병원 이름(clinic)을 더한다.
@@ -34,19 +35,27 @@ function upgradeTo2(data) {
   };
 }
 
-// 2 → 3: 방문의 이름과 약의 처방 병원 이름으로 병원 목록을 만들고 일정에는 clinicId를 둔다.
-// 저장하기 전에는 읽을 때마다 다시 바꾸므로, 항상 같은 id가 나오도록 순서로 정한다.
-function upgradeTo3(data) {
-  const clinics = [];
-  const idFor = (text) => {
-    const name = text.trim().normalize('NFC');
-    let clinic = clinics.find((candidate) => candidate.name === name);
-    if (!clinic) {
-      clinic = { id: `clinic-${clinics.length + 1}`, name, phone: null, address: null, memo: '', sensitive: false };
-      clinics.push(clinic);
-    }
-    return clinic.id;
+// 일정에 적힌 이름을 모아 목록을 만든다. 저장하기 전에는 읽을 때마다 다시 바꾸므로,
+// 항상 같은 id가 나오도록 순서로 정한다.
+function collectNames(prefix, details) {
+  const entries = [];
+  return {
+    entries,
+    idFor(text) {
+      const name = text.trim().normalize('NFC');
+      let entry = entries.find((candidate) => candidate.name === name);
+      if (!entry) {
+        entry = { id: `${prefix}-${entries.length + 1}`, name, ...details };
+        entries.push(entry);
+      }
+      return entry.id;
+    },
   };
+}
+
+// 2 → 3: 방문의 이름과 약의 처방 병원 이름으로 병원 목록을 만들고 일정에는 clinicId를 둔다.
+function upgradeTo3(data) {
+  const { entries, idFor } = collectNames('clinic', { phone: null, address: null, memo: '', sensitive: false });
   const items = data.items.map((item) => {
     if (!isObject(item)) return item;
     if (item.type === 'visit' && isNonEmptyText(item.title)) return { ...item, title: '', clinicId: idFor(item.title) };
@@ -56,7 +65,16 @@ function upgradeTo3(data) {
     }
     return item; // 잘못된 일정은 그대로 두어 형식 검사에서 걸리게 한다.
   });
-  return { ...data, schemaVersion: 3, clinics, items };
+  return { ...data, schemaVersion: 3, clinics: entries, items };
+}
+
+// 3 → 4: 약 일정의 이름으로 약 목록을 만들고 일정에는 medicineId를 둔다.
+function upgradeTo4(data) {
+  const { entries, idFor } = collectNames('medicine', { condition: null, description: null, memo: '' });
+  const items = data.items.map((item) => (isObject(item) && item.type === 'medicine' && isNonEmptyText(item.title)
+    ? { ...item, title: '', medicineId: idFor(item.title) }
+    : item));
+  return { ...data, schemaVersion: 4, medicines: entries, items };
 }
 
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
@@ -65,6 +83,7 @@ export function upgradeData(data) {
   let upgraded = data;
   if (upgraded.schemaVersion === 1) upgraded = upgradeTo2(upgraded);
   if (upgraded.schemaVersion === 2) upgraded = upgradeTo3(upgraded);
+  if (upgraded.schemaVersion === 3) upgraded = upgradeTo4(upgraded);
   return upgraded;
 }
 
@@ -82,6 +101,7 @@ export function createItem(fields, id = newId()) {
   if (item.type === 'medicine') {
     item.months ??= null;
     item.clinicId ??= null;
+    item.medicineId ??= null;
     const validStart = isValidDate(item.startDate);
     if (item.months !== null) item.days = validStart ? daysForMonths(item.startDate, item.months) : null;
     item.dueDate = validStart ? medicineEndDate(item.startDate, item.days) : null;
@@ -125,8 +145,9 @@ export function validateItem(item) {
   if (!isObject(item) || !Object.hasOwn(TYPE_KEYS, item.type)) return '일정 종류가 올바르지 않습니다.';
   if (!hasExactKeys(item, [...COMMON_KEYS, ...TYPE_KEYS[item.type]])) return '일정 항목이 빠졌거나 더 있습니다.';
   if (!isNonEmptyText(item.id)) return 'id가 올바르지 않습니다.';
-  // 방문의 이름(방문 목적)은 비울 수 있다.
-  if (item.type === 'visit' ? typeof item.title !== 'string' : !isNonEmptyText(item.title)) return '제목이 비어 있습니다.';
+  // 방문의 title은 방문 목적이라 비울 수 있고, 약의 이름은 약 목록에만 둔다.
+  if (typeof item.title !== 'string' || (item.type === 'payment' && !isNonEmptyText(item.title))) return '제목이 비어 있습니다.';
+  if (item.type === 'medicine' && item.title !== '') return '약 이름은 약 목록에 있어야 합니다.';
   if (!isValidDate(item.dueDate)) return '기한이 올바르지 않습니다.';
   if (typeof item.sensitive !== 'boolean') return '민감 여부가 올바르지 않습니다.';
   if (typeof item.memo !== 'string') return '메모가 올바르지 않습니다.';
@@ -141,6 +162,7 @@ export function validateItem(item) {
       if (item.days !== daysForMonths(item.startDate, item.months)) return '일수가 처방 개월 수와 맞지 않습니다.';
     }
     if (item.clinicId !== null && !isNonEmptyText(item.clinicId)) return '처방 병원이 올바르지 않습니다.';
+    if (!isNonEmptyText(item.medicineId)) return '일정의 약이 올바르지 않습니다.';
     if (item.dueDate !== medicineEndDate(item.startDate, item.days)) return '소진일이 시작일과 일수에 맞지 않습니다.';
     return null;
   }
@@ -166,26 +188,41 @@ function validateClinic(clinic) {
   return null;
 }
 
+function validateMedicine(medicine) {
+  if (!isObject(medicine) || !hasExactKeys(medicine, MEDICINE_KEYS)) return '약 항목이 빠졌거나 더 있습니다.';
+  if (!isNonEmptyText(medicine.id)) return '약 id가 올바르지 않습니다.';
+  if (!isNonEmptyText(medicine.name)) return '약 이름이 비어 있습니다.';
+  if (medicine.condition !== null && !isNonEmptyText(medicine.condition)) return '약의 병명이 올바르지 않습니다.';
+  if (medicine.description !== null && !isNonEmptyText(medicine.description)) return '약의 설명이 올바르지 않습니다.';
+  if (typeof medicine.memo !== 'string') return '약 메모가 올바르지 않습니다.';
+  return null;
+}
+
+// 문제가 없으면 id를 ids에 모으고 null을 돌려준다.
+function validateList(entries, validate, label, ids) {
+  if (!Array.isArray(entries)) return `${label} 목록이 올바르지 않습니다.`;
+  for (const entry of entries) {
+    const problem = validate(entry);
+    if (problem) return problem;
+    if (ids.has(entry.id)) return `같은 id의 ${label}이 두 개 이상 있습니다.`;
+    ids.add(entry.id);
+  }
+  return null;
+}
+
 /** 저장 데이터 전체를 검사한다. 문제가 없으면 null, 있으면 설명 문자열. */
 export function validateData(data) {
-  if (!isObject(data) || !hasExactKeys(data, ['schemaVersion', 'clinics', 'items'])) return '저장 데이터의 구조가 올바르지 않습니다.';
+  if (!isObject(data) || !hasExactKeys(data, ['schemaVersion', 'clinics', 'medicines', 'items'])) return '저장 데이터의 구조가 올바르지 않습니다.';
   if (data.schemaVersion !== SCHEMA_VERSION) return '지원하지 않는 데이터 버전입니다.';
-  if (!Array.isArray(data.items)) return '일정 목록이 올바르지 않습니다.';
-  if (!Array.isArray(data.clinics)) return '병원 목록이 올바르지 않습니다.';
   const clinicIds = new Set();
-  for (const clinic of data.clinics) {
-    const problem = validateClinic(clinic);
-    if (problem) return problem;
-    if (clinicIds.has(clinic.id)) return '같은 id의 병원이 두 개 이상 있습니다.';
-    clinicIds.add(clinic.id);
-  }
-  const ids = new Set();
+  const medicineIds = new Set();
+  const problem = validateList(data.clinics, validateClinic, '병원', clinicIds)
+    ?? validateList(data.medicines, validateMedicine, '약', medicineIds)
+    ?? validateList(data.items, validateItem, '일정', new Set());
+  if (problem) return problem;
   for (const item of data.items) {
-    const problem = validateItem(item);
-    if (problem) return problem;
-    if (ids.has(item.id)) return '같은 id의 일정이 두 개 이상 있습니다.';
-    ids.add(item.id);
     if ((item.clinicId ?? null) !== null && !clinicIds.has(item.clinicId)) return '일정에 적힌 병원이 목록에 없습니다.';
+    if (item.type === 'medicine' && !medicineIds.has(item.medicineId)) return '일정에 적힌 약이 목록에 없습니다.';
   }
   return null;
 }

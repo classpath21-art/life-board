@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseBackup, serializeBackup } from '../js/rules/backup.js';
+import { createItem, emptyData, upgradeData, validateData } from '../js/rules/items.js';
+import { medicineCatalog, parseMedicineForm, pasteLines } from '../js/rules/medicines.js';
+import { itemTitle } from '../js/rules/names.js';
+
+const values = (extra = {}) => ({ name: '가짜 약', condition: '', description: '', memo: '', ...extra });
+const fields = (extra) => parseMedicineForm(values(extra)).fields;
+
+// 버전 3 형식 그대로의 데이터. 고치지 않는다.
+const version3 = () => {
+  const common = { sensitive: false, memo: '', completedAt: null, nextId: null };
+  const medicine = { ...common, type: 'medicine', dueDate: '2027-01-10', startDate: '2027-01-01', days: 10, months: null, clinicId: null };
+  return {
+    schemaVersion: 3,
+    clinics: [{ id: 'c', name: '가짜 의원', phone: null, address: null, memo: '', sensitive: false }],
+    items: [
+      { ...medicine, id: 'm1', title: '가짜 약 가', clinicId: 'c', memo: '메모', sensitive: true },
+      { ...medicine, id: 'm2', title: '가짜 약 나' },
+      { ...medicine, id: 'm3', title: ' 가짜 약 가'.normalize('NFD'), completedAt: '2027-01-10' },
+      { ...common, id: 'v', type: 'visit', title: '검진', clinicId: 'c', dueDate: '2027-01-01', time: null, repeat: null },
+      { ...common, id: 'p', type: 'payment', title: '가짜 납부', dueDate: '2027-01-31', amount: 1, repeat: null },
+    ],
+  };
+};
+
+test('버전 3 데이터에서 약 목록을 만들고 나머지는 그대로 둔다', () => {
+  const before = version3();
+  const data = upgradeData(before);
+  assert.deepEqual(before, version3());
+  assert.equal(validateData(data), null);
+  const entry = { condition: null, description: null, memo: '' };
+  assert.deepEqual(data.medicines, [{ id: 'medicine-1', name: '가짜 약 가', ...entry }, { id: 'medicine-2', name: '가짜 약 나', ...entry }]);
+  assert.deepEqual(data.clinics, before.clinics);
+  const ids = ['medicine-1', 'medicine-2', 'medicine-1'];
+  assert.deepEqual(data.items, before.items.map((item, index) => (index < 3 ? { ...item, title: '', medicineId: ids[index] } : item)));
+  assert.deepEqual(upgradeData(version3()), data);
+  assert.deepEqual(parseBackup(JSON.stringify(before)).data, data);
+  assert.deepEqual(parseBackup(serializeBackup(data)).data, data);
+});
+
+test('잘못된 약은 거부한다', () => {
+  const blank = version3();
+  blank.items[0].title = ' ';
+  assert.ok(validateData(upgradeData(blank)));
+  const patches = [{ name: ' ' }, { id: '' }, { condition: '' }, { description: 1 }, { memo: null }, { extra: 1 }, { id: 'medicine-2' }, { id: 'z' }];
+  for (const patch of patches) {
+    const data = upgradeData(version3());
+    Object.assign(data.medicines[0], patch);
+    assert.ok(validateData(data), JSON.stringify(patch));
+  }
+});
+
+test('약 입력을 검사한다', () => {
+  assert.deepEqual(fields({ name: ' 가짜 약 ', condition: ' 가짜 병명 ', description: ' ' }),
+    { name: '가짜 약', condition: '가짜 병명', description: null, memo: '' });
+  assert.deepEqual(Object.keys(parseMedicineForm(values({ name: ' ' })).errors), ['name']);
+});
+
+test('약 이름을 고치면 일정에 반영되고, 쓰는 약은 지우지 않는다', () => {
+  const { data, entry } = medicineCatalog.add(emptyData(), fields(), 'x');
+  assert.equal(entry.id, 'x');
+  assert.equal(medicineCatalog.add(data, fields()).error.code, 'duplicate-name');
+  const removed = medicineCatalog.remove(data, 'x');
+  assert.deepEqual(medicineCatalog.restore(removed.data, removed.removed, removed.index).data, data);
+  const item = createItem({ type: 'medicine', medicineId: 'x', startDate: '2027-01-01', days: 1 });
+  const used = { ...data, items: [{ ...item, completedAt: '2027-01-01' }] };
+  assert.equal(medicineCatalog.remove(used, 'x').error.code, 'in-use');
+  const renamed = medicineCatalog.update(used, 'x', fields({ name: '새 이름' })).data;
+  assert.equal(validateData(renamed), null);
+  assert.equal(itemTitle(renamed.items[0], renamed), '새 이름');
+});
+
+test('붙여넣은 글자를 줄로 나눈다', () => {
+  assert.deepEqual(pasteLines(' 가짜  약 5mg \r\n\n1일 3회\n가짜 약 5mg\n'), ['가짜 약 5mg', '1일 3회']);
+  assert.deepEqual(pasteLines(' \n '), []);
+});

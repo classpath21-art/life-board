@@ -9,7 +9,7 @@ import { boardCounts, filterItems, groupBoard } from '../js/rules/lists.js';
 
 const blank = {
   type: 'payment', title: '가짜', dueDate: '2027-01-31', amount: '', time: '', timeIncomplete: false,
-  startDate: '', days: '', clinicId: 'c', repeat: 'none', months: '', sensitive: false, memo: '',
+  startDate: '', days: '', clinicId: 'c', medicineId: 'x', repeat: 'none', months: '', sensitive: false, memo: '',
 };
 const errorsOf = (values) => parseForm({ ...blank, ...values }).errors;
 
@@ -42,6 +42,7 @@ test('잘못된 칸마다 설명을 돌려준다', () => {
   assert.ok(errorsOf({ type: 'visit', timeIncomplete: true }).time);
   assert.ok(errorsOf({ repeat: 'everyNMonths', months: '0' }).months);
   assert.deepEqual(Object.keys(errorsOf({ type: 'medicine' })), ['startDate', 'days']);
+  assert.ok(errorsOf({ type: 'medicine', medicineId: '' }).medicineId);
   for (const days of ['0', '1.5', '9999999', '9'.repeat(400)]) {
     assert.ok(errorsOf({ type: 'medicine', startDate: '2027-01-01', days }).days, days);
   }
@@ -52,7 +53,7 @@ test('수정: 기한과 반복이 그대로면 원래 기준일을 지킨다', (
     ...createItem({ type: 'payment', title: '가짜', dueDate: '2027-02-28', repeat: { kind: 'monthly', anchorDate: '2027-01-31' } }, 'a'),
     completedAt: '2027-02-28', nextId: 'b',
   };
-  const data = { schemaVersion: 3, clinics: [], items: [original] };
+  const data = { schemaVersion: 4, medicines: [], clinics: [], items: [original] };
   const edit = (values) => updateItem(data, 'a', parsed({ dueDate: '2027-02-28', repeat: 'monthly', ...values })).data.items[0];
   assert.deepEqual(edit({ title: '바꿈' }), { ...original, title: '바꿈' });
   assert.equal(edit({ dueDate: '2027-02-27' }).repeat.anchorDate, '2027-02-27');
@@ -63,7 +64,7 @@ test('수정: 기한과 반복이 그대로면 원래 기준일을 지킨다', (
 
 test('삭제한 일정을 원래 자리로 되돌린다', () => {
   const items = ['a', 'b', 'c'].map((id) => createItem({ type: 'visit', title: id, clinicId: 'c', dueDate: '2027-01-01' }, id));
-  const data = { schemaVersion: 3, clinics: [], items };
+  const data = { schemaVersion: 4, medicines: [], clinics: [], items };
   const { data: after, removed, index } = removeItem(data, 'b');
   assert.deepEqual(after.items.map((item) => item.id), ['a', 'c']);
   assert.deepEqual(restoreItem(after, removed, index).data, data);
@@ -74,7 +75,7 @@ test('삭제한 일정을 원래 자리로 되돌린다', () => {
 test('완료 취소는 이어서 등록한 일정도 지우되 바뀌었으면 남긴다', () => {
   const visit = createItem({ type: 'visit', title: '가짜', clinicId: 'c', dueDate: '2027-01-01' }, 'a');
   const added = createItem({ type: 'visit', title: '가짜', clinicId: 'c', dueDate: '2027-02-01' }, 'b');
-  const before = { schemaVersion: 3, clinics: [], items: [visit] };
+  const before = { schemaVersion: 4, medicines: [], clinics: [], items: [visit] };
   const after = addItem(completeItem(before, 'a').data, added).data;
   assert.deepEqual(undoCompleteAndAdded(after, 'a', added).data, before);
   assert.equal(undoCompleteAndAdded(after, 'a', null).data.items.length, 2);
@@ -95,7 +96,7 @@ test('목록은 급한 순서로 묶고 종류, 완료, 이름으로 고른다',
   const { groups, laterPayments } = groupBoard(items, '2027-01-10');
   assert.deepEqual(groups.today.map((item) => item.id), ['오전', '오후', '시간없음']);
   assert.deepEqual([groups.overdue.length, groups.visits.length, groups.payments.length, laterPayments], [1, 1, 0, 1]);
-  const ids = (options) => filterItems(items, [], { state: 'active', type: 'all', query: '', ...options }, '2027-01-10').map((item) => item.id);
+  const ids = (options) => filterItems({ items, clinics: [], medicines: [] }, { state: 'active', type: 'all', query: '', ...options }, '2027-01-10').map((item) => item.id);
   assert.deepEqual(ids({ state: 'done' }), ['완료2', '완료1']);
   assert.deepEqual(ids({ state: 'check' }), ['지남']);
   assert.deepEqual(ids({ type: 'visit' }), ['오전', '오후', '시간없음', '늦음']);
@@ -108,7 +109,7 @@ test('현황판은 지남과 오늘을 먼저 모으고 나머지를 종류별�
   const today = '2027-01-10';
   const visit = (id, dueDate) => createItem({ type: 'visit', clinicId: 'c', dueDate }, id);
   const pay = (id, dueDate) => createItem({ type: 'payment', title: id, dueDate }, id);
-  const medicine = (id, startDate, days) => createItem({ type: 'medicine', title: id, startDate, days }, id);
+  const medicine = (id, startDate, days) => createItem({ type: 'medicine', medicineId: id, startDate, days }, id);
   const { groups, laterPayments } = groupBoard([
     visit('먼 방문', '2027-06-01'), visit('방문', '2027-01-17'), visit('지난 방문', '2027-01-09'),
     pay('오늘 납부', today), pay('납부', '2027-02-09'), pay('먼 납부', '2027-02-10'),
@@ -124,7 +125,7 @@ test('현황판은 지남과 오늘을 먼저 모으고 나머지를 종류별�
 test('현황판의 숫자는 다니는 병원과 복용 중인 약만 센다', () => {
   const today = '2027-01-10';
   const visit = (id, clinicId, extra = {}) => ({ ...createItem({ type: 'visit', clinicId, dueDate: '2027-02-01' }, id), ...extra });
-  const medicine = (id, clinicId, startDate, days, extra = {}) => ({ ...createItem({ type: 'medicine', title: id, clinicId, startDate, days }, id), ...extra });
+  const medicine = (id, clinicId, startDate, days, extra = {}) => ({ ...createItem({ type: 'medicine', medicineId: id, clinicId, startDate, days }, id), ...extra });
   assert.deepEqual(boardCounts([
     visit('1', 'a'), visit('2', 'a'), visit('끝난 방문', 'b', { completedAt: today }),
     medicine('복용 중', 'c', today, 5), medicine('소진일 지남', 'a', '2027-01-01', 2), medicine('병원 없음', null, '2027-01-01', 90),

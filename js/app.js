@@ -2,22 +2,28 @@
 
 import { backupFileName, checkBackupSize, parseBackup, serializeBackup } from './rules/backup.js';
 import { addItem, addVisited, buildItem, removeItem, restoreItem, undoCompleteAndAdded, updateItem } from './rules/changes.js';
-import { addClinic, removeClinic, restoreClinic, updateClinic, visitDate } from './rules/clinics.js';
+import { findEntry } from './rules/catalog.js';
+import { clinicCatalog, visitDate } from './rules/clinics.js';
 import { completeItem } from './rules/completion.js';
 import { classifyDueDate, todayLocal } from './rules/dates.js';
 import { emptyData } from './rules/items.js';
+import { medicineCatalog } from './rules/medicines.js';
 import { createStore } from './storage/store.js';
 import { createBoard } from './ui/board.js';
-import { createClinicList, createClinicScreen } from './ui/clinics.js';
+import { createCatalogScreen } from './ui/catalog.js';
+import { createClinicForm } from './ui/clinic-form.js';
+import { createClinicList } from './ui/clinics.js';
 import {
-  askFollowUp, askMedicine, askNewClinic, askVisited, confirmBackup, confirmClear, confirmDelete, confirmDeleteClinic,
-  confirmEarly, confirmRestore,
+  askFollowUp, askMedicine, askNewClinic, askNewMedicine, askVisited, confirmBackup, confirmClear, confirmDelete,
+  confirmDeleteEntry, confirmEarly, confirmRestore,
 } from './ui/dialogs.js';
 import { downloadText } from './ui/download.js';
 import { createFlow } from './ui/flow.js';
 import { createForm } from './ui/form.js';
 import { formatDate } from './ui/format.js';
 import { createList } from './ui/list.js';
+import { createMedicineForm } from './ui/medicine-form.js';
+import { createMedicineList } from './ui/medicines.js';
 import { createSettings } from './ui/settings.js';
 import { showToast } from './ui/toast.js';
 
@@ -123,6 +129,9 @@ const actions = {
   clinics: () => navigate('clinics'),
   addClinic: () => navigate('clinic'),
   editClinic: (id) => navigate('clinic', id),
+  medicines: () => navigate('medicines'),
+  addMedicine: () => navigate('medicine'),
+  editMedicine: (id) => navigate('medicine', id),
   restoreBackup() {
     const result = store.restoreBackup();
     if (result.ok) afterChange('직전 저장본으로 복구했습니다.');
@@ -159,7 +168,7 @@ const actions = {
     const previous = store.load();
     const replaced = store.replaceAll(parsed.data);
     if (!replaced.ok) return replaced;
-    afterChange(`백업 파일의 내용으로 바꿨습니다. 일정 ${parsed.data.items.length}건, 병원 ${parsed.data.clinics.length}곳.`,
+    afterChange(`백업 파일의 내용으로 바꿨습니다. 일정 ${parsed.data.items.length}건, 병원 ${parsed.data.clinics.length}곳, 약 ${parsed.data.medicines.length}종.`,
       previous.ok ? () => undoReplace(previous.data, parsed.data) : null, true);
     return { ok: true };
   },
@@ -176,7 +185,10 @@ const actions = {
 };
 
 const context = { load: store.load, loadLastBackup: store.loadLastBackup, actions };
-const views = { board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context), clinics: createClinicList(context) };
+const views = {
+  board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
+  clinics: createClinicList(context), medicines: createMedicineList(context),
+};
 
 // 다른 메뉴를 보고 와도 쓰던 내용이 남도록 등록할 때까지 같은 화면을 쓴다.
 let addForm = null;
@@ -186,17 +198,19 @@ function loadData() {
   return loaded.ok ? loaded.data : emptyData();
 }
 
-const onAddClinic = () => askNewClinic((fields) => change((data) => addClinic(data, fields)));
+const onAddClinic = () => askNewClinic((fields) => change((data) => clinicCatalog.add(data, fields)));
+const onAddMedicine = () => askNewMedicine((fields) => change((data) => medicineCatalog.add(data, fields)));
 
 function createAddForm(initial = null) {
   return createForm({
     initial,
     loadData,
     onAddClinic,
+    onAddMedicine,
     // 화면을 그대로 두고 이어서 등록한다. 남길 칸은 입력 화면이 정한다.
     onSaveMore(fields) {
       const result = change((data) => addItem(data, buildItem(fields)));
-      if (result.ok) showToast('등록했습니다. 다음 약 이름을 입력해 주세요.');
+      if (result.ok) showToast('등록했습니다. 다음 약을 골라 주세요.');
       return result;
     },
     async onSave(fields) {
@@ -230,6 +244,7 @@ function createEditForm(id) {
     previous: item,
     loadData,
     onAddClinic,
+    onAddMedicine,
     onCancel: leave,
     onSave(fields) {
       const result = change((data) => updateItem(data, id, fields));
@@ -258,39 +273,40 @@ function createEditForm(id) {
   });
 }
 
-function createClinicEditor(id) {
+// 병원과 약의 추가·수정 화면. list는 저장 데이터의 목록 이름이자 돌아갈 화면이다.
+function createEntryEditor({ list, label, catalog, createEntry }, id) {
   const loaded = store.load();
-  const clinic = id && loaded.ok ? loaded.data.clinics.find((candidate) => candidate.id === id) : null;
-  if (id && !clinic) return null;
-  const leave = () => navigate('clinics', null, true);
-  return createClinicScreen({
-    previous: clinic,
+  const previous = id && loaded.ok ? findEntry(loaded.data[list], id) : null;
+  if (id && !previous) return null;
+  const leave = () => navigate(list, null, true);
+  return createCatalogScreen(label, createEntry, {
+    previous,
     onCancel: leave,
     onSave(fields) {
-      const result = change((data) => (clinic ? updateClinic(data, id, fields) : addClinic(data, fields)));
+      const result = change((data) => (previous ? catalog.update(data, id, fields) : catalog.add(data, fields)));
       if (result.ok) {
         leave();
-        showToast(clinic ? '병원 정보를 수정했습니다.' : '병원을 추가했습니다.');
+        showToast(previous ? `${label} 정보를 수정했습니다.` : `${label}을 추가했습니다.`);
       }
       return result;
     },
-    onDelete: clinic && (async () => {
+    onDelete: previous && (async () => {
       // 쓰는 일정이 있으면 확인 창을 열기 전에 알린다.
-      const check = removeClinic(loadData(), id);
+      const check = catalog.remove(loadData(), id);
       if (!check.ok) {
         reportFailure(check);
         return;
       }
-      if (!await confirmDeleteClinic()) return;
-      const result = change((data) => removeClinic(data, id));
+      if (!await confirmDeleteEntry(label)) return;
+      const result = change((data) => catalog.remove(data, id));
       if (!result.ok) {
         reportFailure(result);
         return;
       }
       leave();
-      showToast('병원을 삭제했습니다.', {
+      showToast(`${label}을 삭제했습니다.`, {
         onUndo() {
-          const restored = change((data) => restoreClinic(data, result.removed, result.index));
+          const restored = change((data) => catalog.restore(data, result.removed, result.index));
           if (restored.ok) afterChange('삭제를 취소했습니다.');
           else reportFailure(restored);
         },
@@ -299,16 +315,21 @@ function createClinicEditor(id) {
   });
 }
 
+const EDITORS = {
+  clinic: { list: 'clinics', label: '병원', catalog: clinicCatalog, createEntry: createClinicForm },
+  medicine: { list: 'medicines', label: '약', catalog: medicineCatalog, createEntry: createMedicineForm },
+};
+
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
-const PARENT_VIEW = { clinics: 'settings', clinic: 'settings' };
+const PARENT_VIEW = { clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings' };
 
 function show(name, id) {
   let view = views[name];
   if (name === 'add') view = addForm ??= createAddForm();
   if (name === 'edit') view = createEditForm(id);
-  if (name === 'clinic') view = createClinicEditor(id);
+  if (EDITORS[name]) view = createEntryEditor(EDITORS[name], id);
   if (!view) {
-    name = name === 'clinic' ? 'clinics' : 'list';
+    name = EDITORS[name]?.list ?? 'list';
     view = views[name];
   }
   current = view;

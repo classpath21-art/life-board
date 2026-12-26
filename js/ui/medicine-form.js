@@ -1,0 +1,52 @@
+// 약 정보 입력칸과, 사진에서 복사한 글자로 이름 채우기.
+
+import { parseMedicineForm, pasteLines } from '../rules/medicines.js';
+import { button, h } from './dom.js';
+import { createEntryForm } from './entry-form.js';
+import { createField, textInput } from './field.js';
+
+// 붙여넣은 글자는 저장하지 않는다. 고른 줄만 이름 칸에 넣는다.
+function createPaste(nameField) {
+  const text = createField('medicine-paste', '복사한 글자를 여기에 붙여넣으세요', h('textarea', { rows: '3', autocomplete: 'off' }));
+  const guide = h('p', { class: 'hint', role: 'status' });
+  const lines = h('div', { class: 'paste-lines' });
+  const area = h('div', { class: 'paste', id: 'medicine-paste-area', hidden: true },
+    h('p', { class: 'hint' }, '약봉투 사진을 갤러리에서 열고 텍스트 추출로 글자를 복사해 오세요. 붙여넣은 글자는 저장하지 않습니다.'),
+    text.element, guide, lines);
+
+  function toggle(shown) {
+    area.hidden = !shown;
+    toggleButton.setAttribute('aria-expanded', String(shown));
+    if (shown) text.control.focus();
+  }
+
+  function update() {
+    const choices = pasteLines(text.control.value);
+    guide.textContent = choices.length > 0 ? '약 이름이 있는 줄을 누르세요. 채운 뒤에 고칠 수 있습니다.' : '';
+    lines.replaceChildren(...choices.map((line) => button(line, () => {
+      nameField.control.value = line;
+      nameField.setError(null);
+      text.control.value = '';
+      update();
+      toggle(false);
+      nameField.control.focus();
+    })));
+  }
+  text.control.addEventListener('input', update);
+
+  const toggleButton = button('복사한 글자로 채우기', () => toggle(area.hidden), { 'aria-expanded': 'false', 'aria-controls': area.id });
+  return [toggleButton, area];
+}
+
+export function createMedicineForm(options) {
+  const fields = {
+    name: createField('medicine-name', '약 이름', textInput()),
+    condition: createField('medicine-condition', '관련 병명 (선택)', textInput()),
+    description: createField('medicine-description', '어떤 약인지 (선택)', h('textarea', { rows: '3' })),
+    memo: createField('medicine-memo', '메모 (선택)', h('textarea', { rows: '2' })),
+  };
+  fields.name.element.append(...createPaste(fields.name));
+  fields.condition.element.append(h('p', { class: 'hint' }, '현황판과 흐름에는 나오지 않습니다.'));
+  fields.description.element.append(h('p', { class: 'hint' }, '약봉투나 복약안내문의 설명을 옮겨 적으세요.'));
+  return createEntryForm({ ...options, fields, parse: parseMedicineForm, addLabel: '약 추가' });
+}

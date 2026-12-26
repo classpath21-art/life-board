@@ -50,8 +50,7 @@ export function createList({ load, actions }) {
       return;
     }
     const today = todayLocal();
-    const { clinics } = result.data;
-    const find = (state) => filterItems(result.data.items, clinics, { ...filter, state }, today);
+    const find = (state) => filterItems(result.data, { ...filter, state }, today);
     // 다른 상태에 일정이 있는지 알 수 있게, 고른 종류와 검색어에 맞는 건수를 버튼에 보여준다.
     states.forEach(([state, text], index) => {
       stateChoices.buttons[index].textContent = state === 'done' ? text : `${text} ${find(state).length}`;
@@ -64,7 +63,7 @@ export function createList({ load, actions }) {
           .filter(([, members]) => members.length > 0)
           .map(([type, members]) => h('section', { class: 'group' },
             kindHeading(type, `${KIND_TITLE[type]} ${members.length}건`),
-            h('ul', { class: 'cards' }, members.map((item) => listCard(item, clinics, today, actions)))))
+            h('ul', { class: 'cards' }, members.map((item) => listCard(item, result.data, today, actions)))))
         : h('p', { class: 'none' }, filter.query.trim() ? '찾는 일정이 없습니다.' : '일정이 없습니다.'),
     ].flat());
   }

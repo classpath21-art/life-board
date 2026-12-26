@@ -19,6 +19,7 @@ export function createField(id, label, control) {
   return { element: h('div', { class: 'field' }, labelElement, control, error), control, label: labelElement, setError };
 }
 
+export const textInput = (props = {}) => h('input', { type: 'text', autocomplete: 'off', ...props });
 export const dateInput = () => h('input', { type: 'date', max: '9999-12-31' });
 export const numberInput = () => h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off' });
 export const timeInput = () => h('input', { type: 'time' });

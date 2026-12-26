@@ -1,8 +1,9 @@
 // 흐름 화면: 진행 중인 일정을 줄로 묶고, 날짜를 가로 위치로 바꾼다.
 
-import { isHidden, itemTitle, visitDate } from './clinics.js';
+import { visitDate } from './clinics.js';
 import { addDays, addMonths, daysBetween } from './dates.js';
 import { byUrgency } from './lists.js';
+import { isHidden, itemTitle } from './names.js';
 
 const MAX_MONTHS = 3;
 const MIN_DAYS = 14;
@@ -16,12 +17,12 @@ export function pointDate(item) {
 }
 
 // 미완료가 하나라도 있는 묶음만 남긴다. 이름을 숨긴 일정은 숨기지 않은 일정과 섞지 않는다.
-function pointRows(items, clinics, type) {
+function pointRows(data, type) {
   const rows = new Map();
-  for (const item of items.filter((candidate) => candidate.type === type).sort(byUrgency)) {
-    const hidden = isHidden(item, clinics);
+  for (const item of data.items.filter((candidate) => candidate.type === type).sort(byUrgency)) {
+    const hidden = isHidden(item, data);
     const key = JSON.stringify([type === 'visit' ? item.clinicId : item.title, hidden]);
-    if (!rows.has(key)) rows.set(key, { type, name: itemTitle(item, clinics), hidden, done: [], pending: [] });
+    if (!rows.has(key)) rows.set(key, { type, name: itemTitle(item, data), hidden, done: [], pending: [] });
     rows.get(key)[item.completedAt === null ? 'pending' : 'done'].push(item);
   }
   return [...rows.values()]
@@ -33,10 +34,10 @@ function pointRows(items, clinics, type) {
  * medicines는 미완료 약, visits는 병원별, payments는 이름별 줄이다. 줄의 done과 pending은 기한 순서다.
  * 날짜 범위는 줄에 있는 일정에 맞추되 오늘 앞뒤로 14일보다 좁거나 3개월보다 넓지 않다.
  */
-export function buildFlow(items, clinics, today) {
-  const medicines = items.filter((item) => item.type === 'medicine' && item.completedAt === null).sort(byUrgency);
-  const visits = pointRows(items, clinics, 'visit');
-  const payments = pointRows(items, clinics, 'payment');
+export function buildFlow(data, today) {
+  const medicines = data.items.filter((item) => item.type === 'medicine' && item.completedAt === null).sort(byUrgency);
+  const visits = pointRows(data, 'visit');
+  const payments = pointRows(data, 'payment');
   const dates = [
     ...medicines.flatMap((item) => [item.startDate, item.dueDate]),
     ...[...visits, ...payments].flatMap((row) => [...row.done, ...row.pending].map(pointDate)),
