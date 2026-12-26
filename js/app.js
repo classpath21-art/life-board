@@ -151,8 +151,20 @@ const views = { board: createBoard(context), list: createList(context), settings
 // 다른 메뉴를 보고 와도 쓰던 내용이 남도록 등록할 때까지 같은 화면을 쓴다.
 let addForm = null;
 
+function loadItems() {
+  const loaded = store.load();
+  return loaded.ok ? loaded.data.items : [];
+}
+
 function createAddForm() {
   return createForm({
+    loadItems,
+    // 화면을 그대로 두고 이어서 등록한다. 남길 칸은 입력 화면이 정한다.
+    onSaveMore(fields) {
+      const result = change((data) => addItem(data, buildItem(fields)));
+      if (result.ok) showToast('등록했습니다. 다음 약 이름을 입력해 주세요.');
+      return result;
+    },
     onSave(fields) {
       const item = buildItem(fields);
       const result = change((data) => addItem(data, item));
@@ -175,6 +187,7 @@ function createEditForm(id) {
   const leave = () => navigate('list', null, true);
   return createForm({
     previous: item,
+    loadItems,
     onCancel: leave,
     onSave(fields) {
       const result = change((data) => updateItem(data, id, fields));

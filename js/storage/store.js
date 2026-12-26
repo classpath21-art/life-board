@@ -2,7 +2,7 @@
 // 다른 방식으로 바꿀 때는 아래 함수들의 약속을 지키며 이 파일만 바꾼다.
 
 import { isValidDate } from '../rules/dates.js';
-import { SCHEMA_VERSION, emptyData, validateData } from '../rules/items.js';
+import { SCHEMA_VERSION, emptyData, upgradeData, validateData } from '../rules/items.js';
 
 export const DATA_KEY = 'lifeboard:data';
 export const BACKUP_KEY = 'lifeboard:backup';
@@ -29,6 +29,7 @@ function parse(raw) {
   if (Number.isInteger(data?.schemaVersion) && data.schemaVersion > SCHEMA_VERSION) {
     return failure('newer-version', '더 새로운 버전에서 저장한 데이터입니다. 화면을 새로 고쳐 주세요.');
   }
+  data = upgradeData(data);
   if (validateData(data)) return failure('corrupt', '저장된 데이터가 손상되었습니다.');
   return { ok: true, data };
 }

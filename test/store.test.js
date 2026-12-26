@@ -18,14 +18,14 @@ function fakeBackend(initial = {}) {
 }
 
 function sample(title) {
-  return { schemaVersion: 1, items: [createItem({ type: 'payment', title, dueDate: '2027-01-31', amount: 1000 }, 'a')] };
+  return { schemaVersion: 2, items: [createItem({ type: 'payment', title, dueDate: '2027-01-31', amount: 1000 }, 'a')] };
 }
 
 const raw = (title) => JSON.stringify(sample(title));
 
 test('처음에는 빈 데이터를 읽고 아무것도 쓰지 않는다', () => {
   const backend = fakeBackend();
-  assert.deepEqual(createStore(backend).load(), { ok: true, data: { schemaVersion: 1, items: [] } });
+  assert.deepEqual(createStore(backend).load(), { ok: true, data: { schemaVersion: 2, items: [] } });
   assert.equal(backend.values.size, 0);
 });
 
@@ -42,21 +42,21 @@ test('형식이 틀리면 저장하지 않는다', () => {
   const backend = fakeBackend({ [DATA_KEY]: raw('가') });
   const item = sample('나').items[0];
   const bad = [
-    null, {}, { schemaVersion: 2, items: [] }, { schemaVersion: 1, items: [item, item] },
+    null, {}, { schemaVersion: 3, items: [] }, { schemaVersion: 2, items: [item, item] },
     ...[{ title: ' ' }, { dueDate: '2027-02-29' }, { amount: 1.5 }, { amount: -1 }, { amount: '1000' },
       { type: 'other' }, { type: 'toString' }, { extra: 1 }, { sensitive: 'no' }, { memo: null },
       { completedAt: 'x' }, { nextId: '' }, { repeat: undefined },
       { repeat: { kind: 'daily', anchorDate: '2027-01-31' } },
       { repeat: { kind: 'monthly', anchorDate: '2027-01-30' } },
       { repeat: { kind: 'everyNMonths', anchorDate: '2027-01-31', months: 0 } },
-    ].map((patch) => ({ schemaVersion: 1, items: [{ ...item, ...patch }] })),
+    ].map((patch) => ({ schemaVersion: 2, items: [{ ...item, ...patch }] })),
   ];
   for (const data of bad) assert.equal(createStore(backend).save(data).error?.code, 'invalid', JSON.stringify(data));
   assert.deepEqual([...backend.values], [[DATA_KEY, raw('가')]]);
 });
 
 test('병원 시간과 약 일수, 소진일을 검사한다', () => {
-  const wrap = (item) => validateData({ schemaVersion: 1, items: [item] });
+  const wrap = (item) => validateData({ schemaVersion: 2, items: [item] });
   const visit = (time) => createItem({ type: 'visit', title: '가짜 방문', dueDate: '2027-01-01', time });
   const medicine = (days) => createItem({ type: 'medicine', title: '가짜 약', startDate: '2027-01-01', days });
   assert.equal(wrap(visit('23:59')), null);
@@ -82,7 +82,7 @@ test('저장에 실패하면 오류를 돌려주고 저장본과 직전 저장�
 });
 
 test('손상 데이터는 덮어쓰지 않고 직전 저장본으로 복구한다', () => {
-  for (const broken of ['{"schemaVersion":1,', 'null', '[]', '{"schemaVersion":1,"items":[{}]}', '']) {
+  for (const broken of ['{"schemaVersion":2,', 'null', '[]', '{"schemaVersion":2,"items":[{}]}', '']) {
     const backend = fakeBackend({ [DATA_KEY]: broken, [BACKUP_KEY]: raw('가') });
     const store = createStore(backend);
     const loaded = store.load();
@@ -119,7 +119,7 @@ test('복구할 수 없거나 복구에 실패하면 손상 데이터도 그대�
 test('정상 데이터와 더 새로운 버전은 복구로 덮어쓰지 않는다', () => {
   const normal = createStore(fakeBackend({ [DATA_KEY]: raw('나'), [BACKUP_KEY]: raw('가') }));
   assert.equal(normal.restoreBackup().error.code, 'not-needed');
-  const newer = createStore(fakeBackend({ [DATA_KEY]: '{"schemaVersion":2,"items":[]}', [BACKUP_KEY]: raw('가') }));
+  const newer = createStore(fakeBackend({ [DATA_KEY]: '{"schemaVersion":3,"items":[]}', [BACKUP_KEY]: raw('가') }));
   assert.equal(newer.load().canRestore, false);
   assert.equal(newer.save(sample('다')).error.code, 'newer-version');
   assert.equal(newer.restoreBackup().error.code, 'newer-version');

@@ -23,13 +23,33 @@ export function groupPending(items, today) {
   return groups;
 }
 
+/** 같은 종류의 최근 등록. 이름과 병원이 같으면 가장 나중 것만 남긴다. */
+export function recentItems(items, type, limit = 5) {
+  const seen = new Set();
+  const recent = [];
+  for (const item of items.filter((candidate) => candidate.type === type).reverse()) {
+    const key = JSON.stringify([item.title, item.clinic ?? null]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    recent.push(item);
+    if (recent.length === limit) break;
+  }
+  return recent;
+}
+
+/** 병원 일정의 이름과 약에 적은 처방 병원. 최근 것부터, 겹치지 않게. */
+export function knownClinics(items) {
+  const names = items.map((item) => (item.type === 'visit' ? item.title : item.clinic ?? null));
+  return [...new Set(names.filter((name) => name !== null).reverse())];
+}
+
 /** 미완료는 급한 순서, 완료 이력은 최근에 완료한 순서. type이 'all'이면 모든 종류. */
 export function filterItems(items, { completed, type, query }) {
   const needle = query.trim().normalize('NFC').toLowerCase();
   return items
     .filter((item) => (item.completedAt !== null) === completed
       && (type === 'all' || item.type === type)
-      && item.title.normalize('NFC').toLowerCase().includes(needle))
+      && `${item.title}\n${item.clinic ?? ''}`.normalize('NFC').toLowerCase().includes(needle))
     .sort(completed
       ? (a, b) => compareText(b.completedAt, a.completedAt) || byUrgency(b, a)
       : byUrgency);

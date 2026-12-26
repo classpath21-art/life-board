@@ -4,8 +4,8 @@ import { addDays, todayLocal } from '../rules/dates.js';
 import { buildItem } from '../rules/changes.js';
 import { parseForm } from '../rules/form.js';
 import { button, h } from './dom.js';
-import { createField, dateInput, numberInput, showErrors, timeInput } from './field.js';
-import { formatFullDate } from './format.js';
+import { createField, dateInput, showErrors, timeInput } from './field.js';
+import { createPeriod, medicinePreview } from './period.js';
 
 function open(title, build) {
   return new Promise((resolve) => {
@@ -74,13 +74,14 @@ export function askFollowUp(completed, onSave) {
   const isVisit = completed.type === 'visit';
   const fields = isVisit
     ? { dueDate: createField('next-dueDate', '다음 방문일', dateInput()), time: createField('next-time', '시간 (선택)', timeInput()) }
-    : { startDate: createField('next-startDate', '새 시작일', dateInput()), days: createField('next-days', '처방 일수', numberInput()) };
+    : { startDate: createField('next-startDate', '새 시작일', dateInput()) };
+  const period = isVisit ? null : createPeriod({ idPrefix: 'next-', onChange: () => update() });
+  if (period) Object.assign(fields, period.fields);
   if (!isVisit) {
     // 이전 약이 남아 있으면 소진일 다음 날부터, 아니면 오늘부터를 먼저 채워 둔다.
     const today = todayLocal();
     const afterEnd = addDays(completed.dueDate, 1);
     fields.startDate.control.value = afterEnd !== null && afterEnd > today ? afterEnd : today;
-    fields.days.control.value = completed.days;
   }
 
   const preview = h('p', { class: 'preview', role: 'status', hidden: isVisit });
@@ -89,14 +90,13 @@ export function askFollowUp(completed, onSave) {
     type: completed.type, title: completed.title, sensitive: completed.sensitive, memo: completed.memo, repeat: 'none',
     dueDate: fields.dueDate?.control.value, time: fields.time?.control.value,
     timeIncomplete: fields.time?.control.validity.badInput,
-    startDate: fields.startDate?.control.value, days: fields.days?.control.value,
+    startDate: fields.startDate?.control.value, clinic: completed.clinic, ...period?.values(),
   });
   function update() {
     if (isVisit) return;
-    const parsed = parse();
-    preview.textContent = parsed.ok ? `소진일: ${formatFullDate(buildItem(parsed.fields).dueDate)}` : '시작일과 처방 일수를 넣으면 소진일을 보여 드립니다.';
+    preview.textContent = medicinePreview(parse());
   }
-  update();
+  period?.fill(completed);
 
   return open(isVisit ? '다음 방문일을 입력할까요?' : '새로 받은 약을 입력할까요?', (close) => h('form', {
     novalidate: true,
@@ -116,8 +116,8 @@ export function askFollowUp(completed, onSave) {
       formError.hidden = false;
     },
   },
-  h('p', {}, '완료했습니다. 이름과 메모는 그대로 이어집니다.'),
-  Object.values(fields).map((field) => field.element),
+  h('p', {}, `완료했습니다. ${isVisit ? '이름과 메모는' : '이름, 처방 병원, 메모는'} 그대로 이어집니다.`),
+  isVisit ? Object.values(fields).map((field) => field.element) : [fields.startDate.element, period.element],
   preview,
   formError,
   h('div', { class: 'form-actions' },

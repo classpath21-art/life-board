@@ -34,7 +34,7 @@ export function createList({ load, actions }) {
     h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, '전체')),
     choices('완료 여부', 'completed', [[false, '미완료'], [true, '완료 이력']]),
     choices('종류', 'type', [['all', '모두'], ...Object.entries(TYPE_LABEL)]),
-    h('div', { class: 'field' }, h('label', { for: 'search' }, '이름 검색'), search),
+    h('div', { class: 'field' }, h('label', { for: 'search' }, '이름, 병원 검색'), search),
     results);
 
   function refresh() {
@@ -49,7 +49,7 @@ export function createList({ load, actions }) {
       h('p', { class: 'result-count', role: 'status' }, `${items.length}건`),
       items.length > 0
         ? h('ul', { class: 'cards' }, items.map((item) => listCard(item, today, actions)))
-        : h('p', { class: 'none' }, filter.query.trim() ? '찾는 이름의 일정이 없습니다.' : '일정이 없습니다.'));
+        : h('p', { class: 'none' }, filter.query.trim() ? '찾는 일정이 없습니다.' : '일정이 없습니다.'));
   }
 
   return { element, refresh };

@@ -6,7 +6,7 @@ import { createItem, validateData } from '../js/rules/items.js';
 const today = '2027-06-15';
 
 function dataWith(...items) {
-  return { schemaVersion: 1, items };
+  return { schemaVersion: 2, items };
 }
 
 function monthly(dueDate = '2027-01-31') {

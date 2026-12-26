@@ -101,6 +101,15 @@ export function nextDueDate(repeat, dueDate) {
   return occurrence(repeat, occurrenceIndex(repeat, dueDate) + 1);
 }
 
+/**
+ * 개월 수를 달력의 실제 일수로 바꾼다. 11월 14일부터 2개월이면 1월 13일까지 61일.
+ * 끝나는 달에 같은 일이 없으면 말일로 센다. 표현할 수 없으면 null.
+ */
+export function daysForMonths(startDate, months) {
+  const next = addMonths(startDate, months);
+  return next === null ? null : daysBetween(startDate, next);
+}
+
 /** 약 소진일 = 시작일 + 일수 - 1일. */
 export function medicineEndDate(startDate, days) {
   return addDays(startDate, days - 1);
