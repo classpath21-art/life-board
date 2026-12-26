@@ -1,10 +1,12 @@
 // 저장소. 저장 방식(localStorage)을 아는 유일한 파일이다.
-// 다른 방식으로 바꿀 때는 load, save, restoreBackup의 약속을 지키며 이 파일만 바꾼다.
+// 다른 방식으로 바꿀 때는 아래 함수들의 약속을 지키며 이 파일만 바꾼다.
 
+import { isValidDate } from '../rules/dates.js';
 import { SCHEMA_VERSION, emptyData, validateData } from '../rules/items.js';
 
 export const DATA_KEY = 'lifeboard:data';
 export const BACKUP_KEY = 'lifeboard:backup';
+export const LAST_BACKUP_KEY = 'lifeboard:last-backup';
 
 // localStorage는 접근만 해도 오류가 날 수 있어 실제로 쓸 때 접근한다.
 const browserBackend = {
@@ -104,5 +106,52 @@ export function createStore(backend = browserBackend) {
     }
   }
 
-  return { load, save, restoreBackup };
+  /**
+   * 백업 파일의 내용으로 전체를 바꾼다. 정상이면 save와 같아서 바꾸기 직전 데이터가 직전 저장본이 된다.
+   * 저장본이 손상되었을 때도 쓸 수 있으며, 이때 직전 저장본은 건드리지 않는다.
+   */
+  function replaceAll(data) {
+    const current = load();
+    if (current.ok || current.error.code !== 'corrupt') return save(data);
+    const problem = validateData(data);
+    if (problem) return failure('invalid', problem);
+    try {
+      backend.setItem(DATA_KEY, JSON.stringify(data));
+      return { ok: true };
+    } catch {
+      return failure('write-failed', '저장하지 못했습니다. 기존 데이터는 그대로입니다.');
+    }
+  }
+
+  /** 직전 저장본과 마지막 백업일까지 모두 지운다. 손상된 데이터도 지운다. */
+  function clearAll() {
+    try {
+      // 중간에 실패해도 지금 저장본이 남도록 마지막에 지운다.
+      for (const key of [LAST_BACKUP_KEY, BACKUP_KEY, DATA_KEY]) backend.removeItem(key);
+      return { ok: true };
+    } catch {
+      return failure('write-failed', '데이터를 모두 지우지 못했습니다. 다시 시도해 주세요.');
+    }
+  }
+
+  /** 마지막으로 백업 파일을 저장한 날짜. 없거나 읽을 수 없으면 null. */
+  function loadLastBackup() {
+    try {
+      const date = backend.getItem(LAST_BACKUP_KEY);
+      return isValidDate(date) ? date : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveLastBackup(date) {
+    try {
+      backend.setItem(LAST_BACKUP_KEY, date);
+      return { ok: true };
+    } catch {
+      return failure('write-failed', '마지막 백업일을 기록하지 못했습니다.');
+    }
+  }
+
+  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup };
 }

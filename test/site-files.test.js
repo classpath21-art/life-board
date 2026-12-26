@@ -1,0 +1,37 @@
+// 배포 파일 점검: 오프라인 목록, 상대 경로, 외부 주소.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+
+const root = new URL('../', import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), 'utf8');
+const filesIn = (directory) => readdirSync(new URL(directory, root), { recursive: true })
+  .map((path) => `./${directory}${path.replaceAll('\\', '/')}`)
+  .filter((path) => statSync(new URL(path, root)).isFile());
+
+const appFiles = [...filesIn('js/'), ...filesIn('css/'), ...filesIn('icons/'), './manifest.webmanifest'];
+
+test('오프라인 목록에 앱 파일이 빠짐없이 있다', () => {
+  const [, list] = read('sw.js').match(/const FILES = \[([^\]]*)\]/);
+  const listed = [...list.matchAll(/'([^']+)'/g)].map((match) => match[1]);
+  assert.deepEqual([...listed].sort(), ['./', ...appFiles].sort());
+});
+
+test('외부 주소를 쓰지 않는다', () => {
+  const texts = ['./index.html', './sw.js', ...appFiles.filter((file) => !file.endsWith('.png'))];
+  for (const file of texts) {
+    const text = read(file).replace('xmlns="http://www.w3.org/2000/svg"', '');
+    assert.doesNotMatch(text, /https?:\/\/|["'(]\/\/\w|@import/, file);
+  }
+  const policy = read('index.html').match(/Content-Security-Policy" content="([^"]+)"/)[1];
+  assert.match(policy, /default-src 'none'/);
+  assert.doesNotMatch(policy, /\*|https?:|unsafe|data:/);
+});
+
+test('manifest의 경로는 상대 경로이고 아이콘이 있다', () => {
+  const manifest = JSON.parse(read('manifest.webmanifest'));
+  for (const path of [manifest.start_url, manifest.scope, ...manifest.icons.map((icon) => icon.src)]) {
+    assert.ok(path.startsWith('./'), path);
+    assert.ok(existsSync(new URL(path, root)), path);
+  }
+});

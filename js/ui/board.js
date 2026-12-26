@@ -1,5 +1,6 @@
 // 현황판 화면.
 
+import { BACKUP_REMIND_DAYS, needsBackup } from '../rules/backup.js';
 import { remainingPaymentTotal, todayLocal } from '../rules/dates.js';
 import { groupPending } from '../rules/lists.js';
 import { boardCard } from './card.js';
@@ -13,7 +14,7 @@ function goTo(group) {
   heading.scrollIntoView({ block: 'start' });
 }
 
-export function createBoard({ load, actions }) {
+export function createBoard({ load, loadLastBackup, actions }) {
   const element = h('div', { class: 'board' });
 
   function refresh() {
@@ -29,6 +30,15 @@ export function createBoard({ load, actions }) {
     const { items } = result.data;
     const groups = groupPending(items, today);
 
+    const lastBackup = loadLastBackup();
+    const reminder = needsBackup(items, lastBackup, today)
+      ? h('section', { class: 'reminder', 'aria-label': '백업 안내' },
+        h('p', {}, lastBackup === null
+          ? '아직 백업한 적이 없습니다. 브라우저 데이터를 지우면 일정도 사라집니다.'
+          : `백업한 지 ${BACKUP_REMIND_DAYS}일이 넘었습니다. 마지막 백업: ${formatFullDate(lastBackup)}`),
+        button('설정에서 백업하기', actions.settings))
+      : null;
+
     const summary = h('section', { class: 'summary', 'aria-label': '요약' },
       h('div', { class: 'counts' },
         ['overdue', 'today', 'within7'].map((group) => h('button',
@@ -37,7 +47,8 @@ export function createBoard({ load, actions }) {
           h('strong', {}, `${groups[group].length}건`)))),
       h('div', { class: 'total' },
         h('span', {}, '이번 달 남은 납부액'),
-        h('strong', {}, formatMoney(remainingPaymentTotal(items, today)))));
+        h('strong', {}, formatMoney(remainingPaymentTotal(items, today)))),
+      reminder);
 
     const lists = h('div', { class: 'lists' },
       items.length === 0

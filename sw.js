@@ -1,0 +1,94 @@
+// 오프라인 실행. 이 앱의 경로와 이 앱의 캐시만 다루고, 저장된 일정(localStorage)은 건드리지 않는다.
+// github.io 주소는 다른 저장소의 앱과 함께 쓰므로 이름이 lifeboard-app-으로 시작하는 캐시만 지운다.
+
+const CACHE_PREFIX = 'lifeboard-app-';
+const CACHE = `${CACHE_PREFIX}1`;
+const REFRESH_TIMEOUT_MS = 5000;
+
+// 앱을 여는 데 필요한 모든 파일. 파일을 더하거나 지우면 함께 고친다(시험이 확인한다).
+const FILES = [
+  './',
+  './manifest.webmanifest',
+  './css/style.css',
+  './icons/icon.svg',
+  './icons/icon-180.png',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './js/app.js',
+  './js/rules/backup.js',
+  './js/rules/changes.js',
+  './js/rules/completion.js',
+  './js/rules/dates.js',
+  './js/rules/form.js',
+  './js/rules/items.js',
+  './js/rules/lists.js',
+  './js/storage/store.js',
+  './js/ui/board.js',
+  './js/ui/card.js',
+  './js/ui/dialogs.js',
+  './js/ui/dom.js',
+  './js/ui/download.js',
+  './js/ui/field.js',
+  './js/ui/form.js',
+  './js/ui/format.js',
+  './js/ui/list.js',
+  './js/ui/problem.js',
+  './js/ui/settings.js',
+  './js/ui/toast.js',
+];
+
+const FILE_URLS = new Set(FILES.map((file) => new URL(file, self.registration.scope).href));
+
+// addAll은 하나라도 실패하면 아무것도 바꾸지 않는다. 새 파일과 옛 파일이 섞이지 않는다.
+async function refreshFiles(signal) {
+  const cache = await caches.open(CACHE);
+  await cache.addAll([...FILE_URLS].map((url) => new Request(url, { cache: 'no-cache', signal })));
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(refreshFiles().then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names
+      .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE)
+      .map((name) => caches.delete(name)));
+    await self.clients.claim();
+  })());
+});
+
+async function fromCache(url, request) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(url);
+  if (!cached) return fetch(request);
+  // 서버가 준 유효기간(10분)이 남아 있으면 브라우저가 새 파일 대신 옛 파일을 다시 쓸 수 있어 없앤다.
+  const headers = new Headers(cached.headers);
+  headers.set('Cache-Control', 'no-cache');
+  return new Response(cached.body, { status: cached.status, headers });
+}
+
+// 앱을 열 때 새 버전을 먼저 받고, 인터넷이 없거나 느리면 지난번에 받은 것으로 연다.
+async function openApp(request) {
+  try {
+    await refreshFiles(AbortSignal.timeout(REFRESH_TIMEOUT_MS));
+  } catch {
+    // 지난번에 받은 파일을 그대로 쓴다.
+  }
+  return fromCache(self.registration.scope, request);
+}
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+  url.search = '';
+  url.hash = '';
+  const { scope } = self.registration;
+  if (request.method !== 'GET' || !url.href.startsWith(scope)) return;
+  if (request.mode === 'navigate') {
+    if (url.href === scope || url.href === `${scope}index.html`) event.respondWith(openApp(request));
+  } else if (FILE_URLS.has(url.href)) {
+    event.respondWith(fromCache(url.href, request));
+  }
+});
