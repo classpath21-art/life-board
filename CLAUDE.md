@@ -19,10 +19,11 @@ Node 22 이상. 설치할 것은 없다. PR을 만들기 전에 모두 통과해
 - `js/rules/clinics.js` 병원 추가·수정·삭제, 병원 이름과 최근 방문일
 - `js/rules/form.js` 입력칸 검사와 오류 설명
 - `js/rules/lists.js` 일정 상태, 현황판 묶음, 전체 목록 고르기와 순서
+- `js/rules/flow.js` 흐름 화면의 줄 묶기, 날짜 범위와 가로 위치
 - `js/rules/backup.js` 백업 파일 검사, 백업 안내 기준
 - `js/storage/store.js` 저장, 읽기, 복구. 저장 방식을 아는 유일한 파일
 - `js/app.js` 화면 전환, 동작 연결
-- `js/ui/` 화면. `board` 현황판, `list` 전체, `form` 등록·수정, `settings` 설정, `dialogs` 확인·다음 일정 창, `period` 약 처방 기간 입력, `clinics`·`clinic-form` 병원 관리
+- `js/ui/` 화면. `board` 현황판, `flow` 흐름(SVG 그래프), `list` 전체, `form` 등록·수정, `settings` 설정, `dialogs` 확인·다음 일정 창, `period` 약 처방 기간 입력, `clinics`·`clinic-form` 병원 관리
 - `index.html`, `css/style.css`
 - `manifest.webmanifest`, `icons/` 홈 화면 추가. PNG는 `icon.svg`를 그대로 옮긴 것이다.
 - `sw.js` 오프라인 실행. 앱 파일을 더하거나 지우면 `FILES` 목록도 고친다(시험이 확인한다).

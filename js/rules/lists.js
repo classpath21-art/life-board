@@ -19,8 +19,8 @@ function compareText(a, b) {
   return a < b ? -1 : 1;
 }
 
-// 급한 순서: 기한, 시간(없으면 뒤), 이름.
-function byUrgency(a, b) {
+/** 급한 순서: 기한, 시간(없으면 뒤), 이름. */
+export function byUrgency(a, b) {
   return compareText(a.dueDate, b.dueDate)
     || compareText(a.time ?? '99', b.time ?? '99')
     || compareText(a.title, b.title);
@@ -30,22 +30,21 @@ const BOARD_GROUP = { visit: 'visits', medicine: 'medicines', payment: 'payments
 
 /**
  * 현황판의 묶음. 지난 일정과 오늘 일정은 종류와 상관없이 모으고, 그 뒤는 종류별로 나눈다.
- * 방문은 날짜가 멀어도 보여주고, 약과 납부는 30일보다 뒤이면 later에 건수만 센다.
+ * 방문과 약은 날짜가 멀어도 보여주고, 납부는 30일보다 뒤이면 laterPayments에 건수만 센다.
  * within7은 1~7일 뒤 일정의 건수다. 각 묶음은 급한 순서다.
  */
 export function groupBoard(items, today) {
   const groups = { overdue: [], today: [], visits: [], medicines: [], payments: [] };
-  const later = { visits: 0, medicines: 0, payments: 0 };
+  let laterPayments = 0;
   let within7 = 0;
   for (const item of items.filter((candidate) => candidate.completedAt === null).sort(byUrgency)) {
     const due = classifyDueDate(item.dueDate, today);
-    const kind = BOARD_GROUP[item.type];
     if (due === 'within7') within7 += 1;
     if (due === 'overdue' || due === 'today') groups[due].push(item);
-    else if (due === 'later' && kind !== 'visits') later[kind] += 1;
-    else groups[kind].push(item);
+    else if (due === 'later' && item.type === 'payment') laterPayments += 1;
+    else groups[BOARD_GROUP[item.type]].push(item);
   }
-  return { groups, later, within7 };
+  return { groups, laterPayments, within7 };
 }
 
 /** 같은 종류의 최근 등록. 이름과 병원이 같으면 가장 나중 것만 남긴다. */

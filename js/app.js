@@ -14,6 +14,7 @@ import {
   confirmEarly, confirmRestore,
 } from './ui/dialogs.js';
 import { downloadText } from './ui/download.js';
+import { createFlow } from './ui/flow.js';
 import { createForm } from './ui/form.js';
 import { formatDate } from './ui/format.js';
 import { createList } from './ui/list.js';
@@ -28,6 +29,7 @@ const container = document.getElementById('view');
 const navButtons = [...document.querySelectorAll('.nav button')];
 
 let current = null;
+let editFrom = 'list'; // 수정을 마치면 돌아갈 화면
 let shownDay = todayLocal();
 let lastCompleteTap = -Infinity;
 
@@ -112,7 +114,10 @@ const actions = {
     await afterComplete(result.data, item.id);
   },
   undoComplete: (id) => undoCompletion(id),
-  edit: (id) => navigate('edit', id),
+  edit(id) {
+    editFrom = current === views.flow ? 'flow' : 'list';
+    navigate('edit', id);
+  },
   add: () => navigate('add'),
   settings: () => navigate('settings'),
   clinics: () => navigate('clinics'),
@@ -171,7 +176,7 @@ const actions = {
 };
 
 const context = { load: store.load, loadLastBackup: store.loadLastBackup, actions };
-const views = { board: createBoard(context), list: createList(context), settings: createSettings(context), clinics: createClinicList(context) };
+const views = { board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context), clinics: createClinicList(context) };
 
 // 다른 메뉴를 보고 와도 쓰던 내용이 남도록 등록할 때까지 같은 화면을 쓴다.
 let addForm = null;
@@ -207,7 +212,7 @@ function createAddForm(initial = null) {
           afterComplete(result.data, item.id);
           return result;
         }
-        showToast(item.type !== 'visit' && classifyDueDate(item.dueDate, todayLocal()) === 'later'
+        showToast(item.type === 'payment' && classifyDueDate(item.dueDate, todayLocal()) === 'later'
           ? '등록했습니다. 30일보다 뒤의 일정은 전체에서 볼 수 있습니다.'
           : '등록했습니다.');
       }
@@ -220,7 +225,7 @@ function createEditForm(id) {
   const loaded = store.load();
   const item = loaded.ok && loaded.data.items.find((candidate) => candidate.id === id);
   if (!item) return null;
-  const leave = () => navigate('list', null, true);
+  const leave = () => navigate(editFrom, null, true);
   return createForm({
     previous: item,
     loadData,
@@ -295,7 +300,7 @@ function createClinicEditor(id) {
 }
 
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
-const PARENT_VIEW = { edit: 'list', clinics: 'settings', clinic: 'settings' };
+const PARENT_VIEW = { clinics: 'settings', clinic: 'settings' };
 
 function show(name, id) {
   let view = views[name];
@@ -310,7 +315,7 @@ function show(name, id) {
   refresh();
   container.replaceChildren(view.element);
   for (const element of navButtons) {
-    const active = element.dataset.view === (PARENT_VIEW[name] ?? name);
+    const active = element.dataset.view === (name === 'edit' ? editFrom : PARENT_VIEW[name] ?? name);
     if (active) element.setAttribute('aria-current', 'page');
     else element.removeAttribute('aria-current');
   }

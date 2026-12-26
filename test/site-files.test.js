@@ -20,7 +20,10 @@ test('오프라인 목록에 앱 파일이 빠짐없이 있다', () => {
 test('외부 주소를 쓰지 않는다', () => {
   const texts = ['./index.html', './sw.js', ...appFiles.filter((file) => !file.endsWith('.png'))];
   for (const file of texts) {
-    const text = read(file).replace('xmlns="http://www.w3.org/2000/svg"', '');
+    // SVG 규격의 이름일 뿐 접속하는 주소가 아니다.
+    const text = read(file)
+      .replace('xmlns="http://www.w3.org/2000/svg"', '')
+      .replace("createElementNS('http://www.w3.org/2000/svg'", '');
     assert.doesNotMatch(text, /https?:\/\/|["'(]\/\/\w|@import/, file);
   }
   const policy = read('index.html').match(/Content-Security-Policy" content="([^"]+)"/)[1];

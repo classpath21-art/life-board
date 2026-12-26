@@ -27,7 +27,7 @@ export function createBoard({ load, loadLastBackup, actions }) {
       return;
     }
     const { clinics, items } = result.data;
-    const { groups, later, within7 } = groupBoard(items, today);
+    const { groups, laterPayments, within7 } = groupBoard(items, today);
 
     const lastBackup = loadLastBackup();
     const reminder = needsBackup(items, lastBackup, today)
@@ -60,15 +60,18 @@ export function createBoard({ load, loadLastBackup, actions }) {
           h('p', {}, '아직 등록한 일정이 없습니다.'),
           button('첫 일정 등록', actions.add, { class: 'primary' }))
         : null,
-      Object.entries(groups).map(([group, members]) => h('section', { class: 'group' },
-        headings[group],
-        members.length > 0
-          ? h('ul', { class: 'cards' }, members.map((item) => boardCard(item, clinics, today, actions)))
-          : null,
-        members.length === 0 && !later[group] ? h('p', { class: 'none' }, '일정이 없습니다.') : null,
-        later[group]
-          ? h('p', { class: 'none' }, `${group === 'medicines' ? '소진일' : '납부일'}이 30일보다 뒤인 ${later[group]}건은 전체에서 볼 수 있습니다.`)
-          : null)));
+      Object.entries(groups).map(([group, members]) => {
+        const later = group === 'payments' ? laterPayments : 0;
+        return h('section', { class: 'group' },
+          headings[group],
+          members.length > 0
+            ? h('ul', { class: 'cards' }, members.map((item) => boardCard(item, clinics, today, actions)))
+            : null,
+          members.length === 0 && later === 0 ? h('p', { class: 'none' }, '일정이 없습니다.') : null,
+          later > 0
+            ? h('p', { class: 'none' }, `납부일이 30일보다 뒤인 ${later}건은 전체에서 볼 수 있습니다.`)
+            : null);
+      }));
 
     element.replaceChildren(header, summary, lists);
   }

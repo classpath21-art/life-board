@@ -26,7 +26,7 @@ function doneButton(item, name, actions) {
   return button(label, () => actions.complete(item), { class: 'primary', 'aria-label': `${name} ${label}` });
 }
 
-function statusTag(item, today) {
+export function statusTag(item, today) {
   const status = itemStatus(item, today);
   return h('span', { class: `tag tag-${status}${status === 'planned' ? ` tag-${item.type}` : ''}` }, formatStatus(item.type, status));
 }
