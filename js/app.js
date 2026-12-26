@@ -1,11 +1,13 @@
 // 화면 전환과 동작 연결. 규칙과 저장소를 화면에 이어 준다.
 
+import { backupFileName, checkBackupSize, parseBackup, serializeBackup } from './rules/backup.js';
 import { addItem, buildItem, removeItem, restoreItem, undoCompleteAndAdded, updateItem } from './rules/changes.js';
 import { completeItem } from './rules/completion.js';
 import { classifyDueDate, todayLocal } from './rules/dates.js';
 import { createStore } from './storage/store.js';
 import { createBoard } from './ui/board.js';
-import { askFollowUp, confirmDelete } from './ui/dialogs.js';
+import { askFollowUp, confirmBackup, confirmClear, confirmDelete, confirmRestore } from './ui/dialogs.js';
+import { downloadText } from './ui/download.js';
 import { createForm } from './ui/form.js';
 import { createList } from './ui/list.js';
 import { createSettings } from './ui/settings.js';
@@ -47,10 +49,19 @@ function reportFailure(result) {
 }
 
 // 바꾼 내용을 화면에 반영한다. 누른 버튼이 사라지므로 제목으로 초점을 옮긴다.
-function afterChange(message, onUndo = null) {
+function afterChange(message, onUndo = null, keep = false) {
   refresh();
   focusHeading();
-  showToast(message, { onUndo });
+  showToast(message, { onUndo, keep });
+}
+
+// 교체한 뒤 다른 변경이 없을 때만 교체 전 데이터로 돌아간다.
+function undoReplace(previous, replaced) {
+  const result = change((data) => (JSON.stringify(data) === JSON.stringify(replaced)
+    ? { ok: true, data: previous }
+    : { ok: false, error: { code: 'changed', message: '복원한 뒤 일정이 바뀌어 되돌리지 않았습니다.' } }));
+  if (!result.ok) reportFailure(result);
+  else afterChange('복원을 취소하고 이전 일정으로 되돌렸습니다.');
 }
 
 function undoCompletion(id, added = null) {
@@ -81,14 +92,60 @@ const actions = {
   undoComplete: (id) => undoCompletion(id),
   edit: (id) => navigate('edit', id),
   add: () => navigate('add'),
+  settings: () => navigate('settings'),
   restoreBackup() {
     const result = store.restoreBackup();
     if (result.ok) afterChange('직전 저장본으로 복구했습니다.');
     else reportFailure(result);
   },
+  async exportFile() {
+    if (!await confirmBackup()) return;
+    const loaded = store.load();
+    if (!loaded.ok) {
+      reportFailure(loaded);
+      return;
+    }
+    const today = todayLocal();
+    downloadText(backupFileName(today), serializeBackup(loaded.data));
+    const saved = store.saveLastBackup(today);
+    if (saved.ok) afterChange('백업 파일을 내려받습니다. 다운로드 폴더에서 확인해 주세요.');
+    else reportFailure(saved);
+  },
+  /** 파일이 잘못되었으면 오류를 돌려주고 아무것도 바꾸지 않는다. */
+  async importFile(file) {
+    const tooBig = checkBackupSize(file.size);
+    if (tooBig) return tooBig;
+    let text;
+    try {
+      text = await file.text();
+    } catch {
+      return { ok: false, error: { code: 'read-failed', message: '파일을 읽지 못했습니다. 다시 골라 주세요.' } };
+    }
+    const parsed = parseBackup(text);
+    if (!parsed.ok) return parsed;
+
+    const shown = store.load();
+    if (!await confirmRestore(shown.ok ? shown.data.items.length : null, parsed.data.items.length)) return { ok: true };
+    const previous = store.load();
+    const replaced = store.replaceAll(parsed.data);
+    if (!replaced.ok) return replaced;
+    afterChange(`백업 파일의 일정 ${parsed.data.items.length}건으로 바꿨습니다.`,
+      previous.ok ? () => undoReplace(previous.data, parsed.data) : null, true);
+    return { ok: true };
+  },
+  async clearAll() {
+    if (!await confirmClear()) return;
+    const result = store.clearAll();
+    if (!result.ok) {
+      reportFailure(result);
+      return;
+    }
+    addForm = null;
+    afterChange('모든 일정을 삭제했습니다.');
+  },
 };
 
-const context = { load: store.load, actions };
+const context = { load: store.load, loadLastBackup: store.loadLastBackup, actions };
 const views = { board: createBoard(context), list: createList(context), settings: createSettings(context) };
 
 // 다른 메뉴를 보고 와도 쓰던 내용이 남도록 등록할 때까지 같은 화면을 쓴다.
@@ -180,3 +237,6 @@ window.addEventListener('pageshow', (event) => { if (event.persisted) refresh();
 setInterval(() => { if (todayLocal() !== shownDay) refresh(); }, DAY_CHECK_MS);
 
 navigate('board', null, true);
+
+// 오프라인 실행. 등록하지 못해도 앱은 그대로 쓸 수 있다.
+navigator.serviceWorker?.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});

@@ -11,8 +11,8 @@ export function hideToast() {
   document.getElementById('toast').hidden = true;
 }
 
-/** 오류는 직접 닫을 때까지 남는다. */
-export function showToast(message, { onUndo = null, isError = false } = {}) {
+/** 오류와 keep인 알림은 직접 닫거나 다른 알림이 나올 때까지 남는다. */
+export function showToast(message, { onUndo = null, isError = false, keep = false } = {}) {
   clearTimeout(timer);
   const toast = document.getElementById('toast');
   toast.classList.toggle('error', isError);
@@ -23,5 +23,5 @@ export function showToast(message, { onUndo = null, isError = false } = {}) {
       onUndo ? button('실행 취소', () => { hideToast(); onUndo(); }) : null,
       button('닫기', hideToast)));
   toast.hidden = false;
-  if (!isError) timer = setTimeout(hideToast, onUndo ? UNDO_MS : NOTICE_MS);
+  if (!isError && !keep) timer = setTimeout(hideToast, onUndo ? UNDO_MS : NOTICE_MS);
 }

@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  MAX_BACKUP_BYTES, backupFileName, checkBackupSize, needsBackup, parseBackup, serializeBackup,
+} from '../js/rules/backup.js';
+import { completeItem } from '../js/rules/completion.js';
+import { createItem } from '../js/rules/items.js';
+import { BACKUP_KEY, DATA_KEY, LAST_BACKUP_KEY, createStore } from '../js/storage/store.js';
+
+function fakeBackend(initial = {}) {
+  const values = new Map(Object.entries(initial));
+  return {
+    values,
+    failWrites: false,
+    getItem: (key) => values.get(key) ?? null,
+    setItem(key, value) {
+      if (this.failWrites) throw new Error('QuotaExceededError');
+      values.set(key, value);
+    },
+    removeItem: (key) => values.delete(key),
+  };
+}
+
+function sample() {
+  const items = [
+    createItem({ type: 'payment', title: '가짜 납부', dueDate: '2027-01-31', amount: 1000, repeat: { kind: 'monthly' }, memo: '줄\n바꿈 "따옴표"' }, 'a'),
+    createItem({ type: 'visit', title: '가짜 방문', dueDate: '2027-02-01', time: '09:30', sensitive: true }, 'b'),
+    createItem({ type: 'medicine', title: '가짜 약', startDate: '2027-01-01', days: 10 }, 'c'),
+  ];
+  return completeItem({ schemaVersion: 1, items }, 'a', { today: '2027-01-31', createId: () => 'd' }).data;
+}
+
+const other = () => ({ schemaVersion: 1, items: [createItem({ type: 'visit', title: '다른 방문', dueDate: '2027-03-01' }, 'z')] });
+
+test('백업하고 전체 삭제한 뒤 복원하면 내용이 같다', () => {
+  const backend = fakeBackend({ 'other-app': '1' });
+  const store = createStore(backend);
+  store.save(other());
+  store.save(sample());
+  store.saveLastBackup('2027-02-01');
+  const text = serializeBackup(store.load().data);
+
+  assert.equal(store.clearAll().ok, true);
+  assert.deepEqual([...backend.values.keys()], ['other-app']);
+  assert.deepEqual(store.load().data.items, []);
+  assert.equal(store.loadLastBackup(), null);
+
+  assert.equal(store.replaceAll(parseBackup(text).data).ok, true);
+  assert.deepEqual(store.load().data, sample());
+});
+
+test('잘못된 파일은 거부한다', () => {
+  const good = sample();
+  const withItem = (patch) => JSON.stringify({ ...good, items: [good.items[0], { ...good.items[1], ...patch }] });
+  const bad = [
+    '', '{', 'null', '[]', '1', '{}', '{"schemaVersion":1}', '{"schemaVersion":"1","items":[]}',
+    '{"schemaVersion":0,"items":[]}', '{"schemaVersion":2,"items":[]}', '{"schemaVersion":1,"items":[],"extra":1}',
+    '{"schemaVersion":1,"items":[null]}', withItem({ dueDate: '2027-02-30' }), withItem({ id: 'a' }), withItem({ extra: 1 }),
+  ];
+  for (const text of bad) assert.equal(parseBackup(text).error?.code, 'invalid-file', text);
+  assert.match(parseBackup(withItem({ title: '' })).error.message, /2번째 일정/);
+  assert.match(parseBackup('{"schemaVersion":2,"items":[]}').error.message, /새로운 버전/);
+});
+
+test('파일 크기를 검사한다', () => {
+  assert.ok(checkBackupSize(0));
+  assert.equal(checkBackupSize(1), null);
+  assert.equal(checkBackupSize(MAX_BACKUP_BYTES), null);
+  assert.ok(checkBackupSize(MAX_BACKUP_BYTES + 1));
+});
+
+test('교체 직전 데이터를 보관하고, 실패하면 기존 데이터를 유지한다', () => {
+  const backend = fakeBackend();
+  const store = createStore(backend);
+  store.save(sample());
+  assert.equal(store.replaceAll(other()).ok, true);
+  assert.deepEqual(JSON.parse(backend.values.get(BACKUP_KEY)), sample());
+
+  const before = [...backend.values];
+  assert.equal(store.replaceAll({ schemaVersion: 1, items: [{}] }).error.code, 'invalid');
+  backend.failWrites = true;
+  assert.equal(store.replaceAll(sample()).error.code, 'write-failed');
+  assert.deepEqual([...backend.values], before);
+});
+
+test('손상된 상태에서도 파일로 복원하거나 전체 삭제로 새로 시작할 수 있다', () => {
+  for (const backup of ['깨짐', JSON.stringify(sample())]) {
+    const backend = fakeBackend({ [DATA_KEY]: '깨짐', [BACKUP_KEY]: backup });
+    const store = createStore(backend);
+    assert.equal(store.replaceAll({ schemaVersion: 1, items: [{}] }).error.code, 'invalid');
+    assert.equal(backend.values.get(DATA_KEY), '깨짐');
+    assert.equal(store.replaceAll(other()).ok, true);
+    assert.deepEqual(store.load().data, other());
+    assert.equal(backend.values.get(BACKUP_KEY), backup);
+  }
+  const store = createStore(fakeBackend({ [DATA_KEY]: '깨짐', [BACKUP_KEY]: '깨짐' }));
+  store.clearAll();
+  assert.equal(store.save(sample()).ok, true);
+});
+
+test('더 새로운 버전의 데이터는 파일 복원으로 덮어쓰지 않는다', () => {
+  const store = createStore(fakeBackend({ [DATA_KEY]: '{"schemaVersion":2,"items":[]}' }));
+  assert.equal(store.replaceAll(sample()).error.code, 'newer-version');
+});
+
+test('일정이 있고 백업한 지 14일을 넘으면 안내한다', () => {
+  const { items } = sample();
+  assert.equal(needsBackup(items, '2026-12-20', '2027-01-03'), false);
+  assert.equal(needsBackup(items, '2026-12-20', '2027-01-04'), true);
+  assert.equal(needsBackup(items, null, '2027-01-04'), true);
+  assert.equal(needsBackup([], null, '2027-01-04'), false);
+  assert.equal(backupFileName('2027-01-04'), 'life-board-backup-2027-01-04.json');
+});
+
+test('마지막 백업일이 잘못되었으면 없는 것으로 본다', () => {
+  assert.equal(createStore(fakeBackend({ [LAST_BACKUP_KEY]: 'x' })).loadLastBackup(), null);
+});

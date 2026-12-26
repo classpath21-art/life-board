@@ -20,15 +20,50 @@ function open(title, build) {
   });
 }
 
-/** 삭제하면 true. */
-export async function confirmDelete(item) {
-  return (await open('이 일정을 삭제할까요?', (close) => h('div', {},
-    h('p', {}, item.repeat && item.completedAt === null
-      ? '반복 일정입니다. 삭제하면 다음 회차도 더 만들어지지 않습니다.'
-      : '삭제한 직후에는 실행 취소로 되돌릴 수 있습니다.'),
-    h('div', { class: 'form-actions' },
+/** 확인하면 true. swap이면 두 버튼의 자리를 바꾼다. */
+async function confirm(title, messages, label, { danger = true, swap = false } = {}) {
+  return (await open(title, (close) => {
+    const buttons = [
       button('취소', () => close(false), { autofocus: true }),
-      button('삭제', () => close(true), { class: 'danger' }))))) === true;
+      button(label, () => close(true), { class: danger ? 'danger' : 'primary' }),
+    ];
+    return h('div', {},
+      messages.map((message) => h('p', {}, message)),
+      h('div', { class: 'form-actions' }, swap ? buttons.reverse() : buttons));
+  })) === true;
+}
+
+export function confirmDelete(item) {
+  return confirm('이 일정을 삭제할까요?', [item.repeat && item.completedAt === null
+    ? '반복 일정입니다. 삭제하면 다음 회차도 더 만들어지지 않습니다.'
+    : '삭제한 직후에는 실행 취소로 되돌릴 수 있습니다.'], '삭제');
+}
+
+export function confirmBackup() {
+  return confirm('백업 파일을 저장할까요?', [
+    '이 파일은 암호화되지 않습니다. 파일을 여는 사람은 숨긴 이름과 메모까지 모두 볼 수 있습니다.',
+    '다른 사람과 함께 쓰는 곳에는 두지 마세요.',
+  ], '파일 저장', { danger: false });
+}
+
+/** currentCount가 null이면 지금 데이터를 읽을 수 없는 상태다. */
+export function confirmRestore(currentCount, fileCount) {
+  return confirm('백업 파일로 바꿀까요?', [
+    `현재 일정: ${currentCount === null ? '읽을 수 없음' : `${currentCount}건`}`,
+    `파일 일정: ${fileCount}건`,
+    '합치지 않고 현재 일정을 모두 파일의 일정으로 바꿉니다.',
+    currentCount === null
+      ? '현재 데이터를 읽을 수 없어 실행 취소는 할 수 없습니다.'
+      : '바꾼 직후에는 실행 취소로 되돌릴 수 있습니다.',
+  ], '모두 바꾸기');
+}
+
+export async function confirmClear() {
+  return await confirm('모든 일정을 삭제할까요?', [
+    '일정, 완료 이력, 직전 저장본이 모두 지워집니다. 필요하면 먼저 백업 파일을 저장해 주세요.',
+  ], '계속')
+    // 연달아 눌러도 삭제되지 않도록 두 번째 창에서는 버튼 자리를 바꾼다.
+    && await confirm('정말 모두 삭제할까요?', ['실행 취소로 되돌릴 수 없습니다.'], '모두 삭제', { swap: true });
 }
 
 /**
