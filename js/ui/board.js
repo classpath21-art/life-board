@@ -60,10 +60,10 @@ export function createBoard({ load, loadLastBackup, actions }) {
       element.replaceChildren(header, storageProblem(result, actions));
       return;
     }
-    const { clinics, items } = result.data;
+    const { items } = result.data;
     const { groups, laterPayments } = groupBoard(items, today);
     const counts = boardCounts(items, today);
-    const cards = (members) => members.map((item) => boardCard(item, clinics, today, actions));
+    const cards = (members) => members.map((item) => boardCard(item, result.data, today, actions));
 
     // 접혀 있어도 보이는 글. 이름은 넣지 않는다.
     function foldLines({ group, first }) {

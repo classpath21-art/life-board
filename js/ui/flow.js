@@ -1,8 +1,9 @@
 // 흐름 화면: 약, 방문, 납부를 같은 날짜 눈금 위에 그린다. 그림의 내용은 모두 글자로도 보여준다.
 
-import { findClinic, isHidden } from '../rules/clinics.js';
+import { findEntry } from '../rules/catalog.js';
 import { medicineDaysLeft, todayLocal } from '../rules/dates.js';
 import { buildFlow, flowPosition, inRange, medicineDay, monthStarts, pointDate } from '../rules/flow.js';
+import { isHidden, itemTitle } from '../rules/names.js';
 import { statusTag } from './card.js';
 import { h, svg } from './dom.js';
 import { TYPE_LABEL, formatDate, formatFullDate, formatRelative } from './format.js';
@@ -56,10 +57,11 @@ function flowRow(title, target, texts, chart, today, actions) {
     texts.map((text) => h('span', { class: 'flow-text' }, h('span', {}, text)))));
 }
 
-function medicineRow(item, clinics, range, today, actions) {
-  const clinic = findClinic(clinics, item.clinicId);
-  let title = clinic ? `${item.title} (${clinic.name})` : item.title;
-  if (isHidden(item, clinics)) title = `${TYPE_LABEL.medicine} (이름 숨김)`;
+function medicineRow(item, data, range, today, actions) {
+  const clinic = findEntry(data.clinics, item.clinicId);
+  const name = itemTitle(item, data);
+  let title = clinic ? `${name} (${clinic.name})` : name;
+  if (isHidden(item, data)) title = `${TYPE_LABEL.medicine} (이름 숨김)`;
   const day = medicineDay(item, today);
   let progress = `${item.days}일 중 ${day}일째 · 남은 약 ${medicineDaysLeft(item, today)}일분`;
   if (day === 0) progress = `${item.days}일분 · ${formatRelative(item.startDate, today)} 시작`;
@@ -91,11 +93,10 @@ export function createFlow({ load, actions }) {
       element.replaceChildren(header, storageProblem(result, actions));
       return;
     }
-    const { clinics, items } = result.data;
-    const { medicines, visits, payments, range } = buildFlow(items, clinics, today);
+    const { medicines, visits, payments, range } = buildFlow(result.data, today);
     const sections = [
       ['visit', '병원 방문', '●는 다녀온 방문, ○는 예정, 빨간 ○는 날짜가 지난 방문입니다.', visits.map((row) => pointRow(row, range, today, actions))],
-      ['medicine', '복용 중인 약', '진한 막대는 지난 기간, 연한 막대는 남은 기간입니다.', medicines.map((item) => medicineRow(item, clinics, range, today, actions))],
+      ['medicine', '복용 중인 약', '진한 막대는 지난 기간, 연한 막대는 남은 기간입니다.', medicines.map((item) => medicineRow(item, result.data, range, today, actions))],
       ['payment', '납부', '●는 납부함, ○는 예정, 빨간 ○는 날짜가 지난 납부입니다.', payments.map((row) => pointRow(row, range, today, actions))],
     ].filter(([, , , rows]) => rows.length > 0);
     if (sections.length === 0) {

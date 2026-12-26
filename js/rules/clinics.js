@@ -1,9 +1,20 @@
-// 병원 정보: 입력 검사, 추가, 수정, 삭제와 일정에서 쓰는 이름과 방문일.
+// 병원 정보: 입력 검사, 추가·수정·삭제와 방문일.
 
-import { newId } from './items.js';
+import { createCatalog } from './catalog.js';
 
-const failure = (code, message) => ({ ok: false, error: { code, message } });
-const sameName = (a, b) => a.normalize('NFC') === b.normalize('NFC');
+/** 방문과 약의 수. */
+export function countUsage(items) {
+  const visits = items.filter((item) => item.type === 'visit').length;
+  return { visits, medicines: items.length - visits };
+}
+
+export const clinicCatalog = createCatalog({
+  list: 'clinics', ref: 'clinicId', label: '병원',
+  describeUsage(items) {
+    const { visits, medicines } = countUsage(items);
+    return `방문 ${visits}건, 약 ${medicines}건`;
+  },
+});
 
 /** 숫자만 쓴 국내 번호에 하이픈을 넣는다. 다른 모양이면 쓴 그대로 둔다. */
 export function formatPhone(text) {
@@ -35,61 +46,6 @@ export function parseClinicForm(values) {
       memo: values.memo, sensitive: values.sensitive,
     },
   };
-}
-
-export function findClinic(clinics, id) {
-  return clinics.find((clinic) => clinic.id === id) ?? null;
-}
-
-function duplicate(data, name, exceptId = null) {
-  return data.clinics.some((clinic) => clinic.id !== exceptId && sameName(clinic.name, name))
-    ? failure('duplicate-clinic', '같은 이름의 병원이 이미 있습니다.')
-    : null;
-}
-
-export function addClinic(data, fields, id = newId()) {
-  const clinic = { id, ...fields };
-  return duplicate(data, fields.name) ?? { ok: true, clinic, data: { ...data, clinics: [...data.clinics, clinic] } };
-}
-
-export function updateClinic(data, id, fields) {
-  if (!findClinic(data.clinics, id)) return failure('not-found', '병원을 찾을 수 없습니다.');
-  return duplicate(data, fields.name, id) ?? {
-    ok: true,
-    data: { ...data, clinics: data.clinics.map((clinic) => (clinic.id === id ? { id, ...fields } : clinic)) },
-  };
-}
-
-/** 이 병원을 쓰는 방문과 약의 수. 완료 이력도 센다. */
-export function clinicUsage(items, id) {
-  const used = items.filter((item) => item.clinicId === id);
-  const visits = used.filter((item) => item.type === 'visit').length;
-  return { visits, medicines: used.length - visits };
-}
-
-/** 쓰는 일정이 있으면 지우지 않는다. */
-export function removeClinic(data, id) {
-  const index = data.clinics.findIndex((clinic) => clinic.id === id);
-  if (index < 0) return failure('not-found', '병원을 찾을 수 없습니다.');
-  const { visits, medicines } = clinicUsage(data.items, id);
-  if (visits + medicines > 0) {
-    return failure('clinic-in-use', `이 병원을 쓰는 방문 ${visits}건, 약 ${medicines}건이 있어 삭제할 수 없습니다. 완료 이력도 포함합니다.`);
-  }
-  return { ok: true, data: { ...data, clinics: data.clinics.toSpliced(index, 1) }, removed: data.clinics[index], index };
-}
-
-export function restoreClinic(data, clinic, index) {
-  return duplicate(data, clinic.name) ?? { ok: true, data: { ...data, clinics: data.clinics.toSpliced(index, 0, clinic) } };
-}
-
-/** 일정이나 그 병원 중 하나라도 이름 숨기기이면 true. */
-export function isHidden(item, clinics) {
-  return item.sensitive || (findClinic(clinics, item.clinicId)?.sensitive ?? false);
-}
-
-/** 카드의 제목. 방문은 병원 이름이다. */
-export function itemTitle(item, clinics) {
-  return item.type === 'visit' ? findClinic(clinics, item.clinicId)?.name ?? '' : item.title;
 }
 
 // 예정일보다 먼저 완료했으면 그날 다녀온 것으로 본다.

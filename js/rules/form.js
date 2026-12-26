@@ -23,12 +23,14 @@ export function parseForm(values) {
   if (!['payment', 'visit', 'medicine'].includes(type)) return { ok: false, errors: { type: '종류를 골라 주세요.' } };
 
   const errors = {};
-  const fields = { type, title: values.title.trim(), sensitive: values.sensitive, memo: values.memo };
+  const fields = { type, title: type === 'medicine' ? '' : values.title.trim(), sensitive: values.sensitive, memo: values.memo };
   if (type !== 'payment') fields.clinicId = values.clinicId || null;
   if (type === 'visit' && !fields.clinicId) errors.clinicId = '병원을 골라 주세요. 목록에 없으면 새 병원을 추가해 주세요.';
-  if (type !== 'visit' && !fields.title) errors.title = TITLE_MESSAGE;
+  if (type === 'payment' && !fields.title) errors.title = TITLE_MESSAGE;
 
   if (type === 'medicine') {
+    fields.medicineId = values.medicineId || null;
+    if (!fields.medicineId) errors.medicineId = '약을 골라 주세요. 목록에 없으면 새 약을 추가해 주세요.';
     fields.startDate = values.startDate;
     const validStart = isValidDate(fields.startDate);
     if (!validStart) errors.startDate = '시작일을 골라 주세요.';

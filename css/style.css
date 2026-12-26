@@ -263,8 +263,8 @@ main { max-width: 70rem; margin: 0 auto; padding: 1rem 1rem calc(var(--nav-heigh
 .recent-items button { max-width: 100%; text-align: left; }
 .hint { color: var(--muted); }
 .field button { margin-top: 0.25rem; }
-.clinic-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
-.clinic-actions > * { flex: 1 1 7rem; }
+.entry-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+.entry-actions > * { flex: 1 1 7rem; }
 .link-button {
   display: flex;
   align-items: center;
@@ -277,7 +277,7 @@ main { max-width: 70rem; margin: 0 auto; padding: 1rem 1rem calc(var(--nav-heigh
   font-weight: 600;
   text-decoration: none;
 }
-.clinics { display: grid; gap: 0.75rem; margin-top: 1rem; }
+.entries { display: grid; gap: 0.75rem; margin-top: 1rem; }
 .form-actions .wide { flex-basis: 100%; }
 
 .types { min-width: 0; margin: 0 0 1.25rem; padding: 0; border: 0; }
@@ -357,3 +357,8 @@ dialog .field-error { margin-bottom: 0; }
   .summary { position: sticky; top: 1rem; }
   .lists { margin-top: 0; }
 }
+
+.paste { margin-top: 0.75rem; }
+.paste-lines { display: grid; gap: 0.5rem; }
+.paste-lines button { text-align: start; overflow-wrap: anywhere; }
+.medicine-info { margin-bottom: 1rem; }

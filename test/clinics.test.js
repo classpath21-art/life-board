@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseBackup, serializeBackup } from '../js/rules/backup.js';
 import {
-  addClinic, formatPhone, isHidden, itemTitle, latestVisitDate, parseClinicForm, removeClinic, restoreClinic, updateClinic,
+  clinicCatalog, formatPhone, latestVisitDate, parseClinicForm,
 } from '../js/rules/clinics.js';
 import { completeItem } from '../js/rules/completion.js';
 import { parseForm } from '../js/rules/form.js';
 import { createItem, emptyData, upgradeData, validateData } from '../js/rules/items.js';
+import { isHidden, itemTitle } from '../js/rules/names.js';
 import { DATA_KEY, createStore } from '../js/storage/store.js';
 
 const values = (extra = {}) => ({ name: '가짜 의원', phone: '', address: '', memo: '', sensitive: false, ...extra });
@@ -37,8 +38,8 @@ test('버전 2 데이터에서 병원 목록을 만들고 일정을 잇는다', 
   assert.equal(validateData(data), null);
   assert.deepEqual(data.clinics.map(({ id, name }) => [id, name]), [['clinic-1', '가 의원'], ['clinic-2', '나 의원'], ['clinic-3', '다 의원']]);
   assert.deepEqual(data.items.map((item) => [item.id, item.title, item.clinicId]), [
-    ['v1', '', 'clinic-1'], ['v2', '', 'clinic-2'], ['m1', '가짜 약 1', 'clinic-1'],
-    ['m2', '다 의원-가짜 약 2', 'clinic-3'], ['m3', '가짜 약 3', null], ['p', '가짜 납부', undefined],
+    ['v1', '', 'clinic-1'], ['v2', '', 'clinic-2'], ['m1', '', 'clinic-1'],
+    ['m2', '', 'clinic-3'], ['m3', '', null], ['p', '가짜 납부', undefined],
   ]);
   const { title, ...original } = version2().items[1];
   assert.deepEqual(data.items[1], { ...original, title: '', clinicId: 'clinic-2' });
@@ -79,26 +80,26 @@ test('병원 입력을 검사한다', () => {
 });
 
 test('병원 이름은 겹치지 않고, 고치면 방문에 바로 반영된다', () => {
-  let { data } = addClinic(emptyData(), fields(), 'c');
-  ({ data } = addClinic(data, fields({ name: '다른 의원' }), 'd'));
+  let { data } = clinicCatalog.add(emptyData(), fields(), 'c');
+  ({ data } = clinicCatalog.add(data, fields({ name: '다른 의원' }), 'd'));
   data = { ...data, items: [visit('a', '2027-01-01')] };
-  assert.equal(addClinic(data, fields()).error.code, 'duplicate-clinic');
-  assert.equal(updateClinic(data, 'c', fields({ name: '다른 의원' })).error.code, 'duplicate-clinic');
-  assert.equal(updateClinic(data, 'x', fields()).error.code, 'not-found');
-  const renamed = updateClinic(data, 'c', fields({ name: '새 이름', sensitive: true })).data;
+  assert.equal(clinicCatalog.add(data, fields()).error.code, 'duplicate-name');
+  assert.equal(clinicCatalog.update(data, 'c', fields({ name: '다른 의원' })).error.code, 'duplicate-name');
+  assert.equal(clinicCatalog.update(data, 'x', fields()).error.code, 'not-found');
+  const renamed = clinicCatalog.update(data, 'c', fields({ name: '새 이름', sensitive: true })).data;
   assert.equal(validateData(renamed), null);
-  assert.equal(itemTitle(renamed.items[0], renamed.clinics), '새 이름');
-  assert.deepEqual([isHidden(data.items[0], data.clinics), isHidden(renamed.items[0], renamed.clinics)], [false, true]);
+  assert.equal(itemTitle(renamed.items[0], renamed), '새 이름');
+  assert.deepEqual([isHidden(data.items[0], data), isHidden(renamed.items[0], renamed)], [false, true]);
 });
 
 test('쓰는 병원은 지우지 않고, 지운 병원은 되돌린다', () => {
-  const { data } = addClinic(emptyData(), fields(), 'c');
+  const { data } = clinicCatalog.add(emptyData(), fields(), 'c');
   const done = visit('a', '2027-01-01', { completedAt: '2027-01-01' });
-  assert.equal(removeClinic({ ...data, items: [done] }, 'c').error.code, 'clinic-in-use');
-  assert.equal(removeClinic(data, 'x').error.code, 'not-found');
-  const removed = removeClinic(data, 'c');
+  assert.equal(clinicCatalog.remove({ ...data, items: [done] }, 'c').error.code, 'in-use');
+  assert.equal(clinicCatalog.remove(data, 'x').error.code, 'not-found');
+  const removed = clinicCatalog.remove(data, 'c');
   assert.deepEqual(removed.data.clinics, []);
-  assert.deepEqual(restoreClinic(removed.data, removed.removed, removed.index).data, data);
+  assert.deepEqual(clinicCatalog.restore(removed.data, removed.removed, removed.index).data, data);
 });
 
 test('최근 방문일은 오늘까지의 방문만 본다', () => {
