@@ -10,9 +10,9 @@ function detailText(item, today) {
   return `남은 약 ${medicineDaysLeft(item, today)}일분`;
 }
 
-/** 현황판 카드. sensitive이면 이름 대신 종류만 보여준다. */
+/** 현황판 카드. sensitive이면 이름 대신 종류와 숨김 표시만 보여준다. */
 export function boardCard(item, today, actions) {
-  const name = item.sensitive ? TYPE_LABEL[item.type] : item.title;
+  const name = item.sensitive ? `${TYPE_LABEL[item.type]} (이름 숨김)` : item.title;
   return h('li', { class: `card ${classifyDueDate(item.dueDate, today)}` },
     h('div', { class: 'card-main' },
       h('p', { class: 'card-meta' },
