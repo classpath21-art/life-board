@@ -18,7 +18,7 @@ Node 22 이상. 설치할 것은 없다. PR을 만들기 전에 모두 통과해
 - `js/rules/changes.js` 등록, 수정, 삭제와 되돌리기
 - `js/rules/clinics.js` 병원 추가·수정·삭제, 병원 이름과 최근 방문일
 - `js/rules/form.js` 입력칸 검사와 오류 설명
-- `js/rules/lists.js` 현황판 묶음, 전체 목록 고르기와 순서
+- `js/rules/lists.js` 일정 상태, 현황판 묶음, 전체 목록 고르기와 순서
 - `js/rules/backup.js` 백업 파일 검사, 백업 안내 기준
 - `js/storage/store.js` 저장, 읽기, 복구. 저장 방식을 아는 유일한 파일
 - `js/app.js` 화면 전환, 동작 연결

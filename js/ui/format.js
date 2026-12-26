@@ -7,6 +7,14 @@ export const DUE_LABEL = { payment: '납부일', visit: '방문일', medicine: '
 export const GROUP_LABEL = { overdue: '지남', today: '오늘', within7: '7일 이내', within30: '30일 이내', later: '30일 이후' };
 export const REPEAT_LABEL = { none: '없음', weekly: '매주', monthly: '매월', yearly: '매년', everyNMonths: 'N개월마다' };
 
+/** 완료 버튼과 완료한 뒤의 상태에 함께 쓴다. */
+export const DONE_LABEL = { payment: '납부 완료', visit: '방문 완료', medicine: '복용 완료' };
+const STATUS_LABEL = {
+  payment: { planned: '납부 예정', today: '오늘 납부', check: '납부 확인 필요' },
+  visit: { planned: '방문 예정', today: '오늘 방문', check: '방문 확인 필요' },
+  medicine: { planned: '복용 시작 전', taking: '복용 중', check: '복용 확인 필요' },
+};
+
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
 export function formatFullDate(date) {
@@ -24,6 +32,10 @@ export function formatRelative(date, today) {
   const days = daysBetween(today, date);
   if (days === 0) return '오늘';
   return days < 0 ? `${-days}일 지남` : `${days}일 뒤`;
+}
+
+export function formatStatus(type, status) {
+  return status === 'done' ? DONE_LABEL[type] : STATUS_LABEL[type][status];
 }
 
 export function formatMoney(amount) {

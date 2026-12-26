@@ -27,7 +27,7 @@ function recentLabel(item, clinics) {
  * previous가 있으면 수정, 없으면 등록 화면이다.
  * initial은 등록 화면에 미리 채울 { type, clinicId, startDate }다.
  * loadData()는 최근 등록과 병원 목록에 쓸 데이터를, onAddClinic()은 새로 추가한 병원이나 null을 돌려준다.
- * onSave(fields)와, 약을 이어서 등록하는 onSaveMore(fields)는 저장 결과를 돌려준다. 실패해도 입력한 내용은 그대로 남는다.
+ * onSave(fields)와, 약을 이어서 등록하는 onSaveMore(fields)는 저장 결과를 돌려준다. onSave는 등록을 그만두면 null을 돌려줄 수 있다. 실패해도 입력한 내용은 그대로 남는다.
  */
 export function createForm({ previous = null, initial = null, loadData, onAddClinic, onSave, onSaveMore, onCancel, onDelete }) {
   let type = previous?.type ?? initial?.type ?? '';
@@ -186,12 +186,13 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
     fields.title.control.focus();
   }
 
-  function save(store, afterSave = null) {
+  async function save(store, afterSave = null) {
     formError.hidden = true;
     const parsed = parseForm(values());
     showErrors(allFields, parsed.ok ? {} : parsed.errors);
     if (!parsed.ok) return;
-    const result = store(parsed.fields);
+    const result = await store(parsed.fields);
+    if (!result) return;
     if (result.ok) {
       afterSave?.();
     } else {

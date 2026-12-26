@@ -147,6 +147,7 @@ main { max-width: 70rem; margin: 0 auto; padding: 1rem 1rem calc(var(--nav-heigh
 }
 .card-meta { display: flex; flex-wrap: wrap; gap: 0 0.75rem; color: var(--muted); }
 .badge { color: var(--status); font-weight: 700; }
+.status { color: var(--text); font-weight: 600; }
 .card-title { font-size: 1.1875rem; font-weight: 700; line-height: 1.4; }
 .card-detail { font-weight: 600; }
 .card-open {

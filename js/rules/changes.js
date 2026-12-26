@@ -1,6 +1,6 @@
 // 일정 등록, 수정, 삭제. 받은 데이터는 바꾸지 않고 새 데이터를 돌려준다.
 
-import { undoComplete } from './completion.js';
+import { completeItem, undoComplete } from './completion.js';
 import { createItem } from './items.js';
 
 const notFound = () => ({ ok: false, error: { code: 'not-found', message: '일정을 찾을 수 없습니다.' } });
@@ -28,6 +28,11 @@ export function buildItem(fields, previous = null) {
 
 export function addItem(data, item) {
   return { ok: true, data: { ...data, items: [...data.items, item] } };
+}
+
+/** 이미 다녀온 방문을 등록한다. 방문일에 완료한 것으로 하고, 반복이면 다음 회차도 만든다. */
+export function addVisited(data, item, createId) {
+  return completeItem(addItem(data, item).data, item.id, { today: item.dueDate, createId });
 }
 
 export function updateItem(data, id, fields) {
