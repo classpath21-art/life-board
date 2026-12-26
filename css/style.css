@@ -84,7 +84,7 @@ main { max-width: 70rem; margin: 0 auto; padding: 1rem 1rem calc(var(--nav-heigh
   position: fixed;
   inset: auto 0 0;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--surface);
   border-top: 1px solid var(--line);
@@ -168,6 +168,38 @@ main { max-width: 70rem; margin: 0 auto; padding: 1rem 1rem calc(var(--nav-heigh
 }
 .card-memo { margin-top: 0.25rem; color: var(--muted); white-space: pre-wrap; }
 .card-hint { margin-top: 0.25rem; color: var(--accent); text-decoration: underline; text-underline-offset: 0.2em; }
+
+/* 흐름: 오늘 선과 달 선은 모든 줄 뒤에 한 번만 그린다. 글자는 바탕색을 깔아 선과 겹치지 않게 한다. */
+.flow { position: relative; margin-top: 0.75rem; }
+.flow svg { display: block; width: 100%; overflow: visible; }
+.flow-lines { position: absolute; inset: 0; height: 100%; pointer-events: none; }
+.flow-month { stroke: var(--line); }
+.flow-now { stroke: var(--today); stroke-width: 2; }
+.flow-axis { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line); }
+.flow-axis svg { height: 3.125rem; }
+.flow-axis text { fill: var(--muted); font-size: 1rem; }
+.flow-axis .flow-now-text { fill: var(--today); font-weight: 700; }
+.flow-group { position: relative; margin-top: 1.25rem; }
+.flow-group h2 span, .flow-text span, .flow-title, .flow .tag { background: var(--bg); }
+.flow-row {
+  display: block;
+  width: 100%;
+  padding: 0.75rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+}
+.flow-title { color: var(--text); font-size: 1.125rem; font-weight: 700; }
+.flow-text { display: block; }
+.flow .flow-chart { height: 1.25rem; margin-block: 0.25rem; }
+.flow-bar { fill: var(--accent); fill-opacity: 0.25; stroke: var(--accent); stroke-width: 1.5; }
+.flow-bar-past, .flow-done { fill: var(--accent); }
+.flow-link { stroke: var(--control-line); stroke-width: 2; }
+.flow-pending { fill: var(--bg); stroke: var(--visit); stroke-width: 3; }
+.flow-late { stroke: var(--overdue); }
 
 .choices { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
 .choices button { flex: 1; padding-inline: 0.25rem; }
