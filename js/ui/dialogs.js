@@ -4,6 +4,7 @@ import { addDays, todayLocal } from '../rules/dates.js';
 import { buildItem } from '../rules/changes.js';
 import { parseForm } from '../rules/form.js';
 import { button, h } from './dom.js';
+import { formatFullDate } from './format.js';
 import { createClinicForm } from './clinic-form.js';
 import { createField, dateInput, showErrors, timeInput } from './field.js';
 import { createPeriod, medicinePreview } from './period.js';
@@ -43,6 +44,24 @@ export function confirmDelete(item) {
 
 export function confirmDeleteClinic() {
   return confirm('이 병원을 삭제할까요?', ['삭제한 직후에는 실행 취소로 되돌릴 수 있습니다.'], '삭제');
+}
+
+/** 아직 날짜가 되지 않은 반복 일정을 완료하기 전에 확인한다. */
+export function confirmEarly(item) {
+  return confirm('미리 완료할까요?', [
+    `${formatFullDate(item.dueDate)} 일정입니다. 아직 날짜가 되지 않았습니다.`,
+    '완료하면 그다음 일정이 새로 생깁니다.',
+  ], '미리 완료', { danger: false });
+}
+
+/** 다녀왔으면 true, 아직이면 false, 등록을 그만두면 null. */
+export function askVisited(item) {
+  return open('이미 다녀온 방문인가요?', (close) => h('div', {},
+    h('p', {}, `방문일이 ${formatFullDate(item.dueDate)}입니다.`),
+    h('p', {}, '다녀왔으면 방문 완료로 등록합니다.'),
+    h('div', { class: 'form-actions' },
+      button('다녀왔어요', () => close(true), { class: 'primary' }),
+      button('아직 안 갔어요', () => close(false)))));
 }
 
 /** 방문을 완료한 뒤 약 등록 화면을 열지 묻는다. */

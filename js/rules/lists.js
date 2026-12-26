@@ -3,6 +3,17 @@
 import { findClinic } from './clinics.js';
 import { classifyDueDate } from './dates.js';
 
+/**
+ * 일정의 지금 상태. 'done' 완료, 'check' 날짜가 지나 확인이 필요함, 'today' 오늘,
+ * 'taking' 복용 중(약만), 'planned' 아직 때가 되지 않음.
+ */
+export function itemStatus(item, today) {
+  if (item.completedAt !== null) return 'done';
+  if (item.dueDate < today) return 'check';
+  if (item.type === 'medicine') return item.startDate <= today ? 'taking' : 'planned';
+  return item.dueDate === today ? 'today' : 'planned';
+}
+
 function compareText(a, b) {
   if (a === b) return 0;
   return a < b ? -1 : 1;

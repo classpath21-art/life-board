@@ -2,8 +2,11 @@
 
 import { findClinic, isHidden, itemTitle } from '../rules/clinics.js';
 import { classifyDueDate, medicineDaysLeft } from '../rules/dates.js';
+import { itemStatus } from '../rules/lists.js';
 import { button, h } from './dom.js';
-import { DUE_LABEL, TYPE_LABEL, formatDate, formatMoney, formatRelative, formatRepeat, formatTime } from './format.js';
+import {
+  DONE_LABEL, DUE_LABEL, TYPE_LABEL, formatDate, formatMoney, formatRelative, formatRepeat, formatStatus, formatTime,
+} from './format.js';
 
 function detailText(item, today) {
   if (item.type === 'payment') return item.amount === null ? '금액 미입력' : formatMoney(item.amount);
@@ -18,6 +21,11 @@ function subtitle(item, clinics) {
   return clinic && `처방 병원 ${clinic.name}`;
 }
 
+function doneButton(item, name, actions) {
+  const label = DONE_LABEL[item.type];
+  return button(label, () => actions.complete(item), { class: 'primary', 'aria-label': `${name} ${label}` });
+}
+
 /** 현황판 카드. 일정이나 병원이 이름 숨기기이면 종류와 숨김 표시만 보여준다. */
 export function boardCard(item, clinics, today, actions) {
   const hidden = isHidden(item, clinics);
@@ -27,12 +35,12 @@ export function boardCard(item, clinics, today, actions) {
     h('div', { class: 'card-main' },
       h('p', { class: 'card-meta' },
         h('span', { class: 'badge' }, formatRelative(item.dueDate, today)),
-        hidden ? null : h('span', {}, TYPE_LABEL[item.type])),
+        h('span', { class: 'status' }, formatStatus(item.type, itemStatus(item, today)))),
       h('h3', { class: 'card-title' }, name),
       extra ? h('p', {}, extra) : null,
       h('p', {}, `${DUE_LABEL[item.type]} ${formatDate(item.dueDate, today)}`),
       h('p', { class: 'card-detail' }, detailText(item, today))),
-    button('완료', () => actions.complete(item), { class: 'primary', 'aria-label': `${name} 완료` }));
+    doneButton(item, name, actions));
 }
 
 /** 전체 화면 카드. 본문을 누르면 수정한다. */
@@ -43,19 +51,19 @@ export function listCard(item, clinics, today, actions) {
   return h('li', { class: `card ${done ? 'done' : classifyDueDate(item.dueDate, today)}` },
     h('button', { type: 'button', class: 'card-main card-open', onclick: () => actions.edit(item.id) },
       h('span', { class: 'card-meta' },
-        h('span', { class: 'badge' }, done ? '완료' : formatRelative(item.dueDate, today)),
-        h('span', {}, TYPE_LABEL[item.type]),
+        done ? null : h('span', { class: 'badge' }, formatRelative(item.dueDate, today)),
+        h('span', { class: done ? 'badge' : 'status' }, formatStatus(item.type, itemStatus(item, today))),
         item.repeat ? h('span', {}, formatRepeat(item.repeat)) : null,
         isHidden(item, clinics) ? h('span', {}, '민감') : null),
       h('span', { class: 'card-title' }, name),
       extra ? h('span', {}, extra) : null,
       h('span', {}, `${DUE_LABEL[item.type]} ${formatDate(item.dueDate, today)}`),
       done
-        ? h('span', {}, `완료일 ${formatDate(item.completedAt, today)}`)
+        ? h('span', {}, `완료 표시한 날 ${formatDate(item.completedAt, today)}`)
         : h('span', { class: 'card-detail' }, detailText(item, today)),
       item.memo ? h('span', { class: 'card-memo' }, item.memo) : null,
       h('span', { class: 'card-hint' }, '눌러서 수정')),
     done
       ? button('완료 취소', () => actions.undoComplete(item.id), { 'aria-label': `${name} 완료 취소` })
-      : button('완료', () => actions.complete(item), { class: 'primary', 'aria-label': `${name} 완료` }));
+      : doneButton(item, name, actions));
 }

@@ -1,7 +1,7 @@
 // 화면 전환과 동작 연결. 규칙과 저장소를 화면에 이어 준다.
 
 import { backupFileName, checkBackupSize, parseBackup, serializeBackup } from './rules/backup.js';
-import { addItem, buildItem, removeItem, restoreItem, undoCompleteAndAdded, updateItem } from './rules/changes.js';
+import { addItem, addVisited, buildItem, removeItem, restoreItem, undoCompleteAndAdded, updateItem } from './rules/changes.js';
 import { addClinic, removeClinic, restoreClinic, updateClinic, visitDate } from './rules/clinics.js';
 import { completeItem } from './rules/completion.js';
 import { classifyDueDate, todayLocal } from './rules/dates.js';
@@ -10,10 +10,12 @@ import { createStore } from './storage/store.js';
 import { createBoard } from './ui/board.js';
 import { createClinicList, createClinicScreen } from './ui/clinics.js';
 import {
-  askFollowUp, askMedicine, askNewClinic, confirmBackup, confirmClear, confirmDelete, confirmDeleteClinic, confirmRestore,
+  askFollowUp, askMedicine, askNewClinic, askVisited, confirmBackup, confirmClear, confirmDelete, confirmDeleteClinic,
+  confirmEarly, confirmRestore,
 } from './ui/dialogs.js';
 import { downloadText } from './ui/download.js';
 import { createForm } from './ui/form.js';
+import { formatDate } from './ui/format.js';
 import { createList } from './ui/list.js';
 import { createSettings } from './ui/settings.js';
 import { showToast } from './ui/toast.js';
@@ -75,11 +77,29 @@ function undoCompletion(id, added = null) {
   else afterChange(['완료를 취소했습니다.', result.notice?.message].filter(Boolean).join(' '));
 }
 
+// 완료한 뒤 다음 일정과 약 등록을 묻고, 다음 회차가 있으면 날짜를 알린다.
+async function afterComplete(data, id) {
+  const completed = data.items.find((item) => item.id === id);
+  const next = data.items.find((item) => item.id === completed.nextId);
+  const asksNext = completed.type === 'medicine' || (completed.type === 'visit' && completed.repeat === null);
+  const added = asksNext ? await askFollowUp(completed, (item) => change((latest) => addItem(latest, item))) : null;
+  // 병원에 다녀온 뒤에는 처방받은 약을 이어서 등록할 수 있게 한다.
+  if (completed.type === 'visit' && await askMedicine()) {
+    addForm = createAddForm({ type: 'medicine', clinicId: completed.clinicId, startDate: visitDate(completed) });
+    navigate('add');
+  }
+  let message = '완료했습니다.';
+  if (added) message = '완료하고 다음 일정을 등록했습니다.';
+  else if (next) message = `완료했습니다. 다음 일정은 ${formatDate(next.dueDate, todayLocal())}입니다.`;
+  afterChange(message, () => undoCompletion(id, added));
+}
+
 const actions = {
   async complete(item) {
     // 연달아 누르면 목록이 당겨지면서 다음 일정까지 완료될 수 있어 막는다.
     if (performance.now() - lastCompleteTap < DOUBLE_TAP_MS) return;
     lastCompleteTap = performance.now();
+    if (item.repeat && item.dueDate > todayLocal() && !await confirmEarly(item)) return;
 
     const result = change((data) => completeItem(data, item.id));
     if (!result.ok) {
@@ -89,15 +109,7 @@ const actions = {
     refresh();
     if (!result.changed) return;
 
-    const completed = result.data.items.find((candidate) => candidate.id === item.id);
-    const asksNext = completed.type === 'medicine' || (completed.type === 'visit' && completed.repeat === null);
-    const added = asksNext ? await askFollowUp(completed, (next) => change((data) => addItem(data, next))) : null;
-    // 병원에 다녀온 뒤에는 처방받은 약을 이어서 등록할 수 있게 한다.
-    if (completed.type === 'visit' && await askMedicine()) {
-      addForm = createAddForm({ type: 'medicine', clinicId: completed.clinicId, startDate: visitDate(completed) });
-      navigate('add');
-    }
-    afterChange(added ? '완료하고 다음 일정을 등록했습니다.' : '완료했습니다.', () => undoCompletion(item.id, added));
+    await afterComplete(result.data, item.id);
   },
   undoComplete: (id) => undoCompletion(id),
   edit: (id) => navigate('edit', id),
@@ -182,12 +194,19 @@ function createAddForm(initial = null) {
       if (result.ok) showToast('등록했습니다. 다음 약 이름을 입력해 주세요.');
       return result;
     },
-    onSave(fields) {
+    async onSave(fields) {
       const item = buildItem(fields);
-      const result = change((data) => addItem(data, item));
+      // 다녀온 뒤에 등록하는 방문은 바로 완료로 넣는다.
+      const visited = item.type === 'visit' && item.dueDate <= todayLocal() ? await askVisited(item) : false;
+      if (visited === null) return null;
+      const result = change((data) => (visited ? addVisited(data, item) : addItem(data, item)));
       if (result.ok) {
         addForm = null;
         navigate('board');
+        if (visited) {
+          afterComplete(result.data, item.id);
+          return result;
+        }
         showToast(classifyDueDate(item.dueDate, todayLocal()) === 'later'
           ? '등록했습니다. 30일보다 뒤의 일정은 전체에서 볼 수 있습니다.'
           : '등록했습니다.');
