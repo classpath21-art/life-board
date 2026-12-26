@@ -1,6 +1,6 @@
 // 입력칸의 글자를 검사해 일정 값으로 바꾼다.
 
-import { isValidDate, medicineEndDate } from './dates.js';
+import { daysForMonths, isValidDate, medicineEndDate } from './dates.js';
 
 const TITLE_MESSAGE = '이름을 입력해 주세요.';
 const DUE_MESSAGE = { payment: '납부일을 골라 주세요.', visit: '방문일을 골라 주세요.' };
@@ -9,9 +9,14 @@ function parseInteger(text) {
   return /^\d+$/.test(text) ? Number(text) : NaN;
 }
 
+function finish(errors, fields) {
+  return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, fields };
+}
+
 /**
  * 성공: { ok: true, fields }, 실패: { ok: false, errors: { 칸 이름: 쉬운 설명 } }
  * timeIncomplete는 시간 칸을 일부만 채운 경우다. 비운 것과 구분해 알린다.
+ * 약의 기간은 periodUnit이 'months'이면 periodMonths, 아니면 days 칸을 쓴다.
  */
 export function parseForm(values) {
   const { type } = values;
@@ -23,9 +28,18 @@ export function parseForm(values) {
 
   if (type === 'medicine') {
     fields.startDate = values.startDate;
-    fields.days = parseInteger(values.days.trim());
+    fields.clinic = values.clinic?.trim() || null;
     const validStart = isValidDate(fields.startDate);
     if (!validStart) errors.startDate = '시작일을 골라 주세요.';
+    if (values.periodUnit === 'months') {
+      fields.months = parseInteger(values.periodMonths.trim());
+      if (!(fields.months >= 1)) errors.periodMonths = '처방 개월 수는 1 이상의 숫자로 입력해 주세요.';
+      else if (!Number.isSafeInteger(fields.months) || (validStart && !daysForMonths(fields.startDate, fields.months))) {
+        errors.periodMonths = '처방 개월 수가 너무 큽니다.';
+      }
+      return finish(errors, fields);
+    }
+    fields.days = parseInteger(values.days.trim());
     if (!(fields.days >= 1)) errors.days = '처방 일수는 1 이상의 숫자로 입력해 주세요.';
     else if (!Number.isSafeInteger(fields.days) || (validStart && !medicineEndDate(fields.startDate, fields.days))) {
       errors.days = '처방 일수가 너무 큽니다.';
@@ -49,5 +63,5 @@ export function parseForm(values) {
       else if (!Number.isSafeInteger(fields.repeat.months)) errors.months = '개월 수가 너무 큽니다.';
     }
   }
-  return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, fields };
+  return finish(errors, fields);
 }

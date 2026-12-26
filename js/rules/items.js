@@ -1,14 +1,14 @@
 // 일정의 형식: 만들기와 검사.
 
-import { isOccurrence, isValidDate, medicineEndDate } from './dates.js';
+import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
 const TYPE_KEYS = {
   payment: ['amount', 'repeat'],
   visit: ['time', 'repeat'],
-  medicine: ['startDate', 'days'],
+  medicine: ['startDate', 'days', 'months', 'clinic'],
 };
 const REPEAT_KEYS = {
   weekly: ['kind', 'anchorDate'],
@@ -21,18 +21,38 @@ export function emptyData() {
   return { schemaVersion: SCHEMA_VERSION, items: [] };
 }
 
+/**
+ * 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다.
+ * 1 → 2: 약에 처방 개월 수(months)와 처방 병원(clinic)을 더한다.
+ */
+export function upgradeData(data) {
+  if (!isObject(data) || data.schemaVersion !== 1 || !Array.isArray(data.items)) return data;
+  return {
+    ...data,
+    schemaVersion: 2,
+    items: data.items.map((item) => (isObject(item) && item.type === 'medicine'
+      ? { months: null, clinic: null, ...item }
+      : item)),
+  };
+}
+
 export function newId() {
   return crypto.randomUUID();
 }
 
 /**
  * 빠진 값을 기본값으로 채워 새 일정을 만든다. 형식 검사는 하지 않는다(validateItem 사용).
- * 약은 소진일을 계산하고, 반복 일정에 기준일이 없으면 기한을 기준일로 삼는다.
+ * 약은 개월 수가 있으면 실제 일수로 바꾸고 소진일을 계산한다.
+ * 반복 일정에 기준일이 없으면 기한을 기준일로 삼는다.
  */
 export function createItem(fields, id = newId()) {
   const item = { title: '', sensitive: false, memo: '', ...fields, id, completedAt: null, nextId: null };
   if (item.type === 'medicine') {
-    item.dueDate = isValidDate(item.startDate) ? medicineEndDate(item.startDate, item.days) : null;
+    item.months ??= null;
+    item.clinic ??= null;
+    const validStart = isValidDate(item.startDate);
+    if (item.months !== null) item.days = validStart ? daysForMonths(item.startDate, item.months) : null;
+    item.dueDate = validStart ? medicineEndDate(item.startDate, item.days) : null;
     return item;
   }
   if (item.type === 'payment') item.amount ??= null;
@@ -80,6 +100,11 @@ export function validateItem(item) {
   if (item.type === 'medicine') {
     if (!isValidDate(item.startDate)) return '시작일이 올바르지 않습니다.';
     if (!Number.isSafeInteger(item.days) || item.days < 1) return '일수는 1 이상의 정수여야 합니다.';
+    if (item.months !== null) {
+      if (!Number.isSafeInteger(item.months) || item.months < 1) return '처방 개월 수는 1 이상의 정수여야 합니다.';
+      if (item.days !== daysForMonths(item.startDate, item.months)) return '일수가 처방 개월 수와 맞지 않습니다.';
+    }
+    if (item.clinic !== null && !isNonEmptyText(item.clinic)) return '처방 병원이 올바르지 않습니다.';
     if (item.dueDate !== medicineEndDate(item.startDate, item.days)) return '소진일이 시작일과 일수에 맞지 않습니다.';
     return null;
   }

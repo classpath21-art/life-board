@@ -180,6 +180,15 @@ main { max-width: 70rem; margin: 0 auto; padding: 1rem 1rem calc(var(--nav-heigh
 .field [aria-invalid] { border: 2px solid var(--danger); }
 .field-error { color: var(--danger); font-weight: 600; }
 
+.period { margin-bottom: 1rem; }
+.period .choices, .period .field { margin-bottom: 0.5rem; }
+.group-label { margin-bottom: 0.25rem; font-weight: 600; }
+.recent { margin-bottom: 1.25rem; }
+.recent-items { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.recent-items button { max-width: 100%; text-align: left; }
+.pick { margin-top: 0.25rem; }
+.form-actions .wide { flex-basis: 100%; }
+
 .types { min-width: 0; margin: 0 0 1.25rem; padding: 0; border: 0; }
 .type-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin-top: 0.5rem; }
 .type-choice {

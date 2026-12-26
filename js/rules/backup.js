@@ -1,7 +1,7 @@
 // 백업 파일의 이름, 내용, 검사와 백업 안내 기준.
 
 import { daysBetween } from './dates.js';
-import { SCHEMA_VERSION, validateData, validateItem } from './items.js';
+import { SCHEMA_VERSION, upgradeData, validateData, validateItem } from './items.js';
 
 // localStorage에 들어가는 양보다 넉넉하다. 이보다 크면 이 앱의 백업이 아니다.
 export const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
@@ -25,7 +25,7 @@ export function checkBackupSize(bytes) {
   return null;
 }
 
-/** 성공: { ok: true, data }. 하나라도 잘못되면 파일 전체를 거부한다. */
+/** 예전 버전의 파일은 지금 형식으로 바꾼다. 성공: { ok: true, data }. 하나라도 잘못되면 파일 전체를 거부한다. */
 export function parseBackup(text) {
   let data;
   try {
@@ -39,6 +39,7 @@ export function parseBackup(text) {
   if (data.schemaVersion > SCHEMA_VERSION) {
     return invalid('더 새로운 버전에서 만든 백업입니다. 앱을 새로 고친 뒤 다시 해 주세요.');
   }
+  data = upgradeData(data);
   if (data.schemaVersion !== SCHEMA_VERSION) return invalid('지원하지 않는 버전의 백업입니다.');
   for (const [index, item] of data.items.entries()) {
     const problem = validateItem(item);

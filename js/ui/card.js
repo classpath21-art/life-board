@@ -10,15 +10,16 @@ function detailText(item, today) {
   return `남은 약 ${medicineDaysLeft(item, today)}일분`;
 }
 
-/** 현황판 카드. sensitive이면 이름 대신 종류만 보여준다. */
+/** 현황판 카드. sensitive이면 이름 대신 종류와 숨김 표시만 보여주고 처방 병원도 숨긴다. */
 export function boardCard(item, today, actions) {
-  const name = item.sensitive ? TYPE_LABEL[item.type] : item.title;
+  const name = item.sensitive ? `${TYPE_LABEL[item.type]} (이름 숨김)` : item.title;
   return h('li', { class: `card ${classifyDueDate(item.dueDate, today)}` },
     h('div', { class: 'card-main' },
       h('p', { class: 'card-meta' },
         h('span', { class: 'badge' }, formatRelative(item.dueDate, today)),
         item.sensitive ? null : h('span', {}, TYPE_LABEL[item.type])),
       h('h3', { class: 'card-title' }, name),
+      item.clinic && !item.sensitive ? h('p', {}, `처방 병원 ${item.clinic}`) : null,
       h('p', {}, `${DUE_LABEL[item.type]} ${formatDate(item.dueDate, today)}`),
       h('p', { class: 'card-detail' }, detailText(item, today))),
     button('완료', () => actions.complete(item), { class: 'primary', 'aria-label': `${name} 완료` }));
@@ -35,6 +36,7 @@ export function listCard(item, today, actions) {
         item.repeat ? h('span', {}, formatRepeat(item.repeat)) : null,
         item.sensitive ? h('span', {}, '민감') : null),
       h('span', { class: 'card-title' }, item.title),
+      item.clinic ? h('span', {}, `처방 병원 ${item.clinic}`) : null,
       h('span', {}, `${DUE_LABEL[item.type]} ${formatDate(item.dueDate, today)}`),
       done
         ? h('span', {}, `완료일 ${formatDate(item.completedAt, today)}`)
