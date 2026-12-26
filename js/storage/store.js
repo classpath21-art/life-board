@@ -1,0 +1,108 @@
+// 저장소. 저장 방식(localStorage)을 아는 유일한 파일이다.
+// 다른 방식으로 바꿀 때는 load, save, restoreBackup의 약속을 지키며 이 파일만 바꾼다.
+
+import { SCHEMA_VERSION, emptyData, validateData } from '../rules/items.js';
+
+export const DATA_KEY = 'lifeboard:data';
+export const BACKUP_KEY = 'lifeboard:backup';
+
+// localStorage는 접근만 해도 오류가 날 수 있어 실제로 쓸 때 접근한다.
+const browserBackend = {
+  getItem: (key) => localStorage.getItem(key),
+  setItem: (key, value) => localStorage.setItem(key, value),
+  removeItem: (key) => localStorage.removeItem(key),
+};
+
+function failure(code, message, extra = {}) {
+  return { ok: false, error: { code, message }, ...extra };
+}
+
+function parse(raw) {
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return failure('corrupt', '저장된 데이터가 손상되었습니다.');
+  }
+  if (Number.isInteger(data?.schemaVersion) && data.schemaVersion > SCHEMA_VERSION) {
+    return failure('newer-version', '더 새로운 버전에서 저장한 데이터입니다. 화면을 새로 고쳐 주세요.');
+  }
+  if (validateData(data)) return failure('corrupt', '저장된 데이터가 손상되었습니다.');
+  return { ok: true, data };
+}
+
+/**
+ * 모든 함수는 예외를 던지지 않고 { ok: true, ... } 또는
+ * { ok: false, error: { code, message } }를 돌려준다.
+ */
+export function createStore(backend = browserBackend) {
+  /** 실패하면 canRestore로 직전 저장본을 쓸 수 있는지 알린다. 저장된 내용은 바꾸지 않는다. */
+  function load() {
+    let raw;
+    let backupRaw;
+    try {
+      raw = backend.getItem(DATA_KEY);
+      backupRaw = backend.getItem(BACKUP_KEY);
+    } catch {
+      return failure('read-failed', '저장된 데이터를 읽지 못했습니다.', { canRestore: false });
+    }
+    if (raw === null && backupRaw === null) return { ok: true, data: emptyData() };
+    // 직전 저장본만 남아 있으면 처음 쓰는 상태가 아니라 원본이 사라진 것이다.
+    const result = raw === null ? failure('corrupt', '저장된 데이터가 사라졌습니다.') : parse(raw);
+    if (result.ok) return result;
+    const canRestore = result.error.code === 'corrupt' && backupRaw !== null && parse(backupRaw).ok;
+    return { ...result, canRestore };
+  }
+
+  /** 형식을 검사하고, 지금 저장본을 직전 저장본으로 옮긴 뒤 저장한다. 실패하면 둘 다 그대로 둔다. */
+  function save(data) {
+    const problem = validateData(data);
+    if (problem) return failure('invalid', problem);
+
+    // 손상된 저장본을 덮어쓰거나 직전 저장본으로 옮기지 않는다.
+    const current = load();
+    if (!current.ok) return failure(current.error.code, current.error.message);
+
+    let previousBackup = null;
+    let backupTouched = false;
+    try {
+      const raw = JSON.stringify(data);
+      const currentRaw = backend.getItem(DATA_KEY);
+      if (raw === currentRaw) return { ok: true };
+      previousBackup = backend.getItem(BACKUP_KEY);
+      if (currentRaw !== null) {
+        backend.setItem(BACKUP_KEY, currentRaw);
+        backupTouched = true;
+      }
+      backend.setItem(DATA_KEY, raw);
+      return { ok: true };
+    } catch {
+      if (backupTouched) {
+        try {
+          if (previousBackup === null) backend.removeItem(BACKUP_KEY);
+          else backend.setItem(BACKUP_KEY, previousBackup);
+        } catch {
+          // 되돌리지 못해도 직전 저장본은 지금 저장본과 같은 정상 데이터다.
+        }
+      }
+      return failure('write-failed', '저장하지 못했습니다. 기존 데이터는 그대로입니다.');
+    }
+  }
+
+  /** 저장본이 손상되었을 때만 직전 저장본으로 되돌린다. */
+  function restoreBackup() {
+    const current = load();
+    if (current.ok) return failure('not-needed', '저장된 데이터가 정상이라 복구하지 않았습니다.');
+    if (current.error.code !== 'corrupt') return failure(current.error.code, current.error.message);
+    if (!current.canRestore) return failure('no-backup', '복구할 수 있는 직전 저장본이 없습니다.');
+    try {
+      const raw = backend.getItem(BACKUP_KEY);
+      backend.setItem(DATA_KEY, raw);
+      return parse(raw);
+    } catch {
+      return failure('write-failed', '복구하지 못했습니다. 기존 데이터는 그대로입니다.');
+    }
+  }
+
+  return { load, save, restoreBackup };
+}
