@@ -4,9 +4,11 @@ import { addDays, todayLocal } from '../rules/dates.js';
 import { buildItem } from '../rules/changes.js';
 import { parseForm } from '../rules/form.js';
 import { button, h } from './dom.js';
+import { createClinicForm } from './clinic-form.js';
 import { createField, dateInput, showErrors, timeInput } from './field.js';
 import { createPeriod, medicinePreview } from './period.js';
 
+/** 창을 연다. build(close)가 내용을 만들고, close(답)으로 닫는다. */
 function open(title, build) {
   return new Promise((resolve) => {
     let answer = null;
@@ -39,6 +41,31 @@ export function confirmDelete(item) {
     : '삭제한 직후에는 실행 취소로 되돌릴 수 있습니다.'], '삭제');
 }
 
+export function confirmDeleteClinic() {
+  return confirm('이 병원을 삭제할까요?', ['삭제한 직후에는 실행 취소로 되돌릴 수 있습니다.'], '삭제');
+}
+
+/** 방문을 완료한 뒤 약 등록 화면을 열지 묻는다. */
+export async function askMedicine() {
+  return (await open('처방받은 약을 등록할까요?', (close) => h('div', {},
+    h('p', {}, '병원과 시작일을 채운 등록 화면을 엽니다.'),
+    h('div', { class: 'form-actions' },
+      button('약 등록', () => close(true), { class: 'primary' }),
+      button('건너뛰기', () => close(false)))))) === true;
+}
+
+/** onSave(fields)는 저장 결과를 돌려준다. 추가한 병원을, 그만두면 null을 돌려준다. */
+export function askNewClinic(onSave) {
+  return open('새 병원 추가', (close) => createClinicForm({
+    onCancel: () => close(null),
+    onSave(fields) {
+      const result = onSave(fields);
+      if (result.ok) close(result.clinic);
+      return result;
+    },
+  }));
+}
+
 export function confirmBackup() {
   return confirm('백업 파일을 저장할까요?', [
     '이 파일은 암호화되지 않습니다. 파일을 여는 사람은 숨긴 이름과 메모까지 모두 볼 수 있습니다.',
@@ -46,13 +73,14 @@ export function confirmBackup() {
   ], '파일 저장', { danger: false });
 }
 
-/** currentCount가 null이면 지금 데이터를 읽을 수 없는 상태다. */
-export function confirmRestore(currentCount, fileCount) {
+/** 지금 데이터를 읽을 수 없으면 current는 null이다. */
+export function confirmRestore(current, file) {
+  const count = (data) => `${data.items.length}건 · 병원 ${data.clinics.length}곳`;
   return confirm('백업 파일로 바꿀까요?', [
-    `현재 일정: ${currentCount === null ? '읽을 수 없음' : `${currentCount}건`}`,
-    `파일 일정: ${fileCount}건`,
-    '합치지 않고 현재 일정을 모두 파일의 일정으로 바꿉니다.',
-    currentCount === null
+    `현재 일정: ${current === null ? '읽을 수 없음' : count(current)}`,
+    `파일 일정: ${count(file)}`,
+    '합치지 않고 현재 일정과 병원을 모두 파일의 내용으로 바꿉니다.',
+    current === null
       ? '현재 데이터를 읽을 수 없어 실행 취소는 할 수 없습니다.'
       : '바꾼 직후에는 실행 취소로 되돌릴 수 있습니다.',
   ], '모두 바꾸기');
@@ -60,7 +88,7 @@ export function confirmRestore(currentCount, fileCount) {
 
 export async function confirmClear() {
   return await confirm('모든 일정을 삭제할까요?', [
-    '일정, 완료 이력, 직전 저장본이 모두 지워집니다. 필요하면 먼저 백업 파일을 저장해 주세요.',
+    '일정, 완료 이력, 병원, 직전 저장본이 모두 지워집니다. 필요하면 먼저 백업 파일을 저장해 주세요.',
   ], '계속')
     // 연달아 눌러도 삭제되지 않도록 두 번째 창에서는 버튼 자리를 바꾼다.
     && await confirm('정말 모두 삭제할까요?', ['실행 취소로 되돌릴 수 없습니다.'], '모두 삭제', { swap: true });
@@ -90,7 +118,7 @@ export function askFollowUp(completed, onSave) {
     type: completed.type, title: completed.title, sensitive: completed.sensitive, memo: completed.memo, repeat: 'none',
     dueDate: fields.dueDate?.control.value, time: fields.time?.control.value,
     timeIncomplete: fields.time?.control.validity.badInput,
-    startDate: fields.startDate?.control.value, clinic: completed.clinic, ...period?.values(),
+    startDate: fields.startDate?.control.value, clinicId: completed.clinicId, ...period?.values(),
   });
   function update() {
     if (isVisit) return;
@@ -116,7 +144,7 @@ export function askFollowUp(completed, onSave) {
       formError.hidden = false;
     },
   },
-  h('p', {}, `완료했습니다. ${isVisit ? '이름과 메모는' : '이름, 처방 병원, 메모는'} 그대로 이어집니다.`),
+  h('p', {}, `완료했습니다. ${isVisit ? '병원, 방문 목적, 메모는' : '이름, 처방 병원, 메모는'} 그대로 이어집니다.`),
   isVisit ? Object.values(fields).map((field) => field.element) : [fields.startDate.element, period.element],
   preview,
   formError,

@@ -44,11 +44,12 @@ export function createList({ load, actions }) {
       return;
     }
     const today = todayLocal();
-    const items = filterItems(result.data.items, filter);
+    const { clinics } = result.data;
+    const items = filterItems(result.data.items, clinics, filter);
     results.replaceChildren(
       h('p', { class: 'result-count', role: 'status' }, `${items.length}건`),
       items.length > 0
-        ? h('ul', { class: 'cards' }, items.map((item) => listCard(item, today, actions)))
+        ? h('ul', { class: 'cards' }, items.map((item) => listCard(item, clinics, today, actions)))
         : h('p', { class: 'none' }, filter.query.trim() ? '찾는 일정이 없습니다.' : '일정이 없습니다.'));
   }
 

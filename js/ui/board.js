@@ -27,7 +27,7 @@ export function createBoard({ load, loadLastBackup, actions }) {
       element.replaceChildren(header, storageProblem(result, actions));
       return;
     }
-    const { items } = result.data;
+    const { clinics, items } = result.data;
     const groups = groupPending(items, today);
 
     const lastBackup = loadLastBackup();
@@ -59,7 +59,7 @@ export function createBoard({ load, loadLastBackup, actions }) {
       ['overdue', 'today', 'within7', 'within30'].map((group) => h('section', { class: 'group' },
         h('h2', { id: `group-${group}`, tabindex: '-1' }, `${GROUP_LABEL[group]} ${groups[group].length}건`),
         groups[group].length > 0
-          ? h('ul', { class: 'cards' }, groups[group].map((item) => boardCard(item, today, actions)))
+          ? h('ul', { class: 'cards' }, groups[group].map((item) => boardCard(item, clinics, today, actions)))
           : h('p', { class: 'none' }, '일정이 없습니다.'))));
 
     element.replaceChildren(header, summary, lists);

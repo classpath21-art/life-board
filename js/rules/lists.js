@@ -1,5 +1,6 @@
 // 현황판과 전체 화면에 보일 일정을 고르고 순서를 정한다.
 
+import { findClinic } from './clinics.js';
 import { classifyDueDate } from './dates.js';
 
 function compareText(a, b) {
@@ -28,7 +29,7 @@ export function recentItems(items, type, limit = 5) {
   const seen = new Set();
   const recent = [];
   for (const item of items.filter((candidate) => candidate.type === type).reverse()) {
-    const key = JSON.stringify([item.title, item.clinic ?? null]);
+    const key = JSON.stringify([item.title, item.clinicId ?? null]);
     if (seen.has(key)) continue;
     seen.add(key);
     recent.push(item);
@@ -37,19 +38,13 @@ export function recentItems(items, type, limit = 5) {
   return recent;
 }
 
-/** 병원 일정의 이름과 약에 적은 처방 병원. 최근 것부터, 겹치지 않게. */
-export function knownClinics(items) {
-  const names = items.map((item) => (item.type === 'visit' ? item.title : item.clinic ?? null));
-  return [...new Set(names.filter((name) => name !== null).reverse())];
-}
-
-/** 미완료는 급한 순서, 완료 이력은 최근에 완료한 순서. type이 'all'이면 모든 종류. */
-export function filterItems(items, { completed, type, query }) {
+/** 미완료는 급한 순서, 완료 이력은 최근에 완료한 순서. type이 'all'이면 모든 종류. 이름과 병원 이름에서 찾는다. */
+export function filterItems(items, clinics, { completed, type, query }) {
   const needle = query.trim().normalize('NFC').toLowerCase();
   return items
     .filter((item) => (item.completedAt !== null) === completed
       && (type === 'all' || item.type === type)
-      && `${item.title}\n${item.clinic ?? ''}`.normalize('NFC').toLowerCase().includes(needle))
+      && `${item.title}\n${findClinic(clinics, item.clinicId)?.name ?? ''}`.normalize('NFC').toLowerCase().includes(needle))
     .sort(completed
       ? (a, b) => compareText(b.completedAt, a.completedAt) || byUrgency(b, a)
       : byUrgency);

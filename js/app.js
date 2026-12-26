@@ -2,11 +2,16 @@
 
 import { backupFileName, checkBackupSize, parseBackup, serializeBackup } from './rules/backup.js';
 import { addItem, buildItem, removeItem, restoreItem, undoCompleteAndAdded, updateItem } from './rules/changes.js';
+import { addClinic, removeClinic, restoreClinic, updateClinic, visitDate } from './rules/clinics.js';
 import { completeItem } from './rules/completion.js';
 import { classifyDueDate, todayLocal } from './rules/dates.js';
+import { emptyData } from './rules/items.js';
 import { createStore } from './storage/store.js';
 import { createBoard } from './ui/board.js';
-import { askFollowUp, confirmBackup, confirmClear, confirmDelete, confirmRestore } from './ui/dialogs.js';
+import { createClinicList, createClinicScreen } from './ui/clinics.js';
+import {
+  askFollowUp, askMedicine, askNewClinic, confirmBackup, confirmClear, confirmDelete, confirmDeleteClinic, confirmRestore,
+} from './ui/dialogs.js';
 import { downloadText } from './ui/download.js';
 import { createForm } from './ui/form.js';
 import { createList } from './ui/list.js';
@@ -87,12 +92,20 @@ const actions = {
     const completed = result.data.items.find((candidate) => candidate.id === item.id);
     const asksNext = completed.type === 'medicine' || (completed.type === 'visit' && completed.repeat === null);
     const added = asksNext ? await askFollowUp(completed, (next) => change((data) => addItem(data, next))) : null;
+    // 병원에 다녀온 뒤에는 처방받은 약을 이어서 등록할 수 있게 한다.
+    if (completed.type === 'visit' && await askMedicine()) {
+      addForm = createAddForm({ type: 'medicine', clinicId: completed.clinicId, startDate: visitDate(completed) });
+      navigate('add');
+    }
     afterChange(added ? '완료하고 다음 일정을 등록했습니다.' : '완료했습니다.', () => undoCompletion(item.id, added));
   },
   undoComplete: (id) => undoCompletion(id),
   edit: (id) => navigate('edit', id),
   add: () => navigate('add'),
   settings: () => navigate('settings'),
+  clinics: () => navigate('clinics'),
+  addClinic: () => navigate('clinic'),
+  editClinic: (id) => navigate('clinic', id),
   restoreBackup() {
     const result = store.restoreBackup();
     if (result.ok) afterChange('직전 저장본으로 복구했습니다.');
@@ -125,11 +138,11 @@ const actions = {
     if (!parsed.ok) return parsed;
 
     const shown = store.load();
-    if (!await confirmRestore(shown.ok ? shown.data.items.length : null, parsed.data.items.length)) return { ok: true };
+    if (!await confirmRestore(shown.ok ? shown.data : null, parsed.data)) return { ok: true };
     const previous = store.load();
     const replaced = store.replaceAll(parsed.data);
     if (!replaced.ok) return replaced;
-    afterChange(`백업 파일의 일정 ${parsed.data.items.length}건으로 바꿨습니다.`,
+    afterChange(`백업 파일의 내용으로 바꿨습니다. 일정 ${parsed.data.items.length}건, 병원 ${parsed.data.clinics.length}곳.`,
       previous.ok ? () => undoReplace(previous.data, parsed.data) : null, true);
     return { ok: true };
   },
@@ -146,19 +159,23 @@ const actions = {
 };
 
 const context = { load: store.load, loadLastBackup: store.loadLastBackup, actions };
-const views = { board: createBoard(context), list: createList(context), settings: createSettings(context) };
+const views = { board: createBoard(context), list: createList(context), settings: createSettings(context), clinics: createClinicList(context) };
 
 // 다른 메뉴를 보고 와도 쓰던 내용이 남도록 등록할 때까지 같은 화면을 쓴다.
 let addForm = null;
 
-function loadItems() {
+function loadData() {
   const loaded = store.load();
-  return loaded.ok ? loaded.data.items : [];
+  return loaded.ok ? loaded.data : emptyData();
 }
 
-function createAddForm() {
+const onAddClinic = () => askNewClinic((fields) => change((data) => addClinic(data, fields)));
+
+function createAddForm(initial = null) {
   return createForm({
-    loadItems,
+    initial,
+    loadData,
+    onAddClinic,
     // 화면을 그대로 두고 이어서 등록한다. 남길 칸은 입력 화면이 정한다.
     onSaveMore(fields) {
       const result = change((data) => addItem(data, buildItem(fields)));
@@ -187,7 +204,8 @@ function createEditForm(id) {
   const leave = () => navigate('list', null, true);
   return createForm({
     previous: item,
-    loadItems,
+    loadData,
+    onAddClinic,
     onCancel: leave,
     onSave(fields) {
       const result = change((data) => updateItem(data, id, fields));
@@ -216,19 +234,64 @@ function createEditForm(id) {
   });
 }
 
+function createClinicEditor(id) {
+  const loaded = store.load();
+  const clinic = id && loaded.ok ? loaded.data.clinics.find((candidate) => candidate.id === id) : null;
+  if (id && !clinic) return null;
+  const leave = () => navigate('clinics', null, true);
+  return createClinicScreen({
+    previous: clinic,
+    onCancel: leave,
+    onSave(fields) {
+      const result = change((data) => (clinic ? updateClinic(data, id, fields) : addClinic(data, fields)));
+      if (result.ok) {
+        leave();
+        showToast(clinic ? '병원 정보를 수정했습니다.' : '병원을 추가했습니다.');
+      }
+      return result;
+    },
+    onDelete: clinic && (async () => {
+      // 쓰는 일정이 있으면 확인 창을 열기 전에 알린다.
+      const check = removeClinic(loadData(), id);
+      if (!check.ok) {
+        reportFailure(check);
+        return;
+      }
+      if (!await confirmDeleteClinic()) return;
+      const result = change((data) => removeClinic(data, id));
+      if (!result.ok) {
+        reportFailure(result);
+        return;
+      }
+      leave();
+      showToast('병원을 삭제했습니다.', {
+        onUndo() {
+          const restored = change((data) => restoreClinic(data, result.removed, result.index));
+          if (restored.ok) afterChange('삭제를 취소했습니다.');
+          else reportFailure(restored);
+        },
+      });
+    }),
+  });
+}
+
+// 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
+const PARENT_VIEW = { edit: 'list', clinics: 'settings', clinic: 'settings' };
+
 function show(name, id) {
   let view = views[name];
   if (name === 'add') view = addForm ??= createAddForm();
   if (name === 'edit') view = createEditForm(id);
+  if (name === 'clinic') view = createClinicEditor(id);
   if (!view) {
-    name = 'list';
-    view = views.list;
+    name = name === 'clinic' ? 'clinics' : 'list';
+    view = views[name];
   }
   current = view;
   refresh();
   container.replaceChildren(view.element);
   for (const element of navButtons) {
-    const active = element.dataset.view === (name === 'edit' ? 'list' : name);
+    const active = element.dataset.view === (PARENT_VIEW[name] ?? name);
     if (active) element.setAttribute('aria-current', 'page');
     else element.removeAttribute('aria-current');
   }

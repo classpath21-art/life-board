@@ -1,5 +1,6 @@
 // 일정 카드. 현황판과 전체 화면이 함께 쓴다.
 
+import { findClinic, isHidden, itemTitle } from '../rules/clinics.js';
 import { classifyDueDate, medicineDaysLeft } from '../rules/dates.js';
 import { button, h } from './dom.js';
 import { DUE_LABEL, TYPE_LABEL, formatDate, formatMoney, formatRelative, formatRepeat, formatTime } from './format.js';
@@ -10,23 +11,34 @@ function detailText(item, today) {
   return `남은 약 ${medicineDaysLeft(item, today)}일분`;
 }
 
-/** 현황판 카드. sensitive이면 이름 대신 종류와 숨김 표시만 보여주고 처방 병원도 숨긴다. */
-export function boardCard(item, today, actions) {
-  const name = item.sensitive ? `${TYPE_LABEL[item.type]} (이름 숨김)` : item.title;
+// 제목 아래에 붙는 설명: 방문은 목적, 약은 처방 병원.
+function subtitle(item, clinics) {
+  if (item.type === 'visit') return item.title || null;
+  const clinic = findClinic(clinics, item.clinicId);
+  return clinic && `처방 병원 ${clinic.name}`;
+}
+
+/** 현황판 카드. 일정이나 병원이 이름 숨기기이면 종류와 숨김 표시만 보여준다. */
+export function boardCard(item, clinics, today, actions) {
+  const hidden = isHidden(item, clinics);
+  const name = hidden ? `${TYPE_LABEL[item.type]} (이름 숨김)` : itemTitle(item, clinics);
+  const extra = hidden ? null : subtitle(item, clinics);
   return h('li', { class: `card ${classifyDueDate(item.dueDate, today)}` },
     h('div', { class: 'card-main' },
       h('p', { class: 'card-meta' },
         h('span', { class: 'badge' }, formatRelative(item.dueDate, today)),
-        item.sensitive ? null : h('span', {}, TYPE_LABEL[item.type])),
+        hidden ? null : h('span', {}, TYPE_LABEL[item.type])),
       h('h3', { class: 'card-title' }, name),
-      item.clinic && !item.sensitive ? h('p', {}, `처방 병원 ${item.clinic}`) : null,
+      extra ? h('p', {}, extra) : null,
       h('p', {}, `${DUE_LABEL[item.type]} ${formatDate(item.dueDate, today)}`),
       h('p', { class: 'card-detail' }, detailText(item, today))),
     button('완료', () => actions.complete(item), { class: 'primary', 'aria-label': `${name} 완료` }));
 }
 
 /** 전체 화면 카드. 본문을 누르면 수정한다. */
-export function listCard(item, today, actions) {
+export function listCard(item, clinics, today, actions) {
+  const name = itemTitle(item, clinics);
+  const extra = subtitle(item, clinics);
   const done = item.completedAt !== null;
   return h('li', { class: `card ${done ? 'done' : classifyDueDate(item.dueDate, today)}` },
     h('button', { type: 'button', class: 'card-main card-open', onclick: () => actions.edit(item.id) },
@@ -34,9 +46,9 @@ export function listCard(item, today, actions) {
         h('span', { class: 'badge' }, done ? '완료' : formatRelative(item.dueDate, today)),
         h('span', {}, TYPE_LABEL[item.type]),
         item.repeat ? h('span', {}, formatRepeat(item.repeat)) : null,
-        item.sensitive ? h('span', {}, '민감') : null),
-      h('span', { class: 'card-title' }, item.title),
-      item.clinic ? h('span', {}, `처방 병원 ${item.clinic}`) : null,
+        isHidden(item, clinics) ? h('span', {}, '민감') : null),
+      h('span', { class: 'card-title' }, name),
+      extra ? h('span', {}, extra) : null,
       h('span', {}, `${DUE_LABEL[item.type]} ${formatDate(item.dueDate, today)}`),
       done
         ? h('span', {}, `완료일 ${formatDate(item.completedAt, today)}`)
@@ -44,6 +56,6 @@ export function listCard(item, today, actions) {
       item.memo ? h('span', { class: 'card-memo' }, item.memo) : null,
       h('span', { class: 'card-hint' }, '눌러서 수정')),
     done
-      ? button('완료 취소', () => actions.undoComplete(item.id), { 'aria-label': `${item.title} 완료 취소` })
-      : button('완료', () => actions.complete(item), { class: 'primary', 'aria-label': `${item.title} 완료` }));
+      ? button('완료 취소', () => actions.undoComplete(item.id), { 'aria-label': `${name} 완료 취소` })
+      : button('완료', () => actions.complete(item), { class: 'primary', 'aria-label': `${name} 완료` }));
 }

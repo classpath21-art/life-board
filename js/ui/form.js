@@ -1,40 +1,48 @@
 // 등록과 수정 화면.
 
 import { buildItem } from '../rules/changes.js';
-import { nextDueDate } from '../rules/dates.js';
+import { itemTitle, latestVisitDate } from '../rules/clinics.js';
+import { nextDueDate, todayLocal } from '../rules/dates.js';
 import { parseForm } from '../rules/form.js';
-import { knownClinics, recentItems } from '../rules/lists.js';
+import { recentItems } from '../rules/lists.js';
 import { button, h } from './dom.js';
 import { createField, dateInput, numberInput, showErrors, timeInput } from './field.js';
 import { DUE_LABEL, REPEAT_LABEL, TYPE_LABEL, formatFullDate } from './format.js';
 import { createPeriod, medicinePreview } from './period.js';
 
-const TITLE_LABEL = { payment: '납부 이름', visit: '병원 또는 방문 이름', medicine: '약 이름' };
+const TITLE_LABEL = { payment: '납부 이름', visit: '방문 목적 (선택)', medicine: '약 이름' };
 const TYPE_FIELDS = {
   payment: ['title', 'dueDate', 'amount', 'repeat', 'memo'],
-  visit: ['title', 'dueDate', 'time', 'repeat', 'memo'],
-  medicine: ['title', 'clinic', 'startDate', 'memo'],
+  visit: ['clinicId', 'title', 'dueDate', 'time', 'repeat', 'memo'],
+  medicine: ['clinicId', 'title', 'startDate', 'memo'],
 };
+
+function recentLabel(item, clinics) {
+  const clinicName = itemTitle({ ...item, type: 'visit' }, clinics);
+  const names = item.type === 'visit' ? [clinicName, item.title] : [item.title, clinicName];
+  return names.filter(Boolean).join(' · ');
+}
 
 /**
  * previous가 있으면 수정, 없으면 등록 화면이다.
- * loadItems()는 최근 등록과 병원 목록에 쓸 일정을 돌려준다.
+ * initial은 등록 화면에 미리 채울 { type, clinicId, startDate }다.
+ * loadData()는 최근 등록과 병원 목록에 쓸 데이터를, onAddClinic()은 새로 추가한 병원이나 null을 돌려준다.
  * onSave(fields)와, 약을 이어서 등록하는 onSaveMore(fields)는 저장 결과를 돌려준다. 실패해도 입력한 내용은 그대로 남는다.
  */
-export function createForm({ previous = null, loadItems, onSave, onSaveMore, onCancel, onDelete }) {
-  let type = previous?.type ?? '';
+export function createForm({ previous = null, initial = null, loadData, onAddClinic, onSave, onSaveMore, onCancel, onDelete }) {
+  let type = previous?.type ?? initial?.type ?? '';
 
   const typeRadios = Object.entries(TYPE_LABEL).map(([value, label]) => h('label', { class: 'type-choice' },
-    h('input', { type: 'radio', name: 'type', value, onchange: () => { type = value; update(); refresh(); } }),
+    h('input', { type: 'radio', name: 'type', value, checked: value === type, onchange: () => { type = value; update(); refresh(); fillVisitDate(); } }),
     h('span', {}, label)));
   const typeArea = previous
     ? h('p', { class: 'fixed-type' }, `종류: ${TYPE_LABEL[type]}`)
     : h('fieldset', { class: 'types' }, h('legend', {}, '종류를 골라 주세요'), h('div', { class: 'type-choices' }, typeRadios));
 
   const fields = {
+    clinicId: createField('clinicId', '병원', h('select')),
     title: createField('title', '이름', h('input', { type: 'text', autocomplete: 'off' })),
     dueDate: createField('dueDate', '기한', dateInput()),
-    clinic: createField('clinic', '처방 병원 (선택)', h('input', { type: 'text', autocomplete: 'off' })),
     startDate: createField('startDate', '시작일', dateInput()),
     amount: createField('amount', '금액 (원, 선택)', numberInput()),
     time: createField('time', '시간 (선택)', timeInput()),
@@ -46,13 +54,24 @@ export function createForm({ previous = null, loadItems, onSave, onSaveMore, onC
   const period = createPeriod({ onChange: () => update() });
   const allFields = { ...fields, ...period.fields };
 
-  // 등록한 병원을 고르면 처방 병원 칸에 넣는다. 고른 뒤에도 고쳐 쓸 수 있다.
-  const clinicPicker = h('select', { class: 'pick', 'aria-label': '등록한 병원에서 고르기' });
-  clinicPicker.addEventListener('change', () => {
-    fields.clinic.control.value = clinicPicker.value;
-    clinicPicker.value = '';
+  fields.clinicId.element.append(button('새 병원 추가', async () => {
+    const clinic = await onAddClinic();
+    if (!clinic) return;
+    refresh();
+    fields.clinicId.control.value = clinic.id;
+    fields.clinicId.setError(null);
+    fillVisitDate();
+  }));
+  fields.clinicId.control.addEventListener('change', () => fillVisitDate());
+
+  // 병원의 최근 방문일로 채운 시작일. 직접 고치면 null이 되고 더는 바꾸지 않는다.
+  let filledStart = null;
+  const startNote = h('p', { class: 'hint', role: 'status', hidden: true });
+  fields.startDate.element.append(startNote);
+  fields.startDate.control.addEventListener('input', () => {
+    filledStart = null;
+    startNote.hidden = true;
   });
-  fields.clinic.element.append(clinicPicker);
 
   const recent = h('section', { class: 'recent', 'aria-label': '최근 등록에서 불러오기' });
   const moreButton = onSaveMore
@@ -65,7 +84,7 @@ export function createForm({ previous = null, loadItems, onSave, onSaveMore, onC
 
   const details = h('div', { class: 'details' },
     recent,
-    ['title', 'clinic', 'dueDate', 'startDate', 'amount', 'time', 'repeat', 'months'].map((name) => fields[name].element),
+    ['clinicId', 'title', 'dueDate', 'startDate', 'amount', 'time', 'repeat', 'months'].map((name) => fields[name].element),
     period.element,
     preview,
     h('label', { class: 'check' }, sensitive, h('span', {}, '현황판에서 이름 숨기기')),
@@ -86,7 +105,7 @@ export function createForm({ previous = null, loadItems, onSave, onSaveMore, onC
 
   function previewText() {
     // 이름을 아직 쓰지 않았어도 날짜는 미리 보여준다.
-    const parsed = parseForm({ ...values(), title: '-', amount: '', timeIncomplete: false });
+    const parsed = parseForm({ ...values(), title: '-', clinicId: '-', amount: '', timeIncomplete: false });
     if (type === 'medicine') return medicinePreview(parsed);
     if (fields.repeat.control.value === 'none') return '';
     if (!parsed.ok) return '날짜와 반복을 넣으면 다음 반복일을 보여 드립니다.';
@@ -104,6 +123,7 @@ export function createForm({ previous = null, loadItems, onSave, onSaveMore, onC
     period.element.hidden = type !== 'medicine';
     if (moreButton) moreButton.hidden = type !== 'medicine';
     fields.title.label.textContent = TITLE_LABEL[type];
+    fields.clinicId.label.textContent = type === 'visit' ? '병원' : '처방 병원 (선택)';
     fields.dueDate.label.textContent = DUE_LABEL[type];
     const text = previewText();
     if (preview.textContent !== text) preview.textContent = text;
@@ -112,32 +132,48 @@ export function createForm({ previous = null, loadItems, onSave, onSaveMore, onC
 
   // 최근 등록과 병원 목록만 새로 만든다. 입력한 내용은 건드리지 않는다.
   function refresh() {
-    const items = loadItems();
-    const clinics = knownClinics(items);
-    clinicPicker.replaceChildren(h('option', { value: '' }, '등록한 병원에서 고르기'),
-      ...clinics.map((name) => h('option', { value: name }, name)));
-    clinicPicker.hidden = clinics.length === 0;
+    const { clinics, items } = loadData();
+    const picker = fields.clinicId.control;
+    const picked = picker.value;
+    picker.replaceChildren(h('option', { value: '' }, type === 'visit' ? '병원을 골라 주세요' : '고르지 않음'),
+      ...clinics.toSorted((a, b) => a.name.localeCompare(b.name, 'ko')).map((clinic) => h('option', { value: clinic.id }, clinic.name)));
+    picker.value = clinics.some((clinic) => clinic.id === picked) ? picked : '';
 
     const choices = previous || type === '' ? [] : recentItems(items, type);
     recent.hidden = choices.length === 0;
     recent.replaceChildren(
       h('p', { class: 'group-label' }, '최근 등록에서 불러오기'),
-      h('div', { class: 'recent-items' }, choices.map((item) => button(
-        item.clinic ? `${item.title} · ${item.clinic}` : item.title,
-        () => copyFrom(item),
-      ))));
+      h('div', { class: 'recent-items' }, choices.map((item) => button(recentLabel(item, clinics), () => copyFrom(item)))));
   }
 
-  // 날짜와 시간은 매번 다르므로 복사하지 않는다.
+  // 약의 시작일이 비었거나 앞서 자동으로 채운 값이면 고른 병원의 최근 방문일로 채운다.
+  function fillVisitDate() {
+    const start = fields.startDate.control;
+    if (previous || type !== 'medicine' || (start.value !== '' && start.value !== filledStart)) return;
+    const { items } = loadData();
+    filledStart = fields.clinicId.control.value
+      ? latestVisitDate(items, fields.clinicId.control.value, todayLocal())
+      : null;
+    start.value = filledStart ?? '';
+    startNote.hidden = filledStart === null;
+    if (filledStart !== null) {
+      startNote.textContent = `최근 방문일 ${formatFullDate(filledStart)}로 채웠습니다. 약을 시작한 날이 다르면 고쳐 주세요.`;
+      fields.startDate.setError(null);
+    }
+    update();
+  }
+
+  // 날짜와 시간은 매번 다르므로 복사하지 않는다. 약의 시작일은 병원의 최근 방문일로 채운다.
   function copyFrom(item) {
     fill(item);
     for (const field of Object.values(allFields)) field.setError(null);
     update();
+    fillVisitDate();
     fields[type === 'medicine' ? 'startDate' : 'dueDate'].control.focus();
   }
 
   function fill(item) {
-    for (const name of ['title', 'clinic', 'memo', 'amount']) fields[name].control.value = item[name] ?? '';
+    for (const name of ['title', 'clinicId', 'memo', 'amount']) fields[name].control.value = item[name] ?? '';
     fields.repeat.control.value = item.repeat?.kind ?? 'none';
     fields.months.control.value = item.repeat?.months ?? '';
     sensitive.checked = item.sensitive;
@@ -164,14 +200,16 @@ export function createForm({ previous = null, loadItems, onSave, onSaveMore, onC
     }
   }
 
+  refresh();
   if (previous) {
     fill(previous);
     for (const name of ['dueDate', 'startDate', 'time']) fields[name].control.value = previous[name] ?? '';
   } else {
     period.fill(null);
+    fields.clinicId.control.value = initial?.clinicId ?? '';
+    fields.startDate.control.value = initial?.startDate ?? '';
   }
   update();
-  refresh();
 
   return {
     element: h('div', { class: 'narrow' },
