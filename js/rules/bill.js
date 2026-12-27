@@ -27,7 +27,8 @@ const DATE_LABEL = labelPattern(DATE_LABELS);
 
 // 쉼표가 있거나 뒤에 "원"이 붙은 수만 금액으로 본다. 계좌번호, 전화번호, 사용량은 뺀다.
 const AMOUNT = /(?<![\d,.-])(?:\d{1,3}(?:,\s?\d{3})+(?![\d,-]|\s*(?:kwh|m|㎥|㎡|톤|세대))|\d{1,9}(?=\s*원))/gi;
-const DATE = /(?<![\d.,/-])(?:(\d{4}|\d{2})\s*(?:년|[./-])\s*)?(\d{1,2})\s*(월|[./-])\s*(\d{1,2})(?![\d,]|[./-]\d)\s*일?/g;
+// "11월 7동"의 동 번호는 날짜가 아니다.
+const DATE = /(?<![\d.,/-])(?:(\d{4}|\d{2})\s*(?:년|[./-])\s*)?(\d{1,2})\s*(월|[./-])\s*(\d{1,2})(?![\d,]|[./-]\d|\s*동)\s*일?/g;
 
 function findLabels(text, pattern, labels) {
   return [...text.matchAll(pattern)].map((match) => {
@@ -87,7 +88,8 @@ function pick(found, key) {
  * score가 2 이상이면 내야 할 금액이나 납부기한이라고 적혀 있던 것이다.
  */
 export function readBill(text, today) {
-  const lines = text.normalize('NFKC').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  // 칸을 맞추려고 "납 부 기 한"처럼 띄어 쓴 고지서가 있다.
+  const lines = text.normalize('NFKC').split(/\r?\n/).map((line) => line.trim().replace(/납\s*부\s*기\s*한/g, '납부기한')).filter(Boolean);
   const amounts = labelValues(lines, AMOUNT_LABEL, AMOUNT_LABELS, (line) => [...line.matchAll(AMOUNT)]
     .map((match) => ({ amount: Number(match[0].replace(/\D/g, '')), index: match.index, end: match.index + match[0].length }))
     .filter(({ amount }) => amount > 0));
