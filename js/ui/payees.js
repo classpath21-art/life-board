@@ -32,7 +32,8 @@ function payeeCard(payee, data, today, actions) {
     payeeInfo(payee, data, today),
     payee.memo ? h('p', { class: 'card-memo' }, payee.memo) : null,
     h('div', { class: 'entry-actions' },
-      button('수정', () => actions.editPayee(payee.id), { 'aria-label': `${payee.name} 수정` })));
+      button('수정', () => actions.editPayee(payee.id), { 'aria-label': `${payee.name} 수정` }),
+      button('지난 납부 넣기', () => actions.pastPayments(payee.id), { 'aria-label': `${payee.name} 지난 납부 넣기` })));
 }
 
 function group(title, note, list) {

@@ -14,6 +14,14 @@ function parseInteger(text) {
   return /^\d+$/.test(text) ? Number(text) : NaN;
 }
 
+/** 쉼표와 "원"을 뺀 금액. 성공: { value: 정수, 비었으면 null }, 실패: { error } */
+export function parseAmount(text) {
+  const digits = text.replace(/[,\s]/g, '').replace(/원$/, '');
+  const value = digits === '' ? null : parseInteger(digits);
+  if (Number.isNaN(value)) return { error: '금액은 숫자만 입력해 주세요.' };
+  return value !== null && !Number.isSafeInteger(value) ? { error: '금액이 너무 큽니다.' } : { value };
+}
+
 function finish(errors, fields) {
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, fields };
 }
@@ -58,10 +66,9 @@ export function parseForm(values, today) {
     fields.dueDate = values.dueDate;
     if (!isValidDate(fields.dueDate)) errors.dueDate = DUE_MESSAGE[type];
     if (type === 'payment') {
-      const amount = values.amount.replace(/[,\s]/g, '').replace(/원$/, '');
-      fields.amount = amount === '' ? null : parseInteger(amount);
-      if (Number.isNaN(fields.amount)) errors.amount = '금액은 숫자만 입력해 주세요.';
-      else if (fields.amount !== null && !Number.isSafeInteger(fields.amount)) errors.amount = '금액이 너무 큽니다.';
+      const amount = parseAmount(values.amount);
+      if (amount.error) errors.amount = amount.error;
+      else fields.amount = amount.value;
       if (values.paidDate !== undefined) {
         const paid = parsePaidDate(values.paidDate, today);
         if (paid.error) errors.paidDate = paid.error;
