@@ -2,7 +2,7 @@
 
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
 const TYPE_KEYS = {
@@ -20,7 +20,12 @@ const REPEAT_KEYS = {
 const CLINIC_KEYS = ['id', 'name', 'phone', 'address', 'memo', 'sensitive'];
 // 비어 있으면 null인 약의 글자 항목: 병명, 복용 방법, 제조사, 효능·효과, 용법·용량.
 const MEDICINE_TEXTS = ['condition', 'directions', 'manufacturer', 'effects', 'dosage'];
-const MEDICINE_KEYS = ['id', 'name', ...MEDICINE_TEXTS, 'memo', 'slots', 'schedule', 'look'];
+const MEDICINE_KEYS = ['id', 'name', ...MEDICINE_TEXTS, 'memo', 'slots', 'schedule', 'look', 'photo'];
+
+// 사진은 JPEG를 base64 글자로 바꾼 것이다. 브라우저가 저장할 수 있는 양(약 500만 자)을 저장본과 직전 저장본이
+// 나누어 쓰므로, 사진이 많아도 복용 기록을 저장할 자리가 남도록 전체의 크기도 정한다.
+export const MAX_PHOTO_LENGTH = 80000;
+export const MAX_PHOTOS_LENGTH = 1600000;
 
 /** 약의 모양과 색. 화면에 보이는 순서다. */
 export const MEDICINE_SHAPES = ['tablet', 'capsule', 'oval', 'liquid', 'drops'];
@@ -125,6 +130,14 @@ function upgradeTo8(data) {
   return { ...data, schemaVersion: 8, medicines };
 }
 
+// 8 → 9: 약에 사진(photo)을 더한다. 없는 것으로 둔다.
+function upgradeTo9(data) {
+  const medicines = Array.isArray(data.medicines)
+    ? data.medicines.map((medicine) => (isObject(medicine) ? { photo: null, ...medicine } : medicine))
+    : data.medicines;
+  return { ...data, schemaVersion: 9, medicines };
+}
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -136,6 +149,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 5) upgraded = upgradeTo6(upgraded);
   if (upgraded.schemaVersion === 6) upgraded = upgradeTo7(upgraded);
   if (upgraded.schemaVersion === 7) upgraded = upgradeTo8(upgraded);
+  if (upgraded.schemaVersion === 8) upgraded = upgradeTo9(upgraded);
   return upgraded;
 }
 
@@ -255,6 +269,12 @@ function isSchedule(schedule) {
   return true;
 }
 
+// JPEG는 항상 FF D8 FF로 시작하고, base64로는 /9j/이다.
+function isPhoto(photo) {
+  return typeof photo === 'string' && photo.length <= MAX_PHOTO_LENGTH && photo.length % 4 === 0
+    && /^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(photo);
+}
+
 function isLook(look) {
   return isObject(look) && hasExactKeys(look, ['shape', 'color'])
     && MEDICINE_SHAPES.includes(look.shape) && MEDICINE_COLORS.includes(look.color);
@@ -272,6 +292,7 @@ function validateMedicine(medicine) {
   }
   if (!isSchedule(medicine.schedule)) return '약을 먹는 간격이 올바르지 않습니다.';
   if (medicine.look !== null && !isLook(medicine.look)) return '약의 모양이나 색이 올바르지 않습니다.';
+  if (medicine.photo !== null && !isPhoto(medicine.photo)) return '약 사진이 올바르지 않습니다.';
   return null;
 }
 
@@ -320,6 +341,9 @@ export function validateData(data) {
     ?? validateDoseTimes(data.doseTimes)
     ?? validateDoses(data.doses, medicineIds);
   if (problem) return problem;
+  if (data.medicines.reduce((total, { photo }) => total + (photo?.length ?? 0), 0) > MAX_PHOTOS_LENGTH) {
+    return '약 사진이 너무 많습니다. 쓰지 않는 약의 사진을 빼 주세요.';
+  }
   for (const item of data.items) {
     if ((item.clinicId ?? null) !== null && !clinicIds.has(item.clinicId)) return '일정에 적힌 병원이 목록에 없습니다.';
     if (item.type === 'medicine' && !medicineIds.has(item.medicineId)) return '일정에 적힌 약이 목록에 없습니다.';

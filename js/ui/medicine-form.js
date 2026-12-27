@@ -8,6 +8,7 @@ import { createSlotField } from './dose-times.js';
 import { createEntryForm } from './entry-form.js';
 import { createField, textInput } from './field.js';
 import { createLookField } from './look.js';
+import { createPhotoField } from './photo.js';
 import { createScheduleField } from './schedule.js';
 
 // 붙여넣은 글자는 저장하지 않는다. 고른 줄만 이름 칸에 넣는다.
@@ -47,6 +48,7 @@ function createPaste(nameField) {
 export function createMedicineForm({ data, ...options }) {
   const fields = {
     name: createField('medicine-name', '약 이름', textInput(), 'pill'),
+    photo: createPhotoField(),
     look: createLookField(),
     condition: createField('medicine-condition', '관련 병명 (선택)', textInput(), 'note'),
     directions: createField('medicine-directions', '복용 방법 (선택)', textInput(), 'info'),

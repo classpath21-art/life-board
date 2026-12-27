@@ -25,7 +25,7 @@ function doseRows(date, slot, entries, actions) {
       const name = nameOf(entry);
       const add = (label, status, props = {}) => button(label, () => record([medicine.id], status), { 'aria-label': `${name} ${label}`, ...props });
       return h('li', { class: 'dose-row' },
-        h('div', { class: 'dose-medicine' }, medicineBadge(hidden ? null : medicine), h('div', {},
+        h('div', { class: 'dose-medicine' }, medicineBadge(hidden ? null : medicine, actions.showPhoto), h('div', {},
           h('p', { class: 'dose-name' }, name),
           !hidden && medicine.directions ? h('p', { class: 'hint' }, medicine.directions) : null,
           off ? h('p', { class: 'dose-off' }, '예정 없음 · 이날 먹었으면 기록하세요.') : null,
