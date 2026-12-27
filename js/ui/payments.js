@@ -1,4 +1,4 @@
-// 월별·연별 지출 화면. 납부와 의료비를 달로 모아 남은 돈과 낸 돈, 분류별 합계를 보여준다.
+// 월별·연별 지출 화면. 납부와 의료비를 달로 모아 내지 않은 돈과 낸 돈, 분류별 합계를 보여준다.
 
 import { findEntry } from '../rules/catalog.js';
 import { visitDate } from '../rules/clinics.js';
@@ -46,6 +46,12 @@ function visitRow(visit, data, today, actions) {
 
 const missingNote = (missing) => (missing > 0 ? h('p', {}, `금액을 적지 않은 ${missing}건은 0원으로 셌습니다.`) : null);
 
+// '남은 돈'은 쓰고 남은 잔액으로 읽히므로 쓰지 않는다.
+function leftTitle(month, current) {
+  if (month < current) return '내지 않은 금액';
+  return month === current ? '이번 달 납부 예정 금액' : '납부 예정 금액';
+}
+
 export function createPayments({ load, actions }) {
   let shown = null; // 보고 있는 달. null이면 이번 달이고, 달이 바뀌면 따라간다. 연별은 이 달의 해를 보여준다.
   let byYear = false;
@@ -71,10 +77,10 @@ export function createPayments({ load, actions }) {
       h('h2', { class: 'section-title' }, `${title} ${groups[key].length}건`), rows(groups[key])));
     return [
       h('section', { class: 'hero pay-hero', 'aria-label': '합계' }, h('div', {},
-        h('p', {}, month === current ? '이번 달 남은 돈' : '남은 돈'),
+        h('p', {}, leftTitle(month, current)),
         h('p', { class: 'pay-total' }, formatMoney(left)),
         bar(paid, paid + left),
-        h('p', {}, `낸 돈 ${formatMoney(paid)} · 모두 ${formatMoney(paid + left)}`),
+        h('p', {}, `낸 돈 ${formatMoney(paid)} · 합계 ${formatMoney(paid + left)}`),
         missingNote(missing))),
       month === current && earlier.length > 0 ? h('section', { class: 'group' },
         h('h2', { class: 'section-title overdue' }, `앞선 달에 내지 않은 납부 ${earlier.length}건`),
@@ -98,17 +104,17 @@ export function createPayments({ load, actions }) {
         h('p', {}, year === today.slice(0, 4) ? '올해 낸 돈' : '낸 돈'),
         h('p', { class: 'pay-total' }, formatMoney(paid)),
         paidMonths > 1 ? h('p', {}, `낸 달 ${paidMonths}개월의 한 달 평균 ${formatMoney(average)}`) : null,
-        left > 0 ? h('p', {}, `아직 남은 돈 ${formatMoney(left)}`) : null,
+        left > 0 ? h('p', {}, `아직 내지 않은 금액 ${formatMoney(left)}`) : null,
         missingNote(missing),
         filled.length > 0 ? yearChart(months) : null,
-        filled.length > 0 ? h('p', { class: 'pay-legend' }, h('span', { class: 'key-paid' }, '낸 돈'), left > 0 ? h('span', { class: 'key-left' }, '남은 돈') : null) : null),
+        filled.length > 0 ? h('p', { class: 'pay-legend' }, h('span', { class: 'key-paid' }, '낸 돈'), left > 0 ? h('span', { class: 'key-left' }, '안 낸 돈') : null) : null),
       categorySection(data, year, (category) => actions.payCategory(year, category)),
       filled.length > 0 ? h('section', { class: 'group' },
         h('h2', { class: 'section-title' }, '달마다'),
         h('div', { class: 'sheet' }, filled.map((month) => button([
           h('span', { class: 'row-text' },
             h('span', { class: 'pay-line' }, h('strong', {}, `${Number(month.month.slice(5))}월`), h('strong', { class: 'pay-amount' }, formatMoney(month.paid))),
-            month.left > 0 ? h('span', { class: 'row-note' }, `남은 돈 ${formatMoney(month.left)}`) : null),
+            month.left > 0 ? h('span', { class: 'row-note' }, `안 낸 돈 ${formatMoney(month.left)}`) : null),
           icon('next', 'row-mark')], () => {
           byYear = false;
           move(month.month);
