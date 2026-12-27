@@ -87,7 +87,7 @@ function askNew(label, createEntry, onSave) {
 }
 
 export const askNewClinic = (onSave) => askNew('병원', createClinicForm, onSave);
-export const askNewMedicine = (doseTimes, onSave) => askNew('약', (options) => createMedicineForm({ ...options, doseTimes }), onSave);
+export const askNewMedicine = (data, onSave) => askNew('약', (options) => createMedicineForm({ ...options, data }), onSave);
 
 export function confirmBackup() {
   return confirm('백업 파일을 저장할까요?', [

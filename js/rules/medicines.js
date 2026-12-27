@@ -26,8 +26,8 @@ export const medicineCatalog = {
   },
 };
 
-// 먹는 간격의 오류는 어느 칸인지(part)와 함께 돌려준다.
-function parseSchedule({ kind, days, anchorDate, weekdays }, today) {
+/** 성공: { schedule }, 실패: { error: { part, message } }. part는 잘못된 칸이다. */
+export function parseSchedule({ kind, days, anchorDate, weekdays }, today) {
   const wrong = (part, message) => ({ error: { part, message } });
   if (kind === 'weekdays') {
     if (weekdays.length === 0) return wrong('weekdays', '먹는 요일을 하나 이상 골라 주세요.');

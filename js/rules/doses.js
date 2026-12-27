@@ -70,6 +70,26 @@ export function restingMedicines(data, today) {
 }
 
 /**
+ * 먹는 간격을 저장하기 전에 보여줄, 오늘부터 먹는 날 count개. 정해진 날에 먹는다고 보고 센다.
+ * 새 약이면 medicineId가 null이다. 며칠마다인데 먹은 날도 복용 시작일도 모르면 빈 배열이다.
+ */
+export function upcomingDoseDays(data, medicineId, schedule, today, count = 3) {
+  const start = data.items
+    .filter((item) => item.type === 'medicine' && item.medicineId === medicineId && item.completedAt === null && item.dueDate >= today)
+    .map((item) => item.startDate).sort()[0] ?? '';
+  const latest = (a, b) => (a > b ? a : b);
+  if (schedule.kind === 'everyNDays') {
+    const due = intervalDueDay(data, { id: medicineId, schedule }, addDays(today, 1), start);
+    if (!due) return [];
+    return Array.from({ length: count }, (_, index) => addDays(latest(due, today), index * schedule.days));
+  }
+  const recorded = data.doses.some((dose) => dose.medicineId === medicineId && dose.date === today);
+  const first = latest(recorded ? addDays(today, 1) : today, start);
+  const days = Array.from({ length: count * 7 }, (_, index) => addDays(first, index));
+  return days.filter((date) => schedule.kind === 'daily' || schedule.weekdays.includes(weekday(date))).slice(0, count);
+}
+
+/**
  * 그날 그때의 약. 같은 약을 겹쳐 등록했어도 한 번만 나온다.
  * expected는 먹을 약인지, off는 복용 기간이지만 먹는 날이 아닌지, dose는 기록이나 null이다.
  * 먹을 약이 아니어도 기록이 있으면 넣는다.

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseBackup, serializeBackup } from '../js/rules/backup.js';
 import { timeLocal } from '../js/rules/dates.js';
-import { dueSlots, parseDoseTimes, recordDoses, restingMedicines, restoreDoses, todayDoses, weekDoses } from '../js/rules/doses.js';
+import { dueSlots, parseDoseTimes, recordDoses, restingMedicines, restoreDoses, todayDoses, upcomingDoseDays, weekDoses } from '../js/rules/doses.js';
 import { createItem, emptyData, upgradeData, validateData } from '../js/rules/items.js';
 import { medicineCatalog, parseMedicineForm } from '../js/rules/medicines.js';
 
@@ -201,4 +201,22 @@ test('먹는 간격 입력을 검사한다', () => {
   assert.equal(parse({ kind: 'weekdays' }).errors.schedule.part, 'weekdays');
   assert.deepEqual(Object.keys(parse({ kind: 'everyNDays' }, []).errors), ['slots']);
   assert.equal(parse({}, []).ok, true);
+});
+
+test('저장하기 전에 다음 먹는 날을 미리 센다', () => {
+  const days = (schedule, doses, items, id = 'b') => upcomingDoseDays(only(schedule, doses, items), id, schedule, today).map((date) => date.slice(5));
+  const weekdays = { kind: 'weekdays', weekdays: [0, 2, 4] };
+  // 일요일에 먹으면 화, 목, 토. 요일로 고르면 목요일 다음이 일요일이다.
+  assert.deepEqual(days(everyTwo(today)), ['12-29', '12-31', '01-02']);
+  assert.deepEqual(days(weekdays), ['12-27', '12-29', '12-31']);
+  assert.deepEqual(days(weekdays, [dose('b', today, 'bedtime')]), ['12-29', '12-31', '01-03']);
+  // 기록이 있으면 적은 날보다 늦은 기록부터 세고, 차례가 지났으면 오늘부터다.
+  assert.deepEqual(days(everyTwo('2026-12-20'), [dose('b', '2026-12-26', 'bedtime')]), ['12-28', '12-30', '01-01']);
+  assert.deepEqual(days(everyTwo('2026-12-20')), ['12-27', '12-29', '12-31']);
+  // 아직 시작하지 않은 약은 시작일부터. 시작일을 모르는 새 약은 세지 않는다.
+  const later = [item('b', '2027-01-04', 30)];
+  assert.deepEqual(days(everyTwo(), [], later), ['01-04', '01-06', '01-08']);
+  assert.deepEqual(days(weekdays, [], later), ['01-05', '01-07', '01-10']);
+  assert.deepEqual(days(everyTwo(), [], [], null), []);
+  assert.deepEqual(days(everyTwo(today), [], [], null), ['12-29', '12-31', '01-02']);
 });
