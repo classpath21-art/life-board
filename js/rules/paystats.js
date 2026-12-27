@@ -1,4 +1,4 @@
-// 지출 통계: 달마다의 합계와 분류(대), 종류(중), 납부 대상(소)별 낸 돈. 납부는 납부기한이, 병원비는 다녀온 날이 있는 달로 센다.
+// 지출 통계: 달마다의 합계와 분류(대), 종류(중), 납부 대상(소)별 지출 금액. 납부는 납부기한이, 병원비는 다녀온 날이 있는 달로 센다.
 
 import { findEntry } from './catalog.js';
 import { hasCost, medicalByClinic, medicalTotal, visitedIn } from './medical.js';
@@ -8,7 +8,7 @@ import { payKindOf } from './payees.js';
 const total = (items) => items.reduce((sum, { amount }) => sum + (amount ?? 0), 0);
 const byTotal = (a, b) => b.total - a.total;
 
-/** year는 'YYYY'. months는 1월부터 12월까지의 낸 돈(납부와 병원비)과 내지 않은 돈이고, 건너뛴 납부는 세지 않는다. average는 낸 돈이 있는 달의 평균이다. */
+/** year는 'YYYY'. months는 1월부터 12월까지의 지출 금액(납부와 병원비)과 납부할 금액이고, 건너뛴 납부는 세지 않는다. average는 지출 금액이 있는 달의 평균이다. */
 export function yearPayments(items, year) {
   const members = items.filter((item) => item.type === 'payment' && !item.skipped && item.dueDate.startsWith(year));
   const isPaid = (item) => item.completedAt !== null;

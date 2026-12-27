@@ -20,7 +20,7 @@ const data = {
   ],
 };
 
-test('한 해의 낸 돈과 내지 않은 돈을 납부기한의 달로 나눈다', () => {
+test('한 해의 지출 금액과 납부할 금액을 납부기한의 달로 나눈다', () => {
   assert.equal(validateData(data), null);
   const year = yearPayments(data.items, '2027');
   assert.deepEqual(year.months.map(({ paid }) => paid), [1180, 7, 200, 0, 0, 40, 0, 0, 0, 0, 0, 5000]);
@@ -30,7 +30,7 @@ test('한 해의 낸 돈과 내지 않은 돈을 납부기한의 달로 나눈�
   assert.deepEqual([yearPayments([], '2027').average, yearPayments([], '2027').count], [0, 0]);
 });
 
-test('낸 돈을 분류, 종류, 납부 대상으로 묶어 많이 낸 순서로 보여준다', () => {
+test('지출 금액을 분류, 종류, 납부 대상으로 묶어 많이 낸 순서로 보여준다', () => {
   const groups = paidByCategory(data, '2027');
   assert.deepEqual(groups.map(({ category, total }) => [category, total]), [['insurance', 5000], ['housing', 1420], [null, 7]]);
   assert.equal(groups.reduce((sum, { total }) => sum + total, 0), yearPayments(data.items, '2027').paid);

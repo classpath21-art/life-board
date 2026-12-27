@@ -25,7 +25,7 @@ Node 22 이상. 설치할 것은 없다. PR을 만들기 전에 모두 통과해
 - `js/rules/payments.js` 월별 지출 묶음과 합계, 지난번 납부
 - `js/rules/pastpayments.js` 지난 납부 한꺼번에 넣기
 - `js/rules/bill.js` 고지서 글자에서 금액과 납부기한 찾기
-- `js/rules/paystats.js` 연별 합계, 분류·종류·납부 대상별 낸 돈
+- `js/rules/paystats.js` 연별 합계, 분류·종류·납부 대상별 지출 금액
 - `js/rules/words.js` 낱말 뒤의 조사
 - `js/rules/names.js` 일정에 보일 이름과 이름 숨기기
 - `js/rules/form.js` 입력칸 검사와 오류 설명

@@ -9,7 +9,7 @@ export const REPEAT_LABEL = { none: '없음', weekly: '매주', monthly: '매월
 export const CYCLE_LABEL = { ...REPEAT_LABEL, none: '한 번만' };
 export const CYCLE_HINT = '금액과 기한은 매번 달라도 됩니다. 다음 납부를 예상으로 만들어 두니 고지서를 받으면 고치세요.';
 
-export const MEDICINE_COST_HINT = '약국에서 낸 돈입니다. 약이 여러 가지여도 영수증의 합계를 한 번만 적으세요.';
+export const MEDICINE_COST_HINT = '약국에 낸 금액입니다. 약이 여러 가지여도 영수증의 합계를 한 번만 적으세요.';
 
 /** 완료 버튼과 완료한 뒤의 상태에 함께 쓴다. */
 export const DONE_LABEL = { payment: '납부 완료', visit: '방문 완료', medicine: '복용 완료' };
