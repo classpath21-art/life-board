@@ -8,6 +8,7 @@ import { nextDueDate, todayLocal } from '../rules/dates.js';
 import { parseForm } from '../rules/form.js';
 import { recentItems } from '../rules/lists.js';
 import { itemTitle } from '../rules/names.js';
+import { createBillPaste } from './bill-paste.js';
 import { button, h } from './dom.js';
 import { createField, dateInput, moneyInput, numberInput, showErrors, timeInput } from './field.js';
 import { CYCLE_HINT, CYCLE_LABEL, DUE_LABEL, REPEAT_LABEL, TYPE_LABEL, formatFullDate, groupDigits } from './format.js';
@@ -63,6 +64,14 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
   // 이미 낸 납부는 낸 날도 고칠 수 있다.
   const isPaid = previous?.type === 'payment' && previous.completedAt !== null && !previous.skipped;
   const period = createPeriod({ onChange: () => update() });
+  const setField = (name, value) => {
+    fields[name].control.value = value;
+    fields[name].setError(null);
+    update();
+  };
+  const billPaste = createBillPaste({
+    onAmount: (amount) => setField('amount', groupDigits(amount)), onDate: (date) => setField('dueDate', date),
+  });
   const allFields = { ...fields, ...period.fields };
 
   fields.clinicId.element.append(button('새 병원 추가', async () => {
@@ -119,6 +128,7 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
     fields.medicineId.element,
     fields.payeeId.element,
     info,
+    billPaste,
     ['title', 'dueDate', 'startDate', 'amount', 'paidDate', 'time', 'repeat', 'months'].map((name) => fields[name].element),
     period.element,
     preview,
@@ -169,6 +179,7 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
     fields.repeat.control.options[0].textContent = (isPayment ? CYCLE_LABEL : REPEAT_LABEL).none;
     fields.months.label.textContent = isPayment ? '몇 개월마다 내나요?' : '몇 개월마다 반복할까요?';
     cycleHint.hidden = !isPayment;
+    billPaste.hidden = !isPayment;
     const text = previewText();
     if (preview.textContent !== text) preview.textContent = text;
     preview.hidden = text === '';

@@ -4,7 +4,7 @@ import { previousPayment } from '../rules/payments.js';
 import { paidByCategory } from '../rules/paystats.js';
 import { todayLocal } from '../rules/dates.js';
 import { button, h, svg } from './dom.js';
-import { CATEGORY_LABEL, formatAmount, formatDate, formatMoney, formatMonth, formatShortMoney } from './format.js';
+import { CATEGORY_LABEL, formatAmount, formatDate, formatMoney, formatMonth } from './format.js';
 import { icon } from './icon.js';
 import { storageProblem } from './problem.js';
 
@@ -22,31 +22,61 @@ export function bar(part, all) {
     width > 0 ? svg('rect', { width: `${width}%`, height: '100%', rx: '5', class: 'pay-bar-paid' }) : null);
 }
 
-/** 1월부터 12월까지의 막대. 값은 가장 큰 달에만 쓰고, 달마다의 금액은 아래 목록에서 글자로 보여준다. */
+/**
+ * 1월부터 12월까지의 막대. 처음에는 가장 큰 달의 금액을 쓰고, 막대를 누르거나 옆으로 밀면 그 달의 금액을 쓴다.
+ * 좁은 막대만 누르지 않아도 되도록 그 달의 세로 칸 전체를 누를 수 있다. 달마다의 금액은 아래 목록에도 글자로 있다.
+ */
 export function yearChart(months) {
-  const max = Math.max(...months.map(({ paid, left }) => paid + left));
-  const top = months.findIndex(({ paid, left }) => paid + left === max);
-  const bars = months.flatMap(({ paid, left }, index) => {
-    const x = `${(index * 100) / 12 + 1.4}%`;
+  const max = Math.max(...months.map(({ paid, left }) => paid + left), 1);
+  const base = PLOT.top + PLOT.height;
+  const columns = months.map(({ paid, left }, index) => {
     const paidHeight = (paid / max) * PLOT.height;
     const leftHeight = (left / max) * PLOT.height;
-    const shape = { x, width: '5.5%', rx: '4' };
-    return [
+    const shape = { x: `${(index * 100) / 12 + 1.4}%`, width: '5.5%', rx: '4' };
+    return svg('g', {},
       // 바닥 쪽은 그림 밖으로 내보내 둥근 모서리가 보이지 않게 한다.
       paid > 0 ? svg('rect', { ...shape, y: PLOT.height - paidHeight, height: paidHeight + 6, class: 'pay-bar-paid' }) : null,
-      left > 0 ? svg('rect', { ...shape, y: PLOT.height - paidHeight - leftHeight + 1, height: Math.max(leftHeight - 3, 2), class: 'pay-bar-left' }) : null,
-    ];
+      left > 0 ? svg('rect', { ...shape, y: PLOT.height - paidHeight - leftHeight + 1, height: Math.max(leftHeight - 3, 2), class: 'pay-bar-left' }) : null);
   });
-  let anchor = 'middle';
-  if (top < 2) anchor = 'start';
-  if (top > 9) anchor = 'end';
-  const edge = { start: 1.4, middle: 4.15, end: 6.9 }[anchor];
-  const base = PLOT.top + PLOT.height;
-  return svg('svg', { class: 'pay-chart', height: base + 28, 'aria-hidden': 'true' },
-    svg('svg', { y: PLOT.top, width: '100%', height: PLOT.height, overflow: 'hidden' }, bars),
-    svg('line', { x1: '0', x2: '100%', y1: base, y2: base, class: 'pay-chart-base' }),
-    svg('text', { x: `${(top * 100) / 12 + edge}%`, y: PLOT.top + 2 - 10, 'text-anchor': anchor, class: 'pay-chart-value' }, formatShortMoney(max)),
-    months.map((_, index) => svg('text', { x: `${(index * 100) / 12 + 4.15}%`, y: base + 20, 'text-anchor': 'middle' }, String(index + 1))));
+  const names = months.map((_, index) => svg('text', { x: `${(index * 100) / 12 + 4.15}%`, y: base + 20, 'text-anchor': 'middle' }, String(index + 1)));
+  const value = svg('text', { class: 'pay-chart-value' });
+  const detail = h('p', { class: 'pay-chart-detail', role: 'status' }, '막대를 누르면 그 달의 금액이 나옵니다.');
+  let picked = null;
+
+  function showValue(index) {
+    const { paid, left } = months[index];
+    let anchor = 'middle';
+    if (index < 2) anchor = 'start';
+    if (index > 9) anchor = 'end';
+    value.setAttribute('x', `${(index * 100) / 12 + { start: 1.4, middle: 4.15, end: 6.9 }[anchor]}%`);
+    value.setAttribute('y', base - ((paid + left) / max) * PLOT.height - 8);
+    value.setAttribute('text-anchor', anchor);
+    value.textContent = formatMoney(paid + left);
+  }
+
+  function pick(index) {
+    if (index === picked) return;
+    picked = index;
+    showValue(index);
+    [columns, names].forEach((group) => group.forEach((element, at) => element.classList.toggle('picked', at === index)));
+    chart.classList.add('has-picked');
+    const { paid, left } = months[index];
+    const parts = [paid > 0 || left === 0 ? `낸 돈 ${formatMoney(paid)}` : null, left > 0 ? `남은 돈 ${formatMoney(left)}` : null];
+    detail.textContent = `${index + 1}월 · ${parts.filter(Boolean).join(' · ')}`;
+  }
+
+  const chart = svg('svg', { class: 'pay-chart', height: base + 28, 'aria-hidden': 'true' },
+    svg('rect', { width: '100%', height: '100%', class: 'pay-chart-touch' }),
+    svg('svg', { y: PLOT.top, width: '100%', height: PLOT.height, overflow: 'hidden' }, columns),
+    svg('line', { x1: '0', x2: '100%', y1: base, y2: base, class: 'pay-chart-base' }), value, names);
+  const pickAt = (event) => {
+    const { left, width } = chart.getBoundingClientRect();
+    pick(Math.min(11, Math.max(0, Math.floor(((event.clientX - left) / width) * 12))));
+  };
+  chart.addEventListener('click', pickAt);
+  chart.addEventListener('pointermove', (event) => { if (event.buttons > 0) pickAt(event); });
+  showValue(months.findIndex(({ paid, left }) => paid + left === max));
+  return [chart, detail];
 }
 
 /** 분류마다 낸 돈과 비율. 누르면 onOpen(category)로 분류 안을 연다. */
