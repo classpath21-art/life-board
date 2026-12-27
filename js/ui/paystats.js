@@ -62,7 +62,7 @@ export function yearChart(months) {
     [columns, names].forEach((group) => group.forEach((element, at) => element.classList.toggle('picked', at === index)));
     chart.classList.add('has-picked');
     const { paid, left } = months[index];
-    const parts = [paid > 0 || left === 0 ? `낸 돈 ${formatMoney(paid)}` : null, left > 0 ? `남은 돈 ${formatMoney(left)}` : null];
+    const parts = [paid > 0 || left === 0 ? `낸 돈 ${formatMoney(paid)}` : null, left > 0 ? `안 낸 돈 ${formatMoney(left)}` : null];
     detail.textContent = `${index + 1}월 · ${parts.filter(Boolean).join(' · ')}`;
   }
 

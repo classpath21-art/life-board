@@ -8,7 +8,7 @@ import { payKindOf } from './payees.js';
 const total = (items) => items.reduce((sum, { amount }) => sum + (amount ?? 0), 0);
 const byTotal = (a, b) => b.total - a.total;
 
-/** year는 'YYYY'. months는 1월부터 12월까지의 낸 돈(납부와 병원비)과 남은 돈이고, 건너뛴 납부는 세지 않는다. average는 낸 돈이 있는 달의 평균이다. */
+/** year는 'YYYY'. months는 1월부터 12월까지의 낸 돈(납부와 병원비)과 내지 않은 돈이고, 건너뛴 납부는 세지 않는다. average는 낸 돈이 있는 달의 평균이다. */
 export function yearPayments(items, year) {
   const members = items.filter((item) => item.type === 'payment' && !item.skipped && item.dueDate.startsWith(year));
   const isPaid = (item) => item.completedAt !== null;

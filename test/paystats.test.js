@@ -20,7 +20,7 @@ const data = {
   ],
 };
 
-test('한 해의 낸 돈과 남은 돈을 납부기한의 달로 나눈다', () => {
+test('한 해의 낸 돈과 내지 않은 돈을 납부기한의 달로 나눈다', () => {
   assert.equal(validateData(data), null);
   const year = yearPayments(data.items, '2027');
   assert.deepEqual(year.months.map(({ paid }) => paid), [1180, 7, 200, 0, 0, 40, 0, 0, 0, 0, 0, 5000]);
