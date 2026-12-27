@@ -17,7 +17,7 @@ import { createClinicForm } from './ui/clinic-form.js';
 import { createClinicList } from './ui/clinics.js';
 import {
   askFollowUp, askMedicine, askNewClinic, askNewMedicine, askVisited, confirmBackup, confirmClear, confirmDelete,
-  confirmDeleteEntry, confirmEarly, confirmRestore,
+  confirmDeleteEntry, confirmEarly, confirmRestore, showPhoto,
 } from './ui/dialogs.js';
 import { createDoseTimesScreen } from './ui/dose-times.js';
 import { createDoseHistory } from './ui/doses.js';
@@ -172,6 +172,7 @@ const actions = {
   editClinic: (id) => navigate('clinic', id),
   medicines: () => navigate('medicines'),
   addMedicine: () => navigate('medicine'),
+  showPhoto,
   editMedicine: (id) => navigate('medicine', id),
   restoreBackup() {
     const result = store.restoreBackup();

@@ -1,10 +1,11 @@
 // 약의 모양과 색: 그림과 고르는 칸. 실제 약을 알아보기 쉽게 할 뿐이고, 앱이 그림으로 약을 판단하지 않는다.
 
 import { MEDICINE_COLORS, MEDICINE_SHAPES } from '../rules/items.js';
-import { h, svg } from './dom.js';
+import { button, h, svg } from './dom.js';
 import { COLOR_LABEL, SHAPE_LABEL } from './format.js';
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
+import { photoCanvas } from './photo.js';
 
 const path = (d, className = 'look-color') => svg('path', { d, class: className });
 const LINE = 'look-line';
@@ -20,8 +21,15 @@ const SHAPES = {
 
 const picture = ({ shape, color }) => svg('svg', { class: `look look-${color}`, viewBox: '0 0 24 24', 'aria-hidden': 'true' }, SHAPES[shape]());
 
-/** 약 이름 앞에 붙일 그림. 모양을 고르지 않았거나 이름을 숨긴 약(null)이면 모두 같은 약 그림이다. */
-export function medicineBadge(medicine) {
+/**
+ * 약 이름 앞에 붙일 그림. 사진, 모양과 색, 모두 같은 약 그림 순서로 있는 것을 쓴다. 이름을 숨긴 약은 null을 넣는다.
+ * onOpen(medicine)이 있으면 사진을 눌러 크게 볼 수 있다.
+ */
+export function medicineBadge(medicine, onOpen = null) {
+  if (medicine?.photo && onOpen) {
+    return button(photoCanvas(medicine.photo), () => onOpen(medicine), { class: 'photo-button', 'aria-label': `${medicine.name} 사진 크게 보기` });
+  }
+  if (medicine?.photo) return h('span', { class: 'icon-badge' }, photoCanvas(medicine.photo));
   return medicine?.look ? h('span', { class: 'icon-badge look-badge' }, picture(medicine.look)) : kindBadge('medicine');
 }
 

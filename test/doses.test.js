@@ -8,7 +8,7 @@ import { medicineCatalog, parseMedicineForm } from '../js/rules/medicines.js';
 
 const today = '2026-12-27';
 const medicine = (id, slots, schedule = { kind: 'daily' }) => ({
-  id, name: `가짜 약 ${id}`, condition: null, directions: null, manufacturer: null, effects: null, dosage: null, memo: '', slots, schedule, look: null,
+  id, name: `가짜 약 ${id}`, condition: null, directions: null, manufacturer: null, effects: null, dosage: null, memo: '', slots, schedule, look: null, photo: null,
 });
 const item = (medicineId, startDate, days, extra = {}) => ({ ...createItem({ type: 'medicine', medicineId, startDate, days }), ...extra });
 const dose = (medicineId, date, slot, status = 'taken', time = null) => ({ medicineId, date, slot, status, time });
@@ -22,12 +22,12 @@ const shape = (slots) => slots.map(({ slot, state, entries }) => [slot, state, e
 
 test('버전 5 데이터에 먹는 때와 복용 기록을 더하고 나머지는 그대로 둔다', () => {
   const { doseTimes, doses, ...rest } = make();
-  const version5 = { ...rest, schemaVersion: 5, medicines: rest.medicines.map(({ slots, schedule, look, ...entry }) => entry) };
+  const version5 = { ...rest, schemaVersion: 5, medicines: rest.medicines.map(({ slots, schedule, look, photo, ...entry }) => entry) };
   const before = structuredClone(version5);
   const data = upgradeData(version5);
   assert.deepEqual(version5, before);
   assert.equal(validateData(data), null);
-  assert.deepEqual(data, { ...rest, doseTimes, doses, medicines: rest.medicines.map((entry) => ({ ...entry, slots: [], schedule: { kind: 'daily' }, look: null })) });
+  assert.deepEqual(data, { ...rest, doseTimes, doses, medicines: rest.medicines.map((entry) => ({ ...entry, slots: [], schedule: { kind: 'daily' }, look: null, photo: null })) });
   assert.deepEqual(parseBackup(JSON.stringify(version5)).data, data);
 });
 
@@ -126,7 +126,7 @@ const nextOf = (data, date = today) => restingMedicines(data, date).map(({ next 
 
 test('버전 6 데이터의 약은 매일 먹는 약이 되고 기록은 남는다', () => {
   const data = make({ doses: [dose('a', today, 'morning')] });
-  const version6 = { ...data, schemaVersion: 6, medicines: data.medicines.map(({ schedule, look, ...entry }) => entry) };
+  const version6 = { ...data, schemaVersion: 6, medicines: data.medicines.map(({ schedule, look, photo, ...entry }) => entry) };
   assert.deepEqual(upgradeData(version6), data);
   assert.deepEqual(parseBackup(JSON.stringify(version6)).data, data);
   for (const schedule of [everyTwo(), everyTwo(today), { kind: 'weekdays', weekdays: [1, 3, 5] }]) assert.equal(validateData(only(schedule)), null);

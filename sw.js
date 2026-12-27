@@ -52,6 +52,7 @@ const FILES = [
   './js/ui/medicine-form.js',
   './js/ui/medicines.js',
   './js/ui/period.js',
+  './js/ui/photo.js',
   './js/ui/problem.js',
   './js/ui/schedule.js',
   './js/ui/settings.js',

@@ -25,7 +25,7 @@ export function medicineInfo(medicine) {
 
 function medicineCard(medicine, items, today, actions) {
   return [
-    h('h2', { class: 'entry-title' }, medicineBadge(medicine), h('span', {}, medicine.name)),
+    h('h2', { class: 'entry-title' }, medicineBadge(medicine, actions.showPhoto), h('span', {}, medicine.name)),
     ...medicineInfo(medicine),
     h('p', {}, labeled('일정', `${items.filter((item) => item.medicineId === medicine.id).length}건`)),
     h('div', { class: 'entry-actions' },

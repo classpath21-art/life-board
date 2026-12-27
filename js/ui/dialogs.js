@@ -9,6 +9,7 @@ import { createClinicForm } from './clinic-form.js';
 import { createField, dateInput, showErrors, timeInput } from './field.js';
 import { createMedicineForm } from './medicine-form.js';
 import { createPeriod, medicinePreview } from './period.js';
+import { photoCanvas } from './photo.js';
 
 /** 창을 연다. build(close)가 내용을 만들고, close(답)으로 닫는다. */
 function open(title, build) {
@@ -35,6 +36,14 @@ async function confirm(title, messages, label, { danger = true, swap = false } =
       messages.map((message) => h('p', {}, message)),
       h('div', { class: 'form-actions' }, swap ? buttons.reverse() : buttons));
   })) === true;
+}
+
+/** 약 사진을 크게 보여준다. */
+export function showPhoto(medicine) {
+  return open(medicine.name, (close) => h('div', {},
+    photoCanvas(medicine.photo, `${medicine.name} 사진`),
+    h('p', { class: 'hint' }, '먹기 전에는 약봉투의 이름을 확인하세요.'),
+    h('div', { class: 'form-actions' }, button('닫기', () => close(null), { class: 'primary', autofocus: true }))));
 }
 
 export function confirmDelete(item) {
@@ -91,7 +100,7 @@ export const askNewMedicine = (data, onSave) => askNew('약', (options) => creat
 
 export function confirmBackup() {
   return confirm('백업 파일을 저장할까요?', [
-    '이 파일은 암호화되지 않습니다. 파일을 여는 사람은 숨긴 이름과 메모까지 모두 볼 수 있습니다.',
+    '이 파일은 암호화되지 않습니다. 파일을 여는 사람은 숨긴 이름과 메모, 약 사진까지 모두 볼 수 있습니다.',
     '다른 사람과 함께 쓰는 곳에는 두지 마세요.',
   ], '파일 저장', { danger: false });
 }
