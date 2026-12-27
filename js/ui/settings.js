@@ -35,7 +35,7 @@ export function createSettings({ load, loadLastBackup, actions }) {
         button('병원 관리 열기', actions.clinics)),
       h('section', { class: 'panel' },
         h('h2', {}, '약 관리'),
-        h('p', {}, '약 이름, 관련 병명, 어떤 약인지를 한 번만 적어 두고 약을 등록할 때 고릅니다.'),
+        h('p', {}, '약 이름, 관련 병명, 복용 방법, 효능·효과 등을 한 번만 적어 두고 약을 등록할 때 고릅니다.'),
         button('약 관리 열기', actions.medicines)),
       h('section', { class: 'panel' },
         h('h2', {}, '백업'),

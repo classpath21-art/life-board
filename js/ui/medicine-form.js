@@ -42,11 +42,16 @@ export function createMedicineForm(options) {
   const fields = {
     name: createField('medicine-name', '약 이름', textInput()),
     condition: createField('medicine-condition', '관련 병명 (선택)', textInput()),
-    description: createField('medicine-description', '어떤 약인지 (선택)', h('textarea', { rows: '3' })),
+    directions: createField('medicine-directions', '복용 방법 (선택)', textInput()),
+    manufacturer: createField('medicine-manufacturer', '제조사 (선택)', textInput()),
+    effects: createField('medicine-effects', '효능·효과 (선택)', h('textarea', { rows: '3' })),
+    dosage: createField('medicine-dosage', '용법·용량 (선택)', h('textarea', { rows: '3' })),
     memo: createField('medicine-memo', '메모 (선택)', h('textarea', { rows: '2' })),
   };
   fields.name.element.append(...createPaste(fields.name));
   fields.condition.element.append(h('p', { class: 'hint' }, '현황판과 흐름에는 나오지 않습니다.'));
-  fields.description.element.append(h('p', { class: 'hint' }, '약봉투나 복약안내문의 설명을 옮겨 적으세요.'));
+  fields.directions.element.append(h('p', { class: 'hint' }, '처방받은 대로 짧게 적으세요. 예: 식사와 관계없이 1일 1회. 현황판에도 나옵니다.'));
+  fields.effects.element.append(h('p', { class: 'hint' }, '약봉투나 복약안내문의 설명을 옮겨 적으세요.'));
+  fields.dosage.element.append(h('p', { class: 'hint' }, '안내문의 일반적인 설명입니다. 처방과 다르면 의사나 약사의 안내를 따르세요.'));
   return createEntryForm({ ...options, fields, parse: parseMedicineForm, addLabel: '약 추가' });
 }

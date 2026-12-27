@@ -3,11 +3,18 @@
 import { createCatalogList } from './catalog.js';
 import { button, h } from './dom.js';
 
+const DETAILS = [['effects', '효능·효과'], ['dosage', '용법·용량'], ['manufacturer', '제조사'], ['memo', '메모']];
+
+/** 짧은 내용은 바로 보여주고, 긴 설명은 자세히 보기로 접어 둔다. */
 export function medicineInfo(medicine) {
+  const details = DETAILS.filter(([key]) => medicine[key]);
   return [
+    h('p', {}, `복용 방법 ${medicine.directions ?? '없음'}`),
     h('p', {}, `관련 병명 ${medicine.condition ?? '없음'}`),
-    h('p', { class: 'card-memo' }, medicine.description ?? '어떤 약인지 적지 않았습니다.'),
-    medicine.memo ? h('p', { class: 'card-memo' }, `메모 ${medicine.memo}`) : null,
+    details.length > 0 ? h('details', {}, h('summary', {}, '자세히 보기'), details.map(([key, label]) => [
+      h('p', { class: 'group-label' }, label),
+      h('p', { class: 'card-memo' }, medicine[key]),
+    ])) : null,
   ];
 }
 
