@@ -2,7 +2,7 @@
 
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
 const TYPE_KEYS = {
@@ -20,11 +20,13 @@ const REPEAT_KEYS = {
 const CLINIC_KEYS = ['id', 'name', 'phone', 'address', 'memo', 'sensitive'];
 // 비어 있으면 null인 약의 글자 항목: 병명, 복용 방법, 제조사, 효능·효과, 용법·용량.
 const MEDICINE_TEXTS = ['condition', 'directions', 'manufacturer', 'effects', 'dosage'];
-const MEDICINE_KEYS = ['id', 'name', ...MEDICINE_TEXTS, 'memo', 'slots'];
+const MEDICINE_KEYS = ['id', 'name', ...MEDICINE_TEXTS, 'memo', 'slots', 'schedule'];
 
 /** 약을 먹는 때. 하루의 순서다. */
 export const SLOTS = ['morning', 'noon', 'evening', 'bedtime'];
 const DOSE_TIMES = { morning: '08:00', noon: '12:30', evening: '19:00', bedtime: '22:00' };
+const SCHEDULE_KEYS = { daily: ['kind'], everyNDays: ['kind', 'days', 'anchorDate'], weekdays: ['kind', 'weekdays'] };
+export const MAX_INTERVAL_DAYS = 90;
 const DOSE_KEYS = ['medicineId', 'date', 'slot', 'status', 'time'];
 
 export function emptyData() {
@@ -103,6 +105,14 @@ function upgradeTo6(data) {
   return { ...data, schemaVersion: 6, medicines, doseTimes: { ...DOSE_TIMES }, doses: [] };
 }
 
+// 6 → 7: 약에 먹는 간격(schedule)을 더한다. 지금까지는 모두 매일이었다.
+function upgradeTo7(data) {
+  const medicines = Array.isArray(data.medicines)
+    ? data.medicines.map((medicine) => (isObject(medicine) ? { schedule: { kind: 'daily' }, ...medicine } : medicine))
+    : data.medicines;
+  return { ...data, schemaVersion: 7, medicines };
+}
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -112,6 +122,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 3) upgraded = upgradeTo4(upgraded);
   if (upgraded.schemaVersion === 4) upgraded = upgradeTo5(upgraded);
   if (upgraded.schemaVersion === 5) upgraded = upgradeTo6(upgraded);
+  if (upgraded.schemaVersion === 6) upgraded = upgradeTo7(upgraded);
   return upgraded;
 }
 
@@ -217,6 +228,20 @@ function validateClinic(clinic) {
   return null;
 }
 
+function isSchedule(schedule) {
+  if (!isObject(schedule) || !Object.hasOwn(SCHEDULE_KEYS, schedule.kind) || !hasExactKeys(schedule, SCHEDULE_KEYS[schedule.kind])) return false;
+  if (schedule.kind === 'everyNDays') {
+    return Number.isSafeInteger(schedule.days) && schedule.days >= 2 && schedule.days <= MAX_INTERVAL_DAYS
+      && (schedule.anchorDate === null || isValidDate(schedule.anchorDate));
+  }
+  if (schedule.kind === 'weekdays') {
+    const { weekdays } = schedule;
+    return Array.isArray(weekdays) && weekdays.length > 0
+      && weekdays.every((day, index) => Number.isInteger(day) && day >= 0 && day <= 6 && (index === 0 || weekdays[index - 1] < day));
+  }
+  return true;
+}
+
 function validateMedicine(medicine) {
   if (!isObject(medicine) || !hasExactKeys(medicine, MEDICINE_KEYS)) return '약 항목이 빠졌거나 더 있습니다.';
   if (!isNonEmptyText(medicine.id)) return '약 id가 올바르지 않습니다.';
@@ -227,6 +252,7 @@ function validateMedicine(medicine) {
   if (!Array.isArray(medicine.slots) || medicine.slots.join() !== SLOTS.filter((slot) => medicine.slots.includes(slot)).join()) {
     return '약을 먹는 때가 올바르지 않습니다.';
   }
+  if (!isSchedule(medicine.schedule)) return '약을 먹는 간격이 올바르지 않습니다.';
   return null;
 }
 

@@ -42,16 +42,23 @@ export function createDoseTimesScreen({ doseTimes, onSave, onCancel }) {
 /** 여러 개를 고르는 칸. 다른 입력칸처럼 control.value로 읽고 쓴다. 값은 고른 때의 배열이다. */
 export function createSlotField(doseTimes) {
   const inputs = SLOTS.map((slot) => h('input', { type: 'checkbox', value: slot }));
+  const error = h('p', { class: 'field-error', id: 'slots-error', hidden: true });
+  function setError(message) {
+    error.textContent = message ? `확인: ${message}` : '';
+    error.hidden = !message;
+  }
   return {
-    element: h('fieldset', { class: 'types' },
+    element: h('fieldset', { class: 'types', 'aria-describedby': error.id, onchange: () => setError(null) },
       h('legend', {}, '먹는 때 (선택)'),
       h('div', { class: 'slot-choices' }, SLOTS.map((slot, index) => h('label', { class: 'type-choice' },
         inputs[index], h('span', {}, SLOT_LABEL[slot], h('span', { class: 'slot-time' }, formatTime(doseTimes[slot])))))),
+      error,
       h('p', { class: 'hint' }, '고르면 현황판의 오늘 복용에 나옵니다. 필요할 때만 먹는 약은 고르지 마세요.')),
     control: {
       get value() { return inputs.filter((input) => input.checked).map((input) => input.value); },
       set value(slots) { for (const input of inputs) input.checked = slots.includes(input.value); },
+      focus: () => inputs[0].focus(),
     },
-    setError() {},
+    setError,
   };
 }

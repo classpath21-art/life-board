@@ -2,7 +2,7 @@
 
 import { createCatalogList } from './catalog.js';
 import { button, h, labeled } from './dom.js';
-import { SLOT_LABEL } from './format.js';
+import { SLOT_LABEL, formatSchedule } from './format.js';
 
 const DETAILS = [['effects', '효능·효과'], ['dosage', '용법·용량'], ['manufacturer', '제조사'], ['memo', '메모']];
 
@@ -11,7 +11,8 @@ export function medicineInfo(medicine) {
   const details = DETAILS.filter(([key]) => medicine[key]);
   return [
     h('p', {}, labeled('복용 방법', medicine.directions ?? '없음')),
-    h('p', {}, labeled('먹는 때', medicine.slots.map((slot) => SLOT_LABEL[slot]).join(', ') || '고르지 않음')),
+    h('p', {}, labeled('먹는 때', medicine.slots.length > 0
+      ? `${formatSchedule(medicine.schedule)} ${medicine.slots.map((slot) => SLOT_LABEL[slot]).join(', ')}` : '고르지 않음')),
     h('p', {}, labeled('관련 병명', medicine.condition ?? '없음')),
     details.length > 0 ? h('details', {}, h('summary', {}, '자세히 보기'), details.map(([key, label]) => [
       h('p', { class: 'group-label' }, label),

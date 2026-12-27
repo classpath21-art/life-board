@@ -231,7 +231,7 @@ function loadData() {
 }
 
 const onAddClinic = () => askNewClinic((fields) => change((data) => clinicCatalog.add(data, fields)));
-const onAddMedicine = () => askNewMedicine(loadData().doseTimes, (fields) => change((data) => medicineCatalog.add(data, fields)));
+const onAddMedicine = () => askNewMedicine(loadData(), (fields) => change((data) => medicineCatalog.add(data, fields)));
 
 function createAddForm(initial = null) {
   return createForm({
@@ -349,7 +349,7 @@ function createEntryEditor({ list, label, catalog, createEntry }, id) {
 
 const EDITORS = {
   clinic: { list: 'clinics', label: '병원', catalog: clinicCatalog, createEntry: createClinicForm },
-  medicine: { list: 'medicines', label: '약', catalog: medicineCatalog, createEntry: (options) => createMedicineForm({ ...options, doseTimes: loadData().doseTimes }) },
+  medicine: { list: 'medicines', label: '약', catalog: medicineCatalog, createEntry: (options) => createMedicineForm({ ...options, data: loadData() }) },
 };
 
 function createDoseTimesEditor() {

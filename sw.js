@@ -50,6 +50,7 @@ const FILES = [
   './js/ui/medicines.js',
   './js/ui/period.js',
   './js/ui/problem.js',
+  './js/ui/schedule.js',
   './js/ui/settings.js',
   './js/ui/toast.js',
 ];
