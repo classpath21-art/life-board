@@ -23,7 +23,7 @@ export function bar(part, all) {
 }
 
 /**
- * 1월부터 12월까지의 막대. 처음에는 가장 큰 달의 금액을 쓰고, 막대를 누르거나 옆으로 밀면 그 달의 금액을 쓴다.
+ * 1월부터 12월까지의 막대. 처음에는 마지막으로 낸 달(낸 달이 없으면 가장 먼저 낼 달)을 고르고, 막대를 누르거나 옆으로 밀면 그 달의 금액을 쓴다.
  * 좁은 막대만 누르지 않아도 되도록 그 달의 세로 칸 전체를 누를 수 있다. 달마다의 금액은 아래 목록에도 글자로 있다.
  */
 export function yearChart(months) {
@@ -40,7 +40,7 @@ export function yearChart(months) {
   });
   const names = months.map((_, index) => svg('text', { x: `${(index * 100) / 12 + 4.15}%`, y: base + 20, 'text-anchor': 'middle' }, String(index + 1)));
   const value = svg('text', { class: 'pay-chart-value' });
-  const detail = h('p', { class: 'pay-chart-detail', role: 'status' }, '막대를 누르면 그 달의 금액이 나옵니다.');
+  const detail = h('p', { class: 'pay-chart-detail', role: 'status' });
   let picked = null;
 
   function showValue(index) {
@@ -75,8 +75,9 @@ export function yearChart(months) {
   };
   chart.addEventListener('click', pickAt);
   chart.addEventListener('pointermove', (event) => { if (event.buttons > 0) pickAt(event); });
-  showValue(months.findIndex(({ paid, left }) => paid + left === max));
-  return [chart, detail];
+  const lastPaid = months.findLastIndex(({ paid }) => paid > 0);
+  pick(lastPaid >= 0 ? lastPaid : Math.max(months.findIndex(({ left }) => left > 0), 0));
+  return [chart, detail, h('p', { class: 'hint' }, '다른 막대를 누르면 그 달의 금액이 나옵니다.')];
 }
 
 /** 분류마다 낸 돈과 비율. 누르면 onOpen(category)로 분류 안을 연다. */

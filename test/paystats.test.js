@@ -53,8 +53,8 @@ test('한 달만도 묶는다', () => {
 });
 
 test('금액에 천 단위 쉼표를 넣고 그대로 저장할 수 있다', () => {
-  const cases = { '': '', 0: '0', 999: '999', 1000: '1,000', 250950: '250,950', '1234567': '1,234,567', '12,34': '1,234', '0012': '12', 삼만: '삼만', '1000원': '1000원', '-1': '-1' };
+  const cases = { '': '', 0: '0', 999: '999', 1000: '1,000', 312340: '312,340', '1234567': '1,234,567', '12,34': '1,234', '0012': '12', 삼만: '삼만', '1000원': '1000원', '-1': '-1' };
   for (const [text, shown] of Object.entries(cases)) assert.equal(groupDigits(text), shown);
-  const parsed = parseForm({ type: 'payment', payeeId: 'p', dueDate: '2027-01-01', amount: groupDigits(250950), repeat: 'none', memo: '', sensitive: false });
-  assert.equal(parsed.fields.amount, 250950);
+  const parsed = parseForm({ type: 'payment', payeeId: 'p', dueDate: '2027-01-01', amount: groupDigits(312340), repeat: 'none', memo: '', sensitive: false });
+  assert.equal(parsed.fields.amount, 312340);
 });
