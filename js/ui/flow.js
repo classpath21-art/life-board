@@ -5,7 +5,7 @@ import { medicineDaysLeft, todayLocal } from '../rules/dates.js';
 import { buildFlow, flowPosition, inRange, medicineDay, monthStarts, pointDate } from '../rules/flow.js';
 import { isHidden, itemTitle } from '../rules/names.js';
 import { statusTag } from './card.js';
-import { h, svg } from './dom.js';
+import { h, labeled, svg } from './dom.js';
 import { TYPE_LABEL, formatDate, formatFullDate, formatRelative } from './format.js';
 import { kindHeading } from './kind.js';
 import { storageProblem } from './problem.js';
@@ -75,8 +75,9 @@ function pointRow(row, range, today, actions) {
   const [next, ...others] = row.pending;
   const last = row.done.map(pointDate).sort().at(-1);
   return flowRow(row.hidden ? `${TYPE_LABEL[row.type]} (이름 숨김)` : row.name, next, [
-    `최근 ${label} ${last ? formatDate(last, today) : '없음'}`,
-    `${next.dueDate < today ? '확인할' : '다음'} ${label} ${formatDate(next.dueDate, today)} · ${formatRelative(next.dueDate, today)}${others.length > 0 ? ` 외 ${others.length}건` : ''}`,
+    labeled(`최근 ${label}`, last ? formatDate(last, today) : '없음'),
+    labeled(`${next.dueDate < today ? '확인할' : '다음'} ${label}`,
+      `${formatDate(next.dueDate, today)} · ${formatRelative(next.dueDate, today)}${others.length > 0 ? ` 외 ${others.length}건` : ''}`),
   ], pointChart(row, range, today), today, actions);
 }
 

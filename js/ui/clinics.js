@@ -2,7 +2,7 @@
 
 import { countUsage, latestVisitDate } from '../rules/clinics.js';
 import { createCatalogList } from './catalog.js';
-import { button, h } from './dom.js';
+import { button, h, labeled } from './dom.js';
 import { formatDate } from './format.js';
 import { showToast } from './toast.js';
 
@@ -21,9 +21,10 @@ function clinicCard(clinic, items, today, actions) {
   return [
     h('h2', {}, clinic.name),
     clinic.sensitive ? h('p', {}, '현황판에서 이름 숨김') : null,
-    h('p', {}, `전화 ${clinic.phone ?? '없음'}`),
-    h('p', {}, `주소 ${clinic.address ?? '없음'}`),
-    h('p', {}, `방문 ${visits}건 · 약 ${medicines}건 · 최근 방문 ${lastVisit ? formatDate(lastVisit, today) : '없음'}`),
+    h('p', {}, labeled('전화', clinic.phone ?? '없음')),
+    h('p', {}, labeled('주소', clinic.address ?? '없음')),
+    h('p', {}, labeled('최근 방문', lastVisit ? formatDate(lastVisit, today) : '없음')),
+    h('p', {}, labeled('일정', `방문 ${visits}건 · 약 ${medicines}건`)),
     clinic.memo ? h('p', { class: 'card-memo' }, clinic.memo) : null,
     h('div', { class: 'entry-actions' },
       // 누르면 기기의 전화 앱이 번호를 채워 열린다. 바로 걸리지는 않는다.

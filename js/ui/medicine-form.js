@@ -2,6 +2,7 @@
 
 import { parseMedicineForm, pasteLines } from '../rules/medicines.js';
 import { button, h } from './dom.js';
+import { createSlotField } from './dose-times.js';
 import { createEntryForm } from './entry-form.js';
 import { createField, textInput } from './field.js';
 
@@ -38,11 +39,13 @@ function createPaste(nameField) {
   return [toggleButton, area];
 }
 
-export function createMedicineForm(options) {
+/** doseTimes는 먹는 때마다의 시간이다. */
+export function createMedicineForm({ doseTimes, ...options }) {
   const fields = {
     name: createField('medicine-name', '약 이름', textInput()),
     condition: createField('medicine-condition', '관련 병명 (선택)', textInput()),
     directions: createField('medicine-directions', '복용 방법 (선택)', textInput()),
+    slots: createSlotField(doseTimes),
     manufacturer: createField('medicine-manufacturer', '제조사 (선택)', textInput()),
     effects: createField('medicine-effects', '효능·효과 (선택)', h('textarea', { rows: '3' })),
     dosage: createField('medicine-dosage', '용법·용량 (선택)', h('textarea', { rows: '3' })),

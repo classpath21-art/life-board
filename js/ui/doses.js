@@ -1,0 +1,149 @@
+// 오늘 복용(현황판)과 복용 기록 화면.
+
+import { timeLocal, todayLocal } from '../rules/dates.js';
+import { todayDoses, weekDoses } from '../rules/doses.js';
+import { button, h, svg } from './dom.js';
+import { SLOT_LABEL, formatDate, formatTime, formatWeekday } from './format.js';
+import { kindIcon } from './kind.js';
+import { storageProblem } from './problem.js';
+
+const nameOf = ({ medicine, hidden }) => (hidden ? '약 (이름 숨김)' : medicine.name);
+
+function doseText({ status, time }) {
+  const text = status === 'taken' ? '✓ 먹음' : '– 건너뜀';
+  return time ? `${text} · ${formatTime(time)}에 기록` : text;
+}
+
+// 약마다 기록하는 줄과, 기록하지 않은 약이 둘 이상일 때 한꺼번에 기록하는 버튼.
+function doseRows(date, slot, entries, actions) {
+  const record = (medicineIds, status) => actions.recordDoses({ date, slot, medicineIds }, status);
+  const left = entries.filter(({ dose }) => !dose).map(({ medicine }) => medicine.id);
+  return [
+    h('ul', { class: 'dose-rows' }, entries.map((entry) => {
+      const { medicine, hidden, dose } = entry;
+      const name = nameOf(entry);
+      const add = (label, status, props = {}) => button(label, () => record([medicine.id], status), { 'aria-label': `${name} ${label}`, ...props });
+      return h('li', { class: 'dose-row' },
+        h('div', {},
+          h('p', { class: 'dose-name' }, name),
+          !hidden && medicine.directions ? h('p', { class: 'hint' }, medicine.directions) : null,
+          dose ? h('p', { class: `dose-${dose.status}` }, doseText(dose)) : null),
+        h('div', { class: 'dose-actions' }, dose
+          ? add('기록 취소', null)
+          : [add('먹었어요', 'taken', left.length === 1 ? { class: 'primary' } : {}), add('건너뛰기', 'skipped')]));
+    })),
+    left.length > 1
+      ? button(`${SLOT_LABEL[slot]} 약 모두 먹었어요`, () => record(left, 'taken'), { class: 'primary dose-all' })
+      : null,
+  ];
+}
+
+function summaryLine(state, entries) {
+  if (state === 'missing') {
+    const done = entries.filter(({ dose }) => dose).length;
+    return h('span', { class: 'fold-line soon' }, done > 0 ? `기록할 시간 · ${entries.length}종 중 ${done}종 기록함` : '기록할 시간');
+  }
+  if (state === 'later') return h('span', { class: 'fold-line' }, `아직 아님 · ${entries.map(nameOf).join(', ')}`);
+  const skipped = entries.filter(({ dose }) => dose.status === 'skipped').length;
+  const times = entries.map(({ dose }) => dose.time).filter(Boolean).sort();
+  return h('span', { class: 'fold-line' }, [
+    skipped > 0 ? `기록 마침 · 먹음 ${entries.length - skipped} · 건너뜀 ${skipped}` : `✓ ${entries.length}종 모두 먹음`,
+    times.length > 0 ? ` · ${formatTime(times.at(-1))}` : '',
+  ].join(''));
+}
+
+/** 현황판의 오늘 복용. 기록할 때가 된 것만 펼쳐 둔다. 먹을 약이 없으면 null을 돌려준다. */
+export function createTodayDoses(actions) {
+  // 직접 펴거나 접은 것. 날이 바뀌면 잊는다.
+  let toggled = new Map();
+  let toggledDay = null;
+
+  return (data, today) => {
+    if (toggledDay !== today) {
+      toggled = new Map();
+      toggledDay = today;
+    }
+    const time = timeLocal();
+    const slots = todayDoses(data, today, time);
+    if (slots.length === 0) return null;
+    const all = slots.flatMap(({ entries }) => entries);
+    // 자기 전 약을 자정 뒤에 먹는 때가 많아, 어제 빠진 기록을 알려 준다.
+    const missed = weekDoses(data, today, time).rows
+      .flatMap(({ cells }) => cells.at(-2).entries).filter(({ dose }) => !dose).length;
+    return h('section', { class: 'doses kind-medicine', 'aria-label': '오늘 복용' },
+      h('h2', {}, `오늘 복용 ${all.filter(({ dose }) => dose).length} / ${all.length}`),
+      slots.map(({ slot, entries, state }) => {
+        const body = h('div', { class: 'dose-body', id: `dose-${slot}` }, doseRows(today, slot, entries, actions));
+        const toggle = h('button', { type: 'button', class: 'fold-button', 'aria-controls': body.id, onclick: () => {
+          toggled.set(slot, body.hidden);
+          setOpen(body.hidden);
+        } },
+        kindIcon('medicine'),
+        h('span', { class: 'fold-title' }, `${SLOT_LABEL[slot]} ${formatTime(data.doseTimes[slot])}`),
+        svg('svg', { class: 'fold-mark', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M5 9l7 7 7-7' })),
+        summaryLine(state, entries));
+        const setOpen = (open) => {
+          toggle.setAttribute('aria-expanded', String(open));
+          body.hidden = !open;
+        };
+        setOpen(toggled.get(slot) ?? state === 'missing');
+        return h('section', { class: 'fold' }, h('h3', {}, toggle), body);
+      }),
+      button(missed > 0 ? `복용 기록 보기 · 어제 기록 없음 ${missed}건` : '복용 기록 보기', actions.doses, { class: 'dose-all' }));
+  };
+}
+
+const MARK = {
+  taken: ['✓', '먹음'], skipped: ['–', '건너뜀 있음'], missing: ['?', '기록 없음'], later: ['·', '아직 아님'],
+};
+
+export function createDoseHistory({ load, actions }) {
+  const content = h('div');
+  const element = h('div', { class: 'narrow' },
+    h('header', { class: 'page-head' },
+      h('h1', { tabindex: '-1' }, '복용 기록'),
+      h('p', { class: 'hint' }, '최근 7일입니다. 칸을 누르면 그날 기록을 고칩니다.')),
+    content);
+  let selected = null; // { date, slot }
+
+  function refresh() {
+    const result = load();
+    if (!result.ok) {
+      content.replaceChildren(storageProblem(result, actions));
+      return;
+    }
+    const today = todayLocal();
+    const { dates, rows, counts } = weekDoses(result.data, today, timeLocal());
+    if (rows.length === 0) {
+      content.replaceChildren(h('p', { class: 'none' }, '아직 기록이 없습니다. 약 관리에서 먹는 때를 고르면 현황판에서 기록할 수 있습니다.'));
+      return;
+    }
+    const cells = rows.flatMap((row) => row.cells).filter(({ state }) => state !== null);
+    const current = cells.find(({ date, slot }) => date === selected?.date && slot === selected?.slot)
+      ?? cells.find(({ state }) => state === 'missing') ?? cells.at(-1);
+    selected = { date: current.date, slot: current.slot };
+
+    const cellButton = (cell) => {
+      const [mark, text] = MARK[cell.state];
+      return button(mark, () => { selected = { date: cell.date, slot: cell.slot }; refresh(); focusCell(); }, {
+        class: `dose-cell dose-${cell.state}`, 'aria-pressed': String(cell === current),
+        'aria-label': `${formatDate(cell.date, today)} ${SLOT_LABEL[cell.slot]} ${text}`,
+      });
+    };
+    content.replaceChildren(
+      h('table', { class: 'dose-table' },
+        h('thead', {}, h('tr', {}, h('td', {}), dates.map((date) => h('th', { scope: 'col', class: date === today ? 'dose-today' : null },
+          h('span', {}, formatWeekday(date)), h('span', {}, String(Number(date.slice(8)))))))),
+        h('tbody', {}, rows.map((row) => h('tr', {}, h('th', { scope: 'row' }, SLOT_LABEL[row.slot]),
+          row.cells.map((cell) => h('td', {}, cell.state === null ? null : cellButton(cell))))))),
+      h('p', { class: 'hint dose-legend' }, Object.values(MARK).map(([mark, text]) => h('span', {}, `${mark} ${text}`))),
+      h('p', {}, `먹음 ${counts.taken} · 건너뜀 ${counts.skipped} · 기록 없음 ${counts.missing}`),
+      h('section', { class: 'panel dose-detail' },
+        h('h2', {}, `${formatDate(current.date, today)} ${SLOT_LABEL[current.slot]}`),
+        doseRows(current.date, current.slot, current.entries, actions)));
+  }
+
+  const focusCell = () => content.querySelector('.dose-cell[aria-pressed="true"]').focus({ preventScroll: true });
+
+  return { element, refresh };
+}

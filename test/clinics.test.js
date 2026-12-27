@@ -99,7 +99,7 @@ test('쓰는 병원은 지우지 않고, 지운 병원은 되돌린다', () => {
   assert.equal(clinicCatalog.remove(data, 'x').error.code, 'not-found');
   const removed = clinicCatalog.remove(data, 'c');
   assert.deepEqual(removed.data.clinics, []);
-  assert.deepEqual(clinicCatalog.restore(removed.data, removed.removed, removed.index).data, data);
+  assert.deepEqual(clinicCatalog.restore(removed.data, removed).data, data);
 });
 
 test('최근 방문일은 오늘까지의 방문만 본다', () => {

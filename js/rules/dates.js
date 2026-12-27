@@ -44,6 +44,11 @@ export function todayLocal(now = new Date()) {
   return toText(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
 
+/** 기기의 현지 시각 HH:MM. */
+export function timeLocal(now = new Date()) {
+  return [now.getHours(), now.getMinutes()].map((number) => String(number).padStart(2, '0')).join(':');
+}
+
 /** from에서 to까지의 일수. to가 더 이르면 음수. */
 export function daysBetween(from, to) {
   return toDayNumber(to) - toDayNumber(from);

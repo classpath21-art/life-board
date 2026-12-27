@@ -5,6 +5,7 @@ import { classifyDueDate, remainingPaymentTotal, todayLocal } from '../rules/dat
 import { boardCounts, groupBoard, itemStatus } from '../rules/lists.js';
 import { boardCard } from './card.js';
 import { button, h, svg } from './dom.js';
+import { createTodayDoses } from './doses.js';
 import { formatFullDate, formatMoney, formatRelative, formatShortDate } from './format.js';
 import { kindIcon } from './kind.js';
 import { storageProblem } from './problem.js';
@@ -24,6 +25,7 @@ export function createBoard({ load, loadLastBackup, actions }) {
   const element = h('div', { class: 'board' });
   // 펼친 묶음. 다른 메뉴에 다녀와도 남고, 앱을 새로 열면 모두 접힌다.
   const opened = new Set();
+  const todayDoses = createTodayDoses(actions);
 
   function createFold({ group, type, title }, members, lines, cards) {
     const body = h('div', { class: 'fold-body', id: `fold-${group}` }, members.length > 0
@@ -106,14 +108,14 @@ export function createBoard({ load, loadLastBackup, actions }) {
         countButton('kind-medicine', '복용 중인 약', `${counts.medicines}종`, () => folds.medicines.show())),
       reminder);
 
-    element.replaceChildren(header, summary, h('div', { class: 'lists' },
+    element.replaceChildren(...[header, todayDoses(result.data, today), summary, h('div', { class: 'lists' },
       items.length === 0
         ? h('section', { class: 'empty' },
           h('p', {}, '아직 등록한 일정이 없습니다.'),
           button('첫 일정 등록', actions.add, { class: 'primary' }))
         : null,
       check,
-      Object.values(folds).map((fold) => fold.element)));
+      Object.values(folds).map((fold) => fold.element))].filter(Boolean));
   }
 
   return { element, refresh };
