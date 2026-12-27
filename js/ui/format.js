@@ -14,11 +14,15 @@ const STATUS_LABEL = {
   medicine: { planned: '복용 시작 전', taking: '복용 중', check: '복용 확인 필요' },
 };
 
+export const SLOT_LABEL = { morning: '아침', noon: '점심', evening: '저녁', bedtime: '자기 전' };
+
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+export const formatWeekday = (date) => WEEKDAYS[weekday(date)];
 
 export function formatFullDate(date) {
   const [year, month, day] = date.split('-').map(Number);
-  return `${year}년 ${month}월 ${day}일 (${WEEKDAYS[weekday(date)]})`;
+  return `${year}년 ${month}월 ${day}일 (${formatWeekday(date)})`;
 }
 
 /** 올해 날짜는 연도를 뺀다. */

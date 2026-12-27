@@ -5,7 +5,8 @@ import { addItem, addVisited, buildItem, removeItem, restoreItem, undoCompleteAn
 import { findEntry } from './rules/catalog.js';
 import { clinicCatalog, visitDate } from './rules/clinics.js';
 import { completeItem } from './rules/completion.js';
-import { classifyDueDate, todayLocal } from './rules/dates.js';
+import { classifyDueDate, timeLocal, todayLocal } from './rules/dates.js';
+import { dueSlots, recordDoses, restoreDoses } from './rules/doses.js';
 import { emptyData } from './rules/items.js';
 import { medicineCatalog } from './rules/medicines.js';
 import { createStore } from './storage/store.js';
@@ -17,10 +18,12 @@ import {
   askFollowUp, askMedicine, askNewClinic, askNewMedicine, askVisited, confirmBackup, confirmClear, confirmDelete,
   confirmDeleteEntry, confirmEarly, confirmRestore,
 } from './ui/dialogs.js';
+import { createDoseTimesScreen } from './ui/dose-times.js';
+import { createDoseHistory } from './ui/doses.js';
 import { downloadText } from './ui/download.js';
 import { createFlow } from './ui/flow.js';
 import { createForm } from './ui/form.js';
-import { formatDate } from './ui/format.js';
+import { SLOT_LABEL, formatDate } from './ui/format.js';
 import { createList } from './ui/list.js';
 import { createMedicineForm } from './ui/medicine-form.js';
 import { createMedicineList } from './ui/medicines.js';
@@ -36,8 +39,9 @@ const navButtons = [...document.querySelectorAll('.nav button')];
 
 let current = null;
 let editFrom = 'list'; // 수정을 마치면 돌아갈 화면
-let shownDay = todayLocal();
-let lastCompleteTap = -Infinity;
+let doseTimes = emptyData().doseTimes;
+let shownMoment = null;
+let lastTap = -Infinity;
 
 /** 바꾸기 직전에 다시 읽고, 규칙을 적용하고, 저장한다. */
 function change(apply) {
@@ -49,8 +53,19 @@ function change(apply) {
   return saved.ok ? result : saved;
 }
 
+// 날이 바뀌거나 약 먹을 때가 되면 달라진다. 달라지면 화면을 다시 그린다.
+const moment = () => `${todayLocal()} ${dueSlots(doseTimes, timeLocal())}`;
+
+// 연달아 누르면 바뀐 자리에 온 다른 버튼까지 눌릴 수 있어 막는다.
+function isDoubleTap() {
+  if (performance.now() - lastTap < DOUBLE_TAP_MS) return true;
+  lastTap = performance.now();
+  return false;
+}
+
 function refresh() {
-  shownDay = todayLocal();
+  doseTimes = loadData().doseTimes;
+  shownMoment = moment();
   current?.refresh?.();
 }
 
@@ -104,9 +119,7 @@ async function afterComplete(data, id) {
 
 const actions = {
   async complete(item) {
-    // 연달아 누르면 목록이 당겨지면서 다음 일정까지 완료될 수 있어 막는다.
-    if (performance.now() - lastCompleteTap < DOUBLE_TAP_MS) return;
-    lastCompleteTap = performance.now();
+    if (isDoubleTap()) return;
     if (item.repeat && item.dueDate > todayLocal() && !await confirmEarly(item)) return;
 
     const result = change((data) => completeItem(data, item.id));
@@ -119,6 +132,25 @@ const actions = {
 
     await afterComplete(result.data, item.id);
   },
+  /** target은 { date, slot, medicineIds }. status가 null이면 기록을 지운다. */
+  recordDoses(target, status) {
+    if (isDoubleTap()) return;
+    // 지난 날의 기록은 실제로 먹은 시각을 알 수 없어 비워 둔다.
+    const time = target.date === todayLocal() ? timeLocal() : null;
+    const result = change((data) => recordDoses(data, target, status, time));
+    if (!result.ok) {
+      reportFailure(result);
+      return;
+    }
+    const done = { taken: '약을 먹은 것으로 기록했습니다.', skipped: '약을 건너뛴 것으로 기록했습니다.' }[status] ?? '약의 기록을 지웠습니다.';
+    afterChange(`${SLOT_LABEL[target.slot]} ${done}`, () => {
+      const undone = change((data) => restoreDoses(data, target, result.previous));
+      if (undone.ok) afterChange('기록을 되돌렸습니다.');
+      else reportFailure(undone);
+    });
+  },
+  doses: () => navigate('doses'),
+  doseTimes: () => navigate('doseTimes'),
   undoComplete: (id) => undoCompletion(id),
   edit(id) {
     editFrom = current === views.flow ? 'flow' : 'list';
@@ -187,7 +219,7 @@ const actions = {
 const context = { load: store.load, loadLastBackup: store.loadLastBackup, actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
-  clinics: createClinicList(context), medicines: createMedicineList(context),
+  clinics: createClinicList(context), medicines: createMedicineList(context), doses: createDoseHistory(context),
 };
 
 // 다른 메뉴를 보고 와도 쓰던 내용이 남도록 등록할 때까지 같은 화면을 쓴다.
@@ -199,7 +231,7 @@ function loadData() {
 }
 
 const onAddClinic = () => askNewClinic((fields) => change((data) => clinicCatalog.add(data, fields)));
-const onAddMedicine = () => askNewMedicine((fields) => change((data) => medicineCatalog.add(data, fields)));
+const onAddMedicine = () => askNewMedicine(loadData().doseTimes, (fields) => change((data) => medicineCatalog.add(data, fields)));
 
 function createAddForm(initial = null) {
   return createForm({
@@ -306,7 +338,7 @@ function createEntryEditor({ list, label, catalog, createEntry }, id) {
       leave();
       showToast(`${label}을 삭제했습니다.`, {
         onUndo() {
-          const restored = change((data) => catalog.restore(data, result.removed, result.index));
+          const restored = change((data) => catalog.restore(data, result));
           if (restored.ok) afterChange('삭제를 취소했습니다.');
           else reportFailure(restored);
         },
@@ -317,16 +349,35 @@ function createEntryEditor({ list, label, catalog, createEntry }, id) {
 
 const EDITORS = {
   clinic: { list: 'clinics', label: '병원', catalog: clinicCatalog, createEntry: createClinicForm },
-  medicine: { list: 'medicines', label: '약', catalog: medicineCatalog, createEntry: createMedicineForm },
+  medicine: { list: 'medicines', label: '약', catalog: medicineCatalog, createEntry: (options) => createMedicineForm({ ...options, doseTimes: loadData().doseTimes }) },
 };
 
+function createDoseTimesEditor() {
+  const leave = () => navigate('settings', null, true);
+  return createDoseTimesScreen({
+    doseTimes: loadData().doseTimes,
+    onCancel: leave,
+    onSave(times) {
+      const result = change((data) => ({ ok: true, data: { ...data, doseTimes: times } }));
+      if (result.ok) {
+        leave();
+        showToast('복용 시간을 저장했습니다. 휴대폰 시계 앱의 알람도 맞춰 주세요.');
+      }
+      return result;
+    },
+  });
+}
+
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
-const PARENT_VIEW = { clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings' };
+const PARENT_VIEW = {
+  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'board',
+};
 
 function show(name, id) {
   let view = views[name];
   if (name === 'add') view = addForm ??= createAddForm();
   if (name === 'edit') view = createEditForm(id);
+  if (name === 'doseTimes') view = createDoseTimesEditor();
   if (EDITORS[name]) view = createEntryEditor(EDITORS[name], id);
   if (!view) {
     name = EDITORS[name]?.list ?? 'list';
@@ -352,10 +403,10 @@ function navigate(name, id = null, replace = false) {
 for (const element of navButtons) element.addEventListener('click', () => navigate(element.dataset.view));
 window.addEventListener('popstate', (event) => show(event.state?.name ?? 'board', event.state?.id));
 
-// 앱으로 돌아오거나 자정이 지나면 날짜 구분을 다시 계산한다. 입력 화면은 다시 그리지 않는다.
+// 앱으로 돌아오거나 자정이 지나거나 약 먹을 때가 되면 날짜와 때를 다시 계산한다. 입력 화면은 다시 그리지 않는다.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 window.addEventListener('pageshow', (event) => { if (event.persisted) refresh(); });
-setInterval(() => { if (todayLocal() !== shownDay) refresh(); }, DAY_CHECK_MS);
+setInterval(() => { if (moment() !== shownMoment) refresh(); }, DAY_CHECK_MS);
 
 navigate('board', null, true);
 

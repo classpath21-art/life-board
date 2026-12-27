@@ -87,7 +87,7 @@ function askNew(label, createEntry, onSave) {
 }
 
 export const askNewClinic = (onSave) => askNew('병원', createClinicForm, onSave);
-export const askNewMedicine = (onSave) => askNew('약', createMedicineForm, onSave);
+export const askNewMedicine = (doseTimes, onSave) => askNew('약', (options) => createMedicineForm({ ...options, doseTimes }), onSave);
 
 export function confirmBackup() {
   return confirm('백업 파일을 저장할까요?', [
@@ -102,7 +102,7 @@ export function confirmRestore(current, file) {
   return confirm('백업 파일로 바꿀까요?', [
     `현재 일정: ${current === null ? '읽을 수 없음' : count(current)}`,
     `파일 일정: ${count(file)}`,
-    '합치지 않고 현재 일정, 병원, 약을 모두 파일의 내용으로 바꿉니다.',
+    '합치지 않고 현재 일정, 병원, 약, 복용 기록을 모두 파일의 내용으로 바꿉니다.',
     current === null
       ? '현재 데이터를 읽을 수 없어 실행 취소는 할 수 없습니다.'
       : '바꾼 직후에는 실행 취소로 되돌릴 수 있습니다.',
@@ -111,7 +111,7 @@ export function confirmRestore(current, file) {
 
 export async function confirmClear() {
   return await confirm('모든 일정을 삭제할까요?', [
-    '일정, 완료 이력, 병원과 약 정보, 직전 저장본이 모두 지워집니다. 필요하면 먼저 백업 파일을 저장해 주세요.',
+    '일정, 완료 이력, 병원과 약 정보, 복용 기록, 직전 저장본이 모두 지워집니다. 필요하면 먼저 백업 파일을 저장해 주세요.',
   ], '계속')
     // 연달아 눌러도 삭제되지 않도록 두 번째 창에서는 버튼 자리를 바꾼다.
     && await confirm('정말 모두 삭제할까요?', ['실행 취소로 되돌릴 수 없습니다.'], '모두 삭제', { swap: true });

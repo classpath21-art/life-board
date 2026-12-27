@@ -357,7 +357,36 @@ dialog .field-error { margin-bottom: 0; }
   .board .page-head, .board .problem { grid-column: 1 / -1; }
   .summary { position: sticky; top: 1rem; }
   .lists { margin-top: 0; }
+  .doses { grid-column: 2; }
+  .doses ~ .summary { grid-column: 1; grid-row: 2 / span 2; }
+  .doses ~ .lists { grid-column: 2; grid-row: 3; }
 }
+
+/* 오늘 복용과 복용 기록. */
+.doses { margin-bottom: 1.5rem; }
+.doses > h2 { margin-bottom: 0.5rem; }
+.dose-body { padding: 0 0.75rem 0.75rem; border: 1px solid var(--line); border-radius: 0 0 0.5rem 0.5rem; }
+.dose-row { padding-block: 0.75rem; border-bottom: 1px solid var(--line); }
+.dose-row:last-child { border-bottom: 0; }
+.dose-name { font-size: 1.125rem; font-weight: 700; overflow-wrap: anywhere; }
+.dose-actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+.dose-actions button { flex: 1; }
+.dose-all { width: 100%; }
+.dose-body .dose-all, .dose-detail .dose-all { margin-top: 0.75rem; }
+.dose-taken { color: var(--accent); font-weight: 700; }
+.dose-skipped, .dose-later { color: var(--muted); font-weight: 700; }
+.dose-missing { color: var(--today); font-weight: 700; }
+.dose-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: 0.75rem; text-align: center; }
+.dose-table tr > :first-child { width: 4rem; text-align: left; }
+.dose-table th span { display: block; }
+.dose-table thead th { font-weight: 500; }
+.dose-table .dose-today { color: var(--accent); font-weight: 700; }
+.dose-cell { width: 100%; padding: 0; border-color: var(--line); font-size: 1.25rem; }
+.dose-cell[aria-pressed="true"] { border: 3px solid var(--accent); }
+.dose-legend { display: flex; flex-wrap: wrap; gap: 0 1rem; margin-bottom: 0.25rem; }
+.slot-time { display: block; font-weight: 400; }
+.dose-detail { margin-top: 1rem; }
+.slot-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-block: 0.5rem; }
 
 .paste { margin-top: 0.75rem; }
 .paste-lines { display: grid; gap: 0.5rem; }

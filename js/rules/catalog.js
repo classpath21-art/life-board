@@ -42,8 +42,9 @@ export function createCatalog({ list, ref, label, describeUsage }) {
       }
       return { ok: true, data: { ...data, [list]: data[list].toSpliced(index, 1) }, removed: data[list][index], index };
     },
-    restore(data, entry, index) {
-      return duplicate(data, entry.name) ?? { ok: true, data: { ...data, [list]: data[list].toSpliced(index, 0, entry) } };
+    /** removal은 remove가 돌려준 결과다. */
+    restore(data, { removed, index }) {
+      return duplicate(data, removed.name) ?? { ok: true, data: { ...data, [list]: data[list].toSpliced(index, 0, removed) } };
     },
   };
 }
