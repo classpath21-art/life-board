@@ -5,6 +5,7 @@ import { restingMedicines, todayDoses, weekDoses } from '../rules/doses.js';
 import { button, h, svg } from './dom.js';
 import { SLOT_LABEL, formatDate, formatTime, formatWeekday } from './format.js';
 import { icon, iconBadge } from './icon.js';
+import { medicineBadge } from './look.js';
 import { storageProblem } from './problem.js';
 
 const nameOf = ({ medicine, hidden }) => (hidden ? '약 (이름 숨김)' : medicine.name);
@@ -24,11 +25,11 @@ function doseRows(date, slot, entries, actions) {
       const name = nameOf(entry);
       const add = (label, status, props = {}) => button(label, () => record([medicine.id], status), { 'aria-label': `${name} ${label}`, ...props });
       return h('li', { class: 'dose-row' },
-        h('div', {},
+        h('div', { class: 'dose-medicine' }, medicineBadge(hidden ? null : medicine), h('div', {},
           h('p', { class: 'dose-name' }, name),
           !hidden && medicine.directions ? h('p', { class: 'hint' }, medicine.directions) : null,
           off ? h('p', { class: 'dose-off' }, '예정 없음 · 이날 먹었으면 기록하세요.') : null,
-          dose ? h('p', { class: `dose-${dose.status}` }, doseText(dose)) : null),
+          dose ? h('p', { class: `dose-${dose.status}` }, doseText(dose)) : null)),
         h('div', { class: 'dose-actions' }, dose
           ? add('기록 취소', null)
           : [add('먹었어요', 'taken', left.length === 1 && !off ? { class: 'primary' } : {}), add('건너뛰기', 'skipped')]));

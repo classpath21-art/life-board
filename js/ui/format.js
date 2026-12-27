@@ -16,6 +16,9 @@ const STATUS_LABEL = {
 
 export const SLOT_LABEL = { morning: '아침', noon: '점심', evening: '저녁', bedtime: '자기 전' };
 
+export const SHAPE_LABEL = { tablet: '둥근 알약', capsule: '캡슐', oval: '긴 알약', liquid: '물약', drops: '안약' };
+export const COLOR_LABEL = { white: '하양', yellow: '노랑', orange: '주황', red: '빨강', pink: '분홍', green: '초록', blue: '파랑', brown: '갈색' };
+
 export const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
 /** 요일을 고르거나 나열하는 순서. 월요일부터. */
