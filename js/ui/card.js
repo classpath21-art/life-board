@@ -16,11 +16,12 @@ function detailText(item, today) {
   return `남은 약 ${medicineDaysLeft(item, today)}일분`;
 }
 
-// 제목 아래에 붙는 설명: 방문은 목적, 약은 처방 병원.
-function subtitle(item, data) {
-  if (item.type === 'visit') return item.title || null;
+// 제목 아래에 붙는 줄: 방문은 목적, 약은 복용 방법과 처방 병원.
+function subtitles(item, data) {
+  if (item.type === 'visit') return item.title ? [item.title] : [];
+  const directions = findEntry(data.medicines, item.medicineId)?.directions;
   const clinic = findEntry(data.clinics, item.clinicId);
-  return clinic && `처방 병원 ${clinic.name}`;
+  return [directions && `복용 방법 ${directions}`, clinic && `처방 병원 ${clinic.name}`].filter(Boolean);
 }
 
 function doneButton(item, name, actions) {
@@ -37,14 +38,14 @@ export function statusTag(item, today) {
 export function boardCard(item, data, today, actions) {
   const hidden = isHidden(item, data);
   const name = hidden ? `${TYPE_LABEL[item.type]} (이름 숨김)` : itemTitle(item, data);
-  const extra = hidden ? null : subtitle(item, data);
+  const extras = hidden ? [] : subtitles(item, data);
   return h('li', { class: `card kind-${item.type} ${classifyDueDate(item.dueDate, today)}` },
     h('div', { class: 'card-main' },
       h('p', { class: 'card-meta' },
         h('span', { class: 'badge' }, formatRelative(item.dueDate, today)),
         statusTag(item, today)),
       h('h3', { class: 'card-title' }, kindIcon(item.type), h('span', {}, name)),
-      extra ? h('p', {}, extra) : null,
+      extras.map((text) => h('p', {}, text)),
       h('p', {}, `${DUE_LABEL[item.type]} ${formatDate(item.dueDate, today)}`),
       h('p', { class: 'card-detail' }, detailText(item, today))),
     doneButton(item, name, actions));
@@ -53,7 +54,7 @@ export function boardCard(item, data, today, actions) {
 /** 전체 화면 카드. 본문을 누르면 수정한다. */
 export function listCard(item, data, today, actions) {
   const name = itemTitle(item, data);
-  const extra = subtitle(item, data);
+  const extras = subtitles(item, data);
   const condition = findEntry(data.medicines, item.medicineId)?.condition;
   const done = item.completedAt !== null;
   return h('li', { class: `card kind-${item.type} ${done ? 'done' : classifyDueDate(item.dueDate, today)}` },
@@ -65,7 +66,7 @@ export function listCard(item, data, today, actions) {
         isHidden(item, data) ? h('span', {}, '민감') : null),
       h('span', { class: 'card-title' }, kindIcon(item.type), h('span', {}, name)),
       condition ? h('span', {}, `관련 병명 ${condition}`) : null,
-      extra ? h('span', {}, extra) : null,
+      extras.map((text) => h('span', {}, text)),
       h('span', {}, `${DUE_LABEL[item.type]} ${formatDate(item.dueDate, today)}`),
       done
         ? h('span', {}, `완료 표시한 날 ${formatDate(item.completedAt, today)}`)

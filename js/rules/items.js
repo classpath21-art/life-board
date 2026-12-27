@@ -2,7 +2,7 @@
 
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
 const TYPE_KEYS = {
@@ -18,7 +18,9 @@ const REPEAT_KEYS = {
 };
 
 const CLINIC_KEYS = ['id', 'name', 'phone', 'address', 'memo', 'sensitive'];
-const MEDICINE_KEYS = ['id', 'name', 'condition', 'description', 'memo'];
+// 비어 있으면 null인 약의 글자 항목: 병명, 복용 방법, 제조사, 효능·효과, 용법·용량.
+const MEDICINE_TEXTS = ['condition', 'directions', 'manufacturer', 'effects', 'dosage'];
+const MEDICINE_KEYS = ['id', 'name', ...MEDICINE_TEXTS, 'memo'];
 
 export function emptyData() {
   return { schemaVersion: SCHEMA_VERSION, clinics: [], medicines: [], items: [] };
@@ -77,6 +79,17 @@ function upgradeTo4(data) {
   return { ...data, schemaVersion: 4, medicines: entries, items };
 }
 
+// 4 → 5: 약의 설명(description)을 효능·효과(effects)로 옮기고 복용 방법, 제조사, 용법·용량을 더한다.
+function upgradeTo5(data) {
+  if (!Array.isArray(data.medicines)) return { ...data, schemaVersion: 5 };
+  const medicines = data.medicines.map((medicine) => {
+    if (!isObject(medicine) || !Object.hasOwn(medicine, 'description')) return medicine;
+    const { description, ...rest } = medicine;
+    return { directions: null, manufacturer: null, dosage: null, ...rest, effects: description };
+  });
+  return { ...data, schemaVersion: 5, medicines };
+}
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -84,6 +97,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 1) upgraded = upgradeTo2(upgraded);
   if (upgraded.schemaVersion === 2) upgraded = upgradeTo3(upgraded);
   if (upgraded.schemaVersion === 3) upgraded = upgradeTo4(upgraded);
+  if (upgraded.schemaVersion === 4) upgraded = upgradeTo5(upgraded);
   return upgraded;
 }
 
@@ -192,8 +206,7 @@ function validateMedicine(medicine) {
   if (!isObject(medicine) || !hasExactKeys(medicine, MEDICINE_KEYS)) return '약 항목이 빠졌거나 더 있습니다.';
   if (!isNonEmptyText(medicine.id)) return '약 id가 올바르지 않습니다.';
   if (!isNonEmptyText(medicine.name)) return '약 이름이 비어 있습니다.';
-  if (medicine.condition !== null && !isNonEmptyText(medicine.condition)) return '약의 병명이 올바르지 않습니다.';
-  if (medicine.description !== null && !isNonEmptyText(medicine.description)) return '약의 설명이 올바르지 않습니다.';
+  if (MEDICINE_TEXTS.some((key) => medicine[key] !== null && !isNonEmptyText(medicine[key]))) return '약 정보가 올바르지 않습니다.';
   if (typeof medicine.memo !== 'string') return '약 메모가 올바르지 않습니다.';
   return null;
 }

@@ -12,7 +12,15 @@ export function parseMedicineForm(values) {
   if (!name) return { ok: false, errors: { name: '약 이름을 입력해 주세요.' } };
   return {
     ok: true,
-    fields: { name, condition: values.condition.trim() || null, description: values.description.trim() || null, memo: values.memo },
+    fields: {
+      name,
+      condition: values.condition.trim() || null,
+      directions: values.directions.trim() || null,
+      manufacturer: values.manufacturer.trim() || null,
+      effects: values.effects.trim() || null,
+      dosage: values.dosage.trim() || null,
+      memo: values.memo,
+    },
   };
 }
 

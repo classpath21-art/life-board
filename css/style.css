@@ -361,4 +361,11 @@ dialog .field-error { margin-bottom: 0; }
 .paste { margin-top: 0.75rem; }
 .paste-lines { display: grid; gap: 0.5rem; }
 .paste-lines button { text-align: start; overflow-wrap: anywhere; }
+.paste textarea { max-height: 12rem; }
 .medicine-info { margin-bottom: 1rem; }
+summary { padding-block: 0.75rem; min-height: 3rem; color: var(--accent); font-weight: 700; cursor: pointer; }
+
+/* 긴 글이 잘려 보이지 않게 내용만큼 길어진다. 지원하지 않는 브라우저에서는 rows만큼 보인다. */
+@supports (field-sizing: content) {
+  .field textarea { field-sizing: content; min-height: 5rem; }
+}

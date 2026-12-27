@@ -68,6 +68,7 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
   fields.clinicId.control.addEventListener('change', () => fillVisitDate());
 
   // 고른 약이 어떤 약인지 바로 아래에 보여준다.
+  let shownMedicine = 'null';
   const info = h('div', { class: 'panel medicine-info', role: 'status', hidden: true });
   fields.medicineId.element.append(button('새 약 추가', async () => {
     const medicine = await onAddMedicine();
@@ -150,6 +151,10 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
 
   function showMedicine() {
     const medicine = type === 'medicine' ? findEntry(loadData().medicines, fields.medicineId.control.value) : null;
+    // 글자를 넣을 때마다 불리므로, 펼친 내용이 접히지 않게 약이 바뀔 때만 다시 그린다.
+    const key = JSON.stringify(medicine);
+    if (key === shownMedicine) return;
+    shownMedicine = key;
     info.hidden = medicine === null;
     info.replaceChildren(...(medicine ? medicineInfo(medicine).filter(Boolean) : []));
   }
