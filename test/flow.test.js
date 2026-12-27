@@ -9,7 +9,7 @@ const clinics = [
 ];
 const visit = (id, clinicId, dueDate, extra = {}) => ({ ...createItem({ type: 'visit', clinicId, dueDate }, id), ...extra });
 const medicine = (id, startDate, days, extra = {}) => ({ ...createItem({ type: 'medicine', medicineId: id, startDate, days }, id), ...extra });
-const pay = (id, title, dueDate, extra = {}) => ({ ...createItem({ type: 'payment', title, dueDate }, id), ...extra });
+const pay = (id, payeeId, dueDate, extra = {}) => ({ ...createItem({ type: 'payment', payeeId, dueDate }, id), ...extra });
 const done = (date) => ({ completedAt: date });
 
 test('미완료가 있는 약, 병원, 납부만 줄로 묶는다', () => {
@@ -19,7 +19,7 @@ test('미완료가 있는 약, 병원, 납부만 줄로 묶는다', () => {
     pay('p1', '납부 가', '2026-12-31'), pay('p2', '납부 가', '2026-11-30', done('2026-12-01')), pay('p3', '납부 나', '2026-11-30', done('2026-11-30')),
   ];
   const before = structuredClone(items);
-  const flow = buildFlow({ items, clinics, medicines: [] }, today);
+  const flow = buildFlow({ items, clinics, medicines: [], payees: [{ id: '납부 가', name: '납부 가' }, { id: '납부 나', name: '납부 나' }] }, today);
   assert.deepEqual(items, before);
   const shape = (rows) => rows.map((row) => [row.name, row.hidden, row.done.map((item) => item.id), row.pending.map((item) => item.id)]);
   assert.deepEqual(flow.medicines.map((item) => item.id), ['m1']);
@@ -31,8 +31,8 @@ test('미완료가 있는 약, 병원, 납부만 줄로 묶는다', () => {
 });
 
 test('범위는 앞뒤 14일보다 좁거나 3개월보다 넓지 않다', () => {
-  assert.deepEqual(buildFlow({ items: [], clinics: [], medicines: [] }, today).range, { start: '2026-12-12', end: '2027-01-09' });
-  const wide = buildFlow({ items: [medicine('m', '2026-01-01', 900)], clinics: [], medicines: [] }, today).range;
+  assert.deepEqual(buildFlow({ items: [], clinics: [], medicines: [], payees: [] }, today).range, { start: '2026-12-12', end: '2027-01-09' });
+  const wide = buildFlow({ items: [medicine('m', '2026-01-01', 900)], clinics: [], medicines: [], payees: [] }, today).range;
   assert.deepEqual(wide, { start: '2026-09-26', end: '2027-03-26' });
   assert.deepEqual([flowPosition(wide, '2026-01-01'), flowPosition(wide, '2028-01-01')], [0, 100]);
 });

@@ -1,4 +1,4 @@
-// 병원과 약 정보 입력의 공통 부분. 관리 화면과, 일정을 등록하다 여는 창이 함께 쓴다.
+// 병원, 약, 납부 대상 정보 입력의 공통 부분. 관리 화면과, 일정을 등록하다 여는 창이 함께 쓴다.
 
 import { button, h } from './dom.js';
 import { showErrors } from './field.js';

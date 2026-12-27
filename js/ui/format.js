@@ -14,6 +14,11 @@ const STATUS_LABEL = {
   medicine: { planned: '복용 시작 전', taking: '복용 중', check: '복용 확인 필요' },
 };
 
+export const CATEGORY_LABEL = {
+  housing: '주거·공과금', insurance: '보험', telecom: '통신', tax: '세금', finance: '금융', other: '구독·기타',
+};
+export const METHOD_LABEL = { auto: '자동이체', manual: '직접 납부' };
+
 export const SLOT_LABEL = { morning: '아침', noon: '점심', evening: '저녁', bedtime: '자기 전' };
 
 export const SHAPE_LABEL = { tablet: '둥근 알약', capsule: '캡슐', oval: '긴 알약', liquid: '물약', drops: '안약' };
@@ -63,6 +68,12 @@ export function formatStatus(type, status) {
 
 export function formatMoney(amount) {
   return `${amount.toLocaleString('ko-KR')}원`;
+}
+
+/** 납부의 금액. 매번 다른 대상의 아직 내지 않은 금액은 예상이라고 알린다. */
+export function formatAmount(item, payee) {
+  if (item.amount === null) return '금액 미입력';
+  return `${payee?.varies && item.completedAt === null ? '예상 ' : ''}${formatMoney(item.amount)}`;
 }
 
 export function formatTime(time) {

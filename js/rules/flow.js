@@ -21,7 +21,7 @@ function pointRows(data, type) {
   const rows = new Map();
   for (const item of data.items.filter((candidate) => candidate.type === type).sort(byUrgency)) {
     const hidden = isHidden(item, data);
-    const key = JSON.stringify([type === 'visit' ? item.clinicId : item.title, hidden]);
+    const key = JSON.stringify([type === 'visit' ? item.clinicId : item.payeeId, hidden]);
     if (!rows.has(key)) rows.set(key, { type, name: itemTitle(item, data), hidden, done: [], pending: [] });
     rows.get(key)[item.completedAt === null ? 'pending' : 'done'].push(item);
   }
@@ -31,7 +31,7 @@ function pointRows(data, type) {
 }
 
 /**
- * medicines는 미완료 약, visits는 병원별, payments는 이름별 줄이다. 줄의 done과 pending은 기한 순서다.
+ * medicines는 미완료 약, visits는 병원별, payments는 납부 대상별 줄이다. 줄의 done과 pending은 기한 순서다.
  * 날짜 범위는 줄에 있는 일정에 맞추되 오늘 앞뒤로 14일보다 좁거나 3개월보다 넓지 않다.
  */
 export function buildFlow(data, today) {

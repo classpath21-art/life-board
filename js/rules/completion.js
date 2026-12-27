@@ -1,6 +1,7 @@
 // 완료와 완료 취소. 받은 데이터는 바꾸지 않고 새 데이터를 돌려준다.
 
 import { nextDueDate, todayLocal } from './dates.js';
+import { findEntry } from './catalog.js';
 import { newId } from './items.js';
 
 function failure(code, message) {
@@ -25,6 +26,13 @@ function sameValue(a, b) {
   return keys.length === Object.keys(b).length && keys.every((key) => sameValue(a[key], b[key]));
 }
 
+/** 납입 만기가 있는 납부의 마지막 회차이면 true. 다음 회차가 만기보다 뒤이면 만들지 않는다. */
+export function isLastPayment(data, item) {
+  const endDate = findEntry(data.payees, item.payeeId)?.endDate ?? null;
+  const next = item.repeat ? nextDueDate(item.repeat, item.dueDate) : null;
+  return endDate !== null && next !== null && next > endDate;
+}
+
 /**
  * 일정을 완료한다. 반복 일정이면 다음 회차를 하나만 만든다.
  * 성공: { ok: true, changed, data }. 이미 완료된 일정이면 changed가 false이고 data는 그대로다.
@@ -38,7 +46,7 @@ export function completeItem(data, id, { today = todayLocal(), createId = newId 
   const completed = { ...item, completedAt: today };
   // 취소할 때 지우지 않고 남겨 둔 다음 회차가 있으면 새로 만들지 않는다.
   const hasNext = item.nextId !== null && data.items.some((candidate) => candidate.id === item.nextId);
-  if (!item.repeat || hasNext) {
+  if (!item.repeat || hasNext || isLastPayment(data, item)) {
     return { ok: true, changed: true, data: { ...data, items: replaceItem(data.items, completed) } };
   }
 

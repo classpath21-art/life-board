@@ -1,12 +1,14 @@
 // 일정의 형식: 만들기와 검사.
 
+import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
+const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'payees', 'payKinds', 'items', 'doseTimes', 'doses'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
 const TYPE_KEYS = {
-  payment: ['amount', 'repeat'],
+  payment: ['payeeId', 'amount', 'repeat'],
   visit: ['clinicId', 'time', 'repeat'],
   medicine: ['startDate', 'days', 'months', 'clinicId', 'medicineId'],
 };
@@ -21,6 +23,21 @@ const CLINIC_KEYS = ['id', 'name', 'phone', 'address', 'memo', 'sensitive'];
 // 비어 있으면 null인 약의 글자 항목: 병명, 복용 방법, 제조사, 효능·효과, 용법·용량.
 const MEDICINE_TEXTS = ['condition', 'directions', 'manufacturer', 'effects', 'dosage'];
 const MEDICINE_KEYS = ['id', 'name', ...MEDICINE_TEXTS, 'memo', 'slots', 'schedule', 'look', 'photo'];
+
+const PAYEE_KEYS = ['id', 'name', 'kindId', 'organization', 'method', 'varies', 'endDate', 'memo', 'sensitive'];
+const PAY_KIND_KEYS = ['id', 'category', 'name'];
+
+/** 납부의 분류. 화면에 보이는 순서다. 분류는 정해져 있고 그 안의 종류는 사용자가 바꿀 수 있다. */
+export const PAY_CATEGORIES = ['housing', 'insurance', 'telecom', 'tax', 'finance', 'other'];
+const PAY_KINDS = [
+  ['maintenance', 'housing', '관리비'], ['gas', 'housing', '가스비'], ['electricity', 'housing', '전기요금'], ['water', 'housing', '수도요금'],
+  ['medical', 'insurance', '실손보험'], ['car-insurance', 'insurance', '자동차보험'], ['health', 'insurance', '건강보험료'],
+  ['mobile', 'telecom', '휴대폰'], ['internet', 'telecom', '인터넷'],
+  ['property-tax', 'tax', '재산세'], ['car-tax', 'tax', '자동차세'],
+  ['loan', 'finance', '대출'], ['credit-card', 'finance', '카드'],
+  ['subscription', 'other', '구독'], ['fee', 'other', '회비'], ['education', 'other', '교육'],
+];
+const defaultPayKinds = () => PAY_KINDS.map(([id, category, name]) => ({ id, category, name }));
 
 // 사진은 JPEG를 base64 글자로 바꾼 것이다. 브라우저가 저장할 수 있는 양(약 500만 자)을 저장본과 직전 저장본이
 // 나누어 쓰므로, 사진이 많아도 복용 기록을 저장할 자리가 남도록 전체의 크기도 정한다.
@@ -39,7 +56,10 @@ export const MAX_INTERVAL_DAYS = 90;
 const DOSE_KEYS = ['medicineId', 'date', 'slot', 'status', 'time'];
 
 export function emptyData() {
-  return { schemaVersion: SCHEMA_VERSION, clinics: [], medicines: [], items: [], doseTimes: { ...DOSE_TIMES }, doses: [] };
+  return {
+    schemaVersion: SCHEMA_VERSION, clinics: [], medicines: [], payees: [], payKinds: defaultPayKinds(), items: [],
+    doseTimes: { ...DOSE_TIMES }, doses: [],
+  };
 }
 
 // 1 → 2: 약에 처방 개월 수(months)와 처방 병원 이름(clinic)을 더한다.
@@ -138,6 +158,17 @@ function upgradeTo9(data) {
   return { ...data, schemaVersion: 9, medicines };
 }
 
+// 9 → 10: 납부 일정의 이름으로 납부 대상을 만들고 일정에는 payeeId를 둔다. 종류와 내는 방법은 고르지 않은 것으로 둔다.
+function upgradeTo10(data) {
+  const { entries, idFor } = collectNames('payee', {
+    kindId: null, organization: null, method: null, varies: false, endDate: null, memo: '', sensitive: false,
+  });
+  const items = data.items.map((item) => (isObject(item) && item.type === 'payment' && isNonEmptyText(item.title)
+    ? { ...item, title: '', payeeId: idFor(item.title) }
+    : item));
+  return { ...data, schemaVersion: 10, payees: entries, payKinds: defaultPayKinds(), items };
+}
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -150,6 +181,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 6) upgraded = upgradeTo7(upgraded);
   if (upgraded.schemaVersion === 7) upgraded = upgradeTo8(upgraded);
   if (upgraded.schemaVersion === 8) upgraded = upgradeTo9(upgraded);
+  if (upgraded.schemaVersion === 9) upgraded = upgradeTo10(upgraded);
   return upgraded;
 }
 
@@ -173,7 +205,10 @@ export function createItem(fields, id = newId()) {
     item.dueDate = validStart ? medicineEndDate(item.startDate, item.days) : null;
     return item;
   }
-  if (item.type === 'payment') item.amount ??= null;
+  if (item.type === 'payment') {
+    item.payeeId ??= null;
+    item.amount ??= null;
+  }
   if (item.type === 'visit') {
     item.clinicId ??= null;
     item.time ??= null;
@@ -215,9 +250,10 @@ export function validateItem(item) {
   if (!isObject(item) || !Object.hasOwn(TYPE_KEYS, item.type)) return '일정 종류가 올바르지 않습니다.';
   if (!hasExactKeys(item, [...COMMON_KEYS, ...TYPE_KEYS[item.type]])) return '일정 항목이 빠졌거나 더 있습니다.';
   if (!isNonEmptyText(item.id)) return 'id가 올바르지 않습니다.';
-  // 방문의 title은 방문 목적이라 비울 수 있고, 약의 이름은 약 목록에만 둔다.
-  if (typeof item.title !== 'string' || (item.type === 'payment' && !isNonEmptyText(item.title))) return '제목이 비어 있습니다.';
+  // 방문의 title은 방문 목적이라 비울 수 있고, 약과 납부의 이름은 각 목록에만 둔다.
+  if (typeof item.title !== 'string') return '제목이 올바르지 않습니다.';
   if (item.type === 'medicine' && item.title !== '') return '약 이름은 약 목록에 있어야 합니다.';
+  if (item.type === 'payment' && item.title !== '') return '납부 이름은 납부 대상 목록에 있어야 합니다.';
   if (!isValidDate(item.dueDate)) return '기한이 올바르지 않습니다.';
   if (typeof item.sensitive !== 'boolean') return '민감 여부가 올바르지 않습니다.';
   if (typeof item.memo !== 'string') return '메모가 올바르지 않습니다.';
@@ -236,6 +272,7 @@ export function validateItem(item) {
     if (item.dueDate !== medicineEndDate(item.startDate, item.days)) return '소진일이 시작일과 일수에 맞지 않습니다.';
     return null;
   }
+  if (item.type === 'payment' && !isNonEmptyText(item.payeeId)) return '납부 대상이 올바르지 않습니다.';
   if (item.type === 'payment' && item.amount !== null && !(Number.isSafeInteger(item.amount) && item.amount >= 0)) {
     return '금액은 0 이상의 정수여야 합니다.';
   }
@@ -296,6 +333,28 @@ function validateMedicine(medicine) {
   return null;
 }
 
+function validatePayKind(kind) {
+  if (!isObject(kind) || !hasExactKeys(kind, PAY_KIND_KEYS)) return '납부 종류의 항목이 빠졌거나 더 있습니다.';
+  if (!isNonEmptyText(kind.id)) return '납부 종류의 id가 올바르지 않습니다.';
+  if (!isNonEmptyText(kind.name)) return '납부 종류의 이름이 비어 있습니다.';
+  if (!PAY_CATEGORIES.includes(kind.category)) return '납부 분류가 올바르지 않습니다.';
+  return null;
+}
+
+function validatePayee(payee) {
+  if (!isObject(payee) || !hasExactKeys(payee, PAYEE_KEYS)) return '납부 대상의 항목이 빠졌거나 더 있습니다.';
+  if (!isNonEmptyText(payee.id)) return '납부 대상의 id가 올바르지 않습니다.';
+  if (!isNonEmptyText(payee.name)) return '납부 대상의 이름이 비어 있습니다.';
+  if (payee.kindId !== null && !isNonEmptyText(payee.kindId)) return '납부 대상의 종류가 올바르지 않습니다.';
+  if (payee.organization !== null && !isNonEmptyText(payee.organization)) return '납부 기관이 올바르지 않습니다.';
+  if (![null, 'auto', 'manual'].includes(payee.method)) return '내는 방법이 올바르지 않습니다.';
+  if (typeof payee.varies !== 'boolean') return '금액이 매번 다른지가 올바르지 않습니다.';
+  if (payee.endDate !== null && !isValidDate(payee.endDate)) return '납입 만기가 올바르지 않습니다.';
+  if (typeof payee.memo !== 'string') return '납부 대상의 메모가 올바르지 않습니다.';
+  if (typeof payee.sensitive !== 'boolean') return '납부 대상의 민감 여부가 올바르지 않습니다.';
+  return null;
+}
+
 function validateDoseTimes(times) {
   return isObject(times) && hasExactKeys(times, SLOTS) && SLOTS.every((slot) => isTime(times[slot]))
     && SLOTS.every((slot, index) => index === 0 || times[SLOTS[index - 1]] < times[slot])
@@ -323,7 +382,7 @@ function validateList(entries, validate, label, ids) {
   for (const entry of entries) {
     const problem = validate(entry);
     if (problem) return problem;
-    if (ids.has(entry.id)) return `같은 id의 ${label}이 두 개 이상 있습니다.`;
+    if (ids.has(entry.id)) return `같은 id의 ${particle(label, '이', '가')} 두 개 이상 있습니다.`;
     ids.add(entry.id);
   }
   return null;
@@ -331,12 +390,16 @@ function validateList(entries, validate, label, ids) {
 
 /** 저장 데이터 전체를 검사한다. 문제가 없으면 null, 있으면 설명 문자열. */
 export function validateData(data) {
-  if (!isObject(data) || !hasExactKeys(data, ['schemaVersion', 'clinics', 'medicines', 'items', 'doseTimes', 'doses'])) return '저장 데이터의 구조가 올바르지 않습니다.';
+  if (!isObject(data) || !hasExactKeys(data, DATA_KEYS)) return '저장 데이터의 구조가 올바르지 않습니다.';
   if (data.schemaVersion !== SCHEMA_VERSION) return '지원하지 않는 데이터 버전입니다.';
   const clinicIds = new Set();
   const medicineIds = new Set();
+  const payeeIds = new Set();
+  const payKindIds = new Set();
   const problem = validateList(data.clinics, validateClinic, '병원', clinicIds)
     ?? validateList(data.medicines, validateMedicine, '약', medicineIds)
+    ?? validateList(data.payKinds, validatePayKind, '납부 종류', payKindIds)
+    ?? validateList(data.payees, validatePayee, '납부 대상', payeeIds)
     ?? validateList(data.items, validateItem, '일정', new Set())
     ?? validateDoseTimes(data.doseTimes)
     ?? validateDoses(data.doses, medicineIds);
@@ -344,9 +407,11 @@ export function validateData(data) {
   if (data.medicines.reduce((total, { photo }) => total + (photo?.length ?? 0), 0) > MAX_PHOTOS_LENGTH) {
     return '약 사진이 너무 많습니다. 쓰지 않는 약의 사진을 빼 주세요.';
   }
+  if (data.payees.some(({ kindId }) => kindId !== null && !payKindIds.has(kindId))) return '납부 대상에 적힌 종류가 목록에 없습니다.';
   for (const item of data.items) {
     if ((item.clinicId ?? null) !== null && !clinicIds.has(item.clinicId)) return '일정에 적힌 병원이 목록에 없습니다.';
     if (item.type === 'medicine' && !medicineIds.has(item.medicineId)) return '일정에 적힌 약이 목록에 없습니다.';
+    if (item.type === 'payment' && !payeeIds.has(item.payeeId)) return '일정에 적힌 납부 대상이 목록에 없습니다.';
   }
   return null;
 }

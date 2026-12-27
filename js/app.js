@@ -4,19 +4,21 @@ import { backupFileName, checkBackupSize, parseBackup, serializeBackup } from '.
 import { addItem, addVisited, buildItem, removeItem, restoreItem, undoCompleteAndAdded, updateItem } from './rules/changes.js';
 import { findEntry } from './rules/catalog.js';
 import { clinicCatalog, visitDate } from './rules/clinics.js';
-import { completeItem } from './rules/completion.js';
+import { completeItem, isLastPayment } from './rules/completion.js';
 import { classifyDueDate, timeLocal, todayLocal } from './rules/dates.js';
 import { dueSlots, recordDoses, restoreDoses } from './rules/doses.js';
 import { emptyData } from './rules/items.js';
 import { medicineCatalog } from './rules/medicines.js';
+import { payKindCatalog, payeeCatalog } from './rules/payees.js';
 import { themeAt } from './rules/theme.js';
+import { particle } from './rules/words.js';
 import { createStore } from './storage/store.js';
 import { createBoard } from './ui/board.js';
 import { createCatalogScreen } from './ui/catalog.js';
 import { createClinicForm } from './ui/clinic-form.js';
 import { createClinicList } from './ui/clinics.js';
 import {
-  askFollowUp, askMedicine, askNewClinic, askNewMedicine, askVisited, confirmBackup, confirmClear, confirmDelete,
+  askFollowUp, askMedicine, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askVisited, confirmBackup, confirmClear, confirmDelete,
   confirmDeleteEntry, confirmEarly, confirmRestore, showPhoto,
 } from './ui/dialogs.js';
 import { createDoseTimesScreen } from './ui/dose-times.js';
@@ -29,6 +31,8 @@ import { icon } from './ui/icon.js';
 import { createList } from './ui/list.js';
 import { createMedicineForm } from './ui/medicine-form.js';
 import { createMedicineList } from './ui/medicines.js';
+import { createPayKindForm, createPayeeForm } from './ui/payee-form.js';
+import { createPayKindList, createPayeeList } from './ui/payees.js';
 import { createSettings } from './ui/settings.js';
 import { applyTheme } from './ui/theme.js';
 import { showToast } from './ui/toast.js';
@@ -115,7 +119,7 @@ async function afterComplete(data, id) {
     addForm = createAddForm({ type: 'medicine', clinicId: completed.clinicId, startDate: visitDate(completed) });
     navigate('add');
   }
-  let message = '완료했습니다.';
+  let message = isLastPayment(data, completed) && !next ? '완료했습니다. 납입 만기가 되어 다음 납부는 없습니다.' : '완료했습니다.';
   if (added) message = '완료하고 다음 일정을 등록했습니다.';
   else if (next) message = `완료했습니다. 다음 일정은 ${formatDate(next.dueDate, todayLocal())}입니다.`;
   afterChange(message, () => undoCompletion(id, added));
@@ -124,7 +128,7 @@ async function afterComplete(data, id) {
 const actions = {
   async complete(item) {
     if (isDoubleTap()) return;
-    if (item.repeat && item.dueDate > todayLocal() && !await confirmEarly(item)) return;
+    if (item.repeat && item.dueDate > todayLocal() && !await confirmEarly(item, isLastPayment(loadData(), item))) return;
 
     const result = change((data) => completeItem(data, item.id));
     if (!result.ok) {
@@ -172,6 +176,12 @@ const actions = {
   editClinic: (id) => navigate('clinic', id),
   medicines: () => navigate('medicines'),
   addMedicine: () => navigate('medicine'),
+  payees: () => navigate('payees'),
+  addPayee: () => navigate('payee'),
+  editPayee: (id) => navigate('payee', id),
+  payKinds: () => navigate('payKinds'),
+  addPayKind: () => navigate('payKind'),
+  editPayKind: (id) => navigate('payKind', id),
   showPhoto,
   editMedicine: (id) => navigate('medicine', id),
   restoreBackup() {
@@ -210,7 +220,7 @@ const actions = {
     const previous = store.load();
     const replaced = store.replaceAll(parsed.data);
     if (!replaced.ok) return replaced;
-    afterChange(`백업 파일의 내용으로 바꿨습니다. 일정 ${parsed.data.items.length}건, 병원 ${parsed.data.clinics.length}곳, 약 ${parsed.data.medicines.length}종.`,
+    afterChange(`백업 파일의 내용으로 바꿨습니다. 일정 ${parsed.data.items.length}건, 병원 ${parsed.data.clinics.length}곳, 약 ${parsed.data.medicines.length}종, 납부 대상 ${parsed.data.payees.length}개.`,
       previous.ok ? () => undoReplace(previous.data, parsed.data) : null, true);
     return { ok: true };
   },
@@ -230,6 +240,7 @@ const context = { load: store.load, loadLastBackup: store.loadLastBackup, loadTh
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
   clinics: createClinicList(context), medicines: createMedicineList(context), doses: createDoseHistory(context),
+  payees: createPayeeList(context), payKinds: createPayKindList(context),
 };
 
 // 다른 메뉴를 보고 와도 쓰던 내용이 남도록 등록할 때까지 같은 화면을 쓴다.
@@ -243,12 +254,16 @@ function loadData() {
 const onAddClinic = () => askNewClinic((fields) => change((data) => clinicCatalog.add(data, fields)));
 const onAddMedicine = () => askNewMedicine(loadData(), (fields) => change((data) => medicineCatalog.add(data, fields)));
 
+const onAddKind = () => askNewPayKind((fields) => change((data) => payKindCatalog.add(data, fields)));
+const onAddPayee = () => askNewPayee({ loadData, onAddKind }, (fields) => change((data) => payeeCatalog.add(data, fields)));
+
 function createAddForm(initial = null) {
   return createForm({
     initial,
     loadData,
     onAddClinic,
     onAddMedicine,
+    onAddPayee,
     // 화면을 그대로 두고 이어서 등록한다. 남길 칸은 입력 화면이 정한다.
     onSaveMore(fields) {
       const result = change((data) => addItem(data, buildItem(fields)));
@@ -287,6 +302,7 @@ function createEditForm(id) {
     loadData,
     onAddClinic,
     onAddMedicine,
+    onAddPayee,
     onCancel: leave,
     onSave(fields) {
       const result = change((data) => updateItem(data, id, fields));
@@ -315,7 +331,7 @@ function createEditForm(id) {
   });
 }
 
-// 병원과 약의 추가·수정 화면. list는 저장 데이터의 목록 이름이자 돌아갈 화면이다.
+// 병원, 약, 납부 대상, 납부 종류의 추가·수정 화면. list는 저장 데이터의 목록 이름이자 돌아갈 화면이다.
 function createEntryEditor({ list, label, catalog, createEntry }, id) {
   const loaded = store.load();
   const previous = id && loaded.ok ? findEntry(loaded.data[list], id) : null;
@@ -328,7 +344,7 @@ function createEntryEditor({ list, label, catalog, createEntry }, id) {
       const result = change((data) => (previous ? catalog.update(data, id, fields) : catalog.add(data, fields)));
       if (result.ok) {
         leave();
-        showToast(previous ? `${label} 정보를 수정했습니다.` : `${label}을 추가했습니다.`);
+        showToast(previous ? `${label} 정보를 수정했습니다.` : `${particle(label, '을', '를')} 추가했습니다.`);
       }
       return result;
     },
@@ -346,7 +362,7 @@ function createEntryEditor({ list, label, catalog, createEntry }, id) {
         return;
       }
       leave();
-      showToast(`${label}을 삭제했습니다.`, {
+      showToast(`${particle(label, '을', '를')} 삭제했습니다.`, {
         onUndo() {
           const restored = change((data) => catalog.restore(data, result));
           if (restored.ok) afterChange('삭제를 취소했습니다.');
@@ -360,6 +376,8 @@ function createEntryEditor({ list, label, catalog, createEntry }, id) {
 const EDITORS = {
   clinic: { list: 'clinics', label: '병원', catalog: clinicCatalog, createEntry: createClinicForm },
   medicine: { list: 'medicines', label: '약', catalog: medicineCatalog, createEntry: (options) => createMedicineForm({ ...options, data: loadData() }) },
+  payee: { list: 'payees', label: '납부 대상', catalog: payeeCatalog, createEntry: (options) => createPayeeForm({ ...options, loadData, onAddKind }) },
+  payKind: { list: 'payKinds', label: '납부 종류', catalog: payKindCatalog, createEntry: createPayKindForm },
 };
 
 function createDoseTimesEditor() {
@@ -381,6 +399,7 @@ function createDoseTimesEditor() {
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'board',
+  payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings',
 };
 
 function show(name, id) {
