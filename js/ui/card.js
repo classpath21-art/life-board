@@ -42,9 +42,15 @@ function doneButton(item, name, actions) {
   return button(label, () => actions.complete(item), { class: 'primary', 'aria-label': `${name} ${label}` });
 }
 
-export function statusTag(item, today) {
+function doneDateLabel(item) {
+  if (item.skipped) return '건너뛴 날';
+  return item.type === 'payment' ? '낸 날' : '완료 표시한 날';
+}
+
+export function statusTag(item, data, today) {
   const status = itemStatus(item, today);
-  return h('span', { class: `tag tag-${status}${status === 'planned' ? ` tag-${item.type}` : ''}` }, formatStatus(item.type, status));
+  const isAuto = findEntry(data.payees, item.payeeId)?.method === 'auto';
+  return h('span', { class: `tag tag-${status}${status === 'planned' ? ` tag-${item.type}` : ''}` }, formatStatus(item.type, status, isAuto));
 }
 
 /** 현황판 카드. 일정이나 그 병원, 납부 대상이 이름 숨기기이면 종류와 숨김 표시만 보여준다. */
@@ -56,7 +62,7 @@ export function boardCard(item, data, today, actions) {
     h('div', { class: 'card-main' },
       h('p', { class: 'card-meta' },
         h('span', { class: 'badge' }, formatRelative(item.dueDate, today)),
-        statusTag(item, today)),
+        statusTag(item, data, today)),
       h('h3', { class: 'card-title' }, badgeOf(item, data, hidden), h('span', {}, name)),
       extras.map((text) => h('p', {}, text)),
       h('p', {}, labeled(DUE_LABEL[item.type], formatDate(item.dueDate, today))),
@@ -75,7 +81,7 @@ export function listCard(item, data, today, actions) {
     h('button', { type: 'button', class: 'card-main card-open', onclick: () => actions.edit(item.id) },
       h('span', { class: 'card-meta' },
         done ? null : h('span', { class: 'badge' }, formatRelative(item.dueDate, today)),
-        statusTag(item, today),
+        statusTag(item, data, today),
         item.repeat ? h('span', {}, formatRepeat(item.repeat)) : null,
         isHidden(item, data) ? h('span', {}, '민감') : null),
       h('span', { class: 'card-title' }, badgeOf(item, data), h('span', {}, name)),
@@ -84,11 +90,12 @@ export function listCard(item, data, today, actions) {
       extras.map((text) => h('span', {}, text)),
       h('span', {}, labeled(DUE_LABEL[item.type], formatDate(item.dueDate, today))),
       done
-        ? h('span', {}, labeled('완료 표시한 날', formatDate(item.completedAt, today)))
+        ? [h('span', {}, labeled(doneDateLabel(item), formatDate(item.completedAt, today))),
+          item.type === 'payment' && !item.skipped ? h('span', { class: 'card-detail' }, detailText(item, data, today)) : null]
         : h('span', { class: 'card-detail' }, detailText(item, data, today)),
       item.memo ? h('span', { class: 'card-memo' }, item.memo) : null,
       h('span', { class: 'card-hint' }, '눌러서 수정')),
     done
-      ? button('완료 취소', () => actions.undoComplete(item.id), { 'aria-label': `${name} 완료 취소` })
+      ? button(item.skipped ? '건너뜀 취소' : '완료 취소', () => actions.undoComplete(item.id), { 'aria-label': `${name} ${item.skipped ? '건너뜀' : '완료'} 취소` })
       : doneButton(item, name, actions));
 }

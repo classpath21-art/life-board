@@ -1,5 +1,5 @@
 // 납부 대상과 납부 종류: 입력 검사, 추가·수정·삭제와 다음 납부.
-// 금액, 납부일, 반복은 일정에만 둔다. 납부 대상을 고치면 그 대상의 다음 납부 하나만 바뀌고 지난 기록은 그대로다.
+// 금액, 납부기한, 내는 주기는 일정에만 둔다. 납부 대상을 고치면 그 대상의 다음 납부 하나만 바뀌고 지난 기록은 그대로다.
 
 import { createCatalog, findEntry } from './catalog.js';
 import { addItem, updateItem } from './changes.js';
@@ -15,7 +15,7 @@ export const payKindCatalog = createCatalog({
   list: 'payKinds', ref: 'kindId', label: '납부 종류', users: 'payees', describeUsage: (payees) => `납부 대상 ${payees.length}개`,
 });
 
-/** 이 대상의 다음 납부. 반복하는 미완료 납부를 먼저 보고, 그중 납부일이 가장 이른 것이다. 없으면 null. */
+/** 이 대상의 다음 납부. 반복하는 미완료 납부를 먼저 보고, 그중 납부기한이 가장 이른 것이다. 없으면 null. */
 export function nextPayment(items, payeeId) {
   const pending = items.filter((item) => item.payeeId === payeeId && item.completedAt === null);
   const repeating = pending.filter((item) => item.repeat !== null);
@@ -63,14 +63,14 @@ export function parsePayeeForm(values, hasNext = false) {
     if (parsed.ok) {
       const { dueDate, amount, repeat } = parsed.fields;
       payment = { dueDate, amount, repeat };
-      if (values.endDate && !errors.endDate && values.endDate < dueDate) errors.endDate = '납입 만기가 다음 납부일보다 빠릅니다.';
+      if (values.endDate && !errors.endDate && values.endDate < dueDate) errors.endDate = '납입 만기가 다음 납부기한보다 빠릅니다.';
     } else {
       Object.assign(errors, parsed.errors);
     }
   } else if (hasNext) {
-    errors.dueDate = '다음 납부일을 골라 주세요. 더 내지 않으면 전체에서 그 납부를 삭제해 주세요.';
+    errors.dueDate = '다음 납부기한을 골라 주세요. 더 내지 않으면 전체에서 그 납부를 삭제해 주세요.';
   } else if (values.amount?.trim()) {
-    errors.dueDate = '금액을 넣으려면 다음 납부일도 골라 주세요.';
+    errors.dueDate = '금액을 넣으려면 다음 납부기한도 골라 주세요.';
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {

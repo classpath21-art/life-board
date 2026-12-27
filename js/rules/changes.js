@@ -12,14 +12,16 @@ function sameRepeat(a, b) {
 /**
  * 입력값으로 일정을 만든다. previous가 있으면 id와 완료 상태를 이어받는다.
  * 기한과 반복이 그대로면 원래 기준일을 지키고, 하나라도 바뀌면 새 기한이 기준일이 된다.
+ * paidDate는 이미 낸 납부의 낸 날을 고칠 때만 있다.
  */
-export function buildItem(fields, previous = null) {
+export function buildItem({ paidDate = null, ...fields }, previous = null) {
   if (!previous) return createItem(fields);
   const item = {
     ...createItem(fields, previous.id),
-    completedAt: previous.completedAt,
+    completedAt: previous.completedAt === null ? null : paidDate ?? previous.completedAt,
     nextId: previous.nextId,
   };
+  if (item.type === 'payment') item.skipped = previous.skipped;
   if (item.dueDate === previous.dueDate && sameRepeat(item.repeat, previous.repeat)) {
     item.repeat.anchorDate = previous.repeat.anchorDate;
   }
@@ -58,9 +60,14 @@ export function restoreItem(data, item, index) {
 /**
  * 완료를 취소하고, 완료 직후 이어서 등록한 일정(added)도 지운다.
  * 그 일정이 그 사이에 바뀌었으면 지우지 않고 notice로 알린다.
+ * original은 완료하기 전의 납부다. 있으면 완료하면서 바꾼 금액과 메모도 되돌린다.
  */
-export function undoCompleteAndAdded(data, id, added) {
-  const result = undoComplete(data, id);
+export function undoCompleteAndAdded(data, id, added, original = null) {
+  let result = undoComplete(data, id);
+  if (result.ok && original) {
+    const { amount, memo } = original;
+    result = { ...result, data: { ...result.data, items: result.data.items.map((item) => (item.id === id ? { ...item, amount, memo } : item)) } };
+  }
   if (!result.ok || !added) return result;
   const current = result.data.items.find((item) => item.id === added.id);
   if (!current) return result;

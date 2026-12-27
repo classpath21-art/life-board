@@ -11,7 +11,7 @@ const medicineEntry = { id: 'x', name: '가짜 약', condition: null, directions
 const today = '2027-06-15';
 
 function dataWith(...items) {
-  return { schemaVersion: 10, ...doseDefaults, medicines: [medicineEntry], clinics: [{ id: 'c', name: '가짜 의원', phone: '02-000-0000', address: '가짜 주소', memo: '', sensitive: false }], items };
+  return { schemaVersion: 11, ...doseDefaults, medicines: [medicineEntry], clinics: [{ id: 'c', name: '가짜 의원', phone: '02-000-0000', address: '가짜 주소', memo: '', sensitive: false }], items };
 }
 
 function monthly(dueDate = '2027-01-31') {
@@ -40,7 +40,7 @@ test('다음 회차는 완료일이 아니라 원래 기한에서 만들고 지�
   assert.deepEqual(before, snapshot);
   assert.equal(find(data, 'a').completedAt, today);
   assert.equal(find(data, 'a').nextId, 'b');
-  assert.deepEqual(find(data, 'b'), { ...monthly(), id: 'b', dueDate: '2027-02-28' });
+  assert.deepEqual(find(data, 'b'), { ...monthly(), id: 'b', dueDate: '2027-02-28', memo: '' });
   assert.equal(find(complete(data, 'b', 'c').data, 'c').dueDate, '2027-03-31');
 });
 

@@ -2,7 +2,13 @@
 
 import { daysForMonths, isValidDate, medicineEndDate } from './dates.js';
 
-const DUE_MESSAGE = { payment: '납부일을 골라 주세요.', visit: '방문일을 골라 주세요.' };
+const DUE_MESSAGE = { payment: '납부기한을 골라 주세요.', visit: '방문일을 골라 주세요.' };
+
+/** 성공: { date }, 실패: { error } */
+export function parsePaidDate(text, today) {
+  if (!isValidDate(text)) return { error: '실제로 낸 날을 골라 주세요.' };
+  return text > today ? { error: '낸 날은 오늘이나 지난 날짜여야 합니다.' } : { date: text };
+}
 
 function parseInteger(text) {
   return /^\d+$/.test(text) ? Number(text) : NaN;
@@ -14,10 +20,11 @@ function finish(errors, fields) {
 
 /**
  * 성공: { ok: true, fields }, 실패: { ok: false, errors: { 칸 이름: 쉬운 설명 } }
+ * paidDate는 이미 낸 납부를 고칠 때만 있고, today는 그 날짜를 검사할 때만 쓴다.
  * timeIncomplete는 시간 칸을 일부만 채운 경우다. 비운 것과 구분해 알린다.
  * 약의 기간은 periodUnit이 'months'이면 periodMonths, 아니면 days 칸을 쓴다.
  */
-export function parseForm(values) {
+export function parseForm(values, today) {
   const { type } = values;
   if (!['payment', 'visit', 'medicine'].includes(type)) return { ok: false, errors: { type: '종류를 골라 주세요.' } };
 
@@ -55,6 +62,11 @@ export function parseForm(values) {
       fields.amount = amount === '' ? null : parseInteger(amount);
       if (Number.isNaN(fields.amount)) errors.amount = '금액은 숫자만 입력해 주세요.';
       else if (fields.amount !== null && !Number.isSafeInteger(fields.amount)) errors.amount = '금액이 너무 큽니다.';
+      if (values.paidDate !== undefined) {
+        const paid = parsePaidDate(values.paidDate, today);
+        if (paid.error) errors.paidDate = paid.error;
+        else fields.paidDate = paid.date;
+      }
     } else {
       fields.time = values.time === '' ? null : values.time;
       if (values.timeIncomplete) errors.time = '시간을 끝까지 입력하거나 비워 주세요.';

@@ -10,6 +10,8 @@ import { dueSlots, recordDoses, restoreDoses } from './rules/doses.js';
 import { emptyData } from './rules/items.js';
 import { medicineCatalog } from './rules/medicines.js';
 import { payKindCatalog, payeeCatalog } from './rules/payees.js';
+import { isHidden, itemTitle } from './rules/names.js';
+import { previousPayment } from './rules/payments.js';
 import { themeAt } from './rules/theme.js';
 import { particle } from './rules/words.js';
 import { createStore } from './storage/store.js';
@@ -18,7 +20,7 @@ import { createCatalogScreen } from './ui/catalog.js';
 import { createClinicForm } from './ui/clinic-form.js';
 import { createClinicList } from './ui/clinics.js';
 import {
-  askFollowUp, askMedicine, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askVisited, confirmBackup, confirmClear, confirmDelete,
+  askFollowUp, askMedicine, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisited, confirmBackup, confirmClear, confirmDelete,
   confirmDeleteEntry, confirmEarly, confirmRestore, showPhoto,
 } from './ui/dialogs.js';
 import { createDoseTimesScreen } from './ui/dose-times.js';
@@ -33,6 +35,7 @@ import { createMedicineForm } from './ui/medicine-form.js';
 import { createMedicineList } from './ui/medicines.js';
 import { createPayKindForm, createPayeeForm } from './ui/payee-form.js';
 import { createPayKindList, createPayeeList } from './ui/payees.js';
+import { createPayments } from './ui/payments.js';
 import { createSettings } from './ui/settings.js';
 import { applyTheme } from './ui/theme.js';
 import { showToast } from './ui/toast.js';
@@ -102,8 +105,8 @@ function undoReplace(previous, replaced) {
   else afterChange('복원을 취소하고 이전 일정으로 되돌렸습니다.');
 }
 
-function undoCompletion(id, added = null) {
-  const result = change((data) => undoCompleteAndAdded(data, id, added));
+function undoCompletion(id, added = null, original = null) {
+  const result = change((data) => undoCompleteAndAdded(data, id, added, original));
   if (!result.ok) reportFailure(result);
   else afterChange(['완료를 취소했습니다.', result.notice?.message].filter(Boolean).join(' '));
 }
@@ -119,16 +122,48 @@ async function afterComplete(data, id) {
     addForm = createAddForm({ type: 'medicine', clinicId: completed.clinicId, startDate: visitDate(completed) });
     navigate('add');
   }
-  let message = isLastPayment(data, completed) && !next ? '완료했습니다. 납입 만기가 되어 다음 납부는 없습니다.' : '완료했습니다.';
+  let message = '완료했습니다.';
   if (added) message = '완료하고 다음 일정을 등록했습니다.';
   else if (next) message = `완료했습니다. 다음 일정은 ${formatDate(next.dueDate, todayLocal())}입니다.`;
   afterChange(message, () => undoCompletion(id, added));
 }
 
+/** 납부는 낸 금액과 낸 날을 확인하고 완료하거나, 이번만 건너뛴다. */
+async function settlePayment(item) {
+  const data = loadData();
+  const isLast = isLastPayment(data, item);
+  let result = null;
+  const answer = await askPayment({ item, name: isHidden(item, data) ? null : itemTitle(item, data), last: previousPayment(data.items, item), isLast }, ({ amount, memo, paidDate }) => {
+    result = change((latest) => completeItem(latest, item.id, { today: paidDate, changes: { amount, memo } }));
+    return result;
+  });
+  if (answer === 'edit') actions.edit(item.id);
+  if (answer === 'skip') result = change((latest) => completeItem(latest, item.id, { changes: { skipped: true } }));
+  if (answer !== 'paid' && answer !== 'skip') return;
+  if (!result.ok) {
+    reportFailure(result);
+    return;
+  }
+  if (!result.changed) {
+    refresh();
+    return;
+  }
+  const { nextId } = result.data.items.find((candidate) => candidate.id === item.id);
+  const next = result.data.items.find((candidate) => candidate.id === nextId);
+  let more = '';
+  if (next) more = ` 다음 납부기한은 ${formatDate(next.dueDate, todayLocal())}입니다.`;
+  else if (isLast) more = ' 납입 만기가 되어 다음 납부는 없습니다.';
+  afterChange(`${answer === 'paid' ? '납부 완료로 기록했습니다.' : '이번 납부를 건너뛰었습니다.'}${more}`, () => undoCompletion(item.id, null, item));
+}
+
 const actions = {
   async complete(item) {
     if (isDoubleTap()) return;
-    if (item.repeat && item.dueDate > todayLocal() && !await confirmEarly(item, isLastPayment(loadData(), item))) return;
+    if (item.type === 'payment') {
+      await settlePayment(item);
+      return;
+    }
+    if (item.repeat && item.dueDate > todayLocal() && !await confirmEarly(item)) return;
 
     const result = change((data) => completeItem(data, item.id));
     if (!result.ok) {
@@ -166,11 +201,16 @@ const actions = {
   doseTimes: () => navigate('doseTimes'),
   undoComplete: (id) => undoCompletion(id),
   edit(id) {
-    editFrom = current === views.flow ? 'flow' : 'list';
+    editFrom = ['flow', 'payments'].find((name) => current === views[name]) ?? 'list';
     navigate('edit', id);
   },
   add: () => navigate('add'),
+  board: () => navigate('board'),
   settings: () => navigate('settings'),
+  payments() {
+    views.payments.reset();
+    navigate('payments');
+  },
   clinics: () => navigate('clinics'),
   addClinic: () => navigate('clinic'),
   editClinic: (id) => navigate('clinic', id),
@@ -240,7 +280,7 @@ const context = { load: store.load, loadLastBackup: store.loadLastBackup, loadTh
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
   clinics: createClinicList(context), medicines: createMedicineList(context), doses: createDoseHistory(context),
-  payees: createPayeeList(context), payKinds: createPayKindList(context),
+  payees: createPayeeList(context), payKinds: createPayKindList(context), payments: createPayments(context),
 };
 
 // 다른 메뉴를 보고 와도 쓰던 내용이 남도록 등록할 때까지 같은 화면을 쓴다.
@@ -284,7 +324,7 @@ function createAddForm(initial = null) {
           return result;
         }
         showToast(item.type === 'payment' && classifyDueDate(item.dueDate, todayLocal()) === 'later'
-          ? '등록했습니다. 30일보다 뒤의 일정은 전체에서 볼 수 있습니다.'
+          ? '등록했습니다. 30일보다 뒤의 납부는 월별 납부와 전체에서 볼 수 있습니다.'
           : '등록했습니다.');
       }
       return result;
@@ -398,7 +438,7 @@ function createDoseTimesEditor() {
 
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
-  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'board',
+  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'board', payments: 'board',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings',
 };
 
@@ -416,7 +456,8 @@ function show(name, id) {
   refresh();
   container.replaceChildren(view.element);
   for (const element of navButtons) {
-    const active = element.dataset.view === (name === 'edit' ? editFrom : PARENT_VIEW[name] ?? name);
+    const shown = name === 'edit' ? editFrom : name;
+    const active = element.dataset.view === (PARENT_VIEW[shown] ?? shown);
     if (active) element.setAttribute('aria-current', 'page');
     else element.removeAttribute('aria-current');
   }

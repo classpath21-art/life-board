@@ -16,10 +16,10 @@ export function pointDate(item) {
   return item.type === 'visit' ? visitDate(item) : item.dueDate;
 }
 
-// 미완료가 하나라도 있는 묶음만 남긴다. 이름을 숨긴 일정은 숨기지 않은 일정과 섞지 않는다.
+// 미완료가 하나라도 있는 묶음만 남기고, 건너뛴 납부는 뺀다. 이름을 숨긴 일정은 숨기지 않은 일정과 섞지 않는다.
 function pointRows(data, type) {
   const rows = new Map();
-  for (const item of data.items.filter((candidate) => candidate.type === type).sort(byUrgency)) {
+  for (const item of data.items.filter((candidate) => candidate.type === type && !candidate.skipped).sort(byUrgency)) {
     const hidden = isHidden(item, data);
     const key = JSON.stringify([type === 'visit' ? item.clinicId : item.payeeId, hidden]);
     if (!rows.has(key)) rows.set(key, { type, name: itemTitle(item, data), hidden, done: [], pending: [] });

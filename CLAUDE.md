@@ -21,6 +21,7 @@ Node 22 이상. 설치할 것은 없다. PR을 만들기 전에 모두 통과해
 - `js/rules/medicines.js` 약 입력 검사, 붙여넣은 글자 나누기
 - `js/rules/doses.js` 복용 시간, 오늘 복용, 복용 기록
 - `js/rules/payees.js` 납부 대상과 종류의 입력 검사, 다음 납부
+- `js/rules/payments.js` 월별 납부 묶음과 합계, 지난번 납부
 - `js/rules/words.js` 낱말 뒤의 조사
 - `js/rules/names.js` 일정에 보일 이름과 이름 숨기기
 - `js/rules/form.js` 입력칸 검사와 오류 설명
@@ -30,7 +31,7 @@ Node 22 이상. 설치할 것은 없다. PR을 만들기 전에 모두 통과해
 - `js/rules/backup.js` 백업 파일 검사, 백업 안내 기준
 - `js/storage/store.js` 저장, 읽기, 복구. 저장 방식을 아는 유일한 파일
 - `js/app.js` 화면 전환, 동작 연결
-- `js/ui/` 화면. `board` 현황판, `flow` 흐름(SVG 그래프), `list` 전체, `icon` 모든 아이콘, `kind` 종류별 색과 아이콘, `theme` 화면 밝기 적용과 고르기, `form` 등록·수정, `settings` 설정, `dialogs` 확인·다음 일정 창, `period` 약 처방 기간 입력, `catalog`·`entry-form` 병원·약·납부 대상 관리의 공통 틀, `payees`·`payee-form` 납부 대상과 종류 관리, `clinics`·`clinic-form` 병원 관리, `medicines`·`medicine-form` 약 관리, `doses` 오늘 복용과 복용 기록, `look` 약 모양과 색의 그림과 고르기, `photo` 약 사진 줄이기·그리기·고르기, `dose-times` 복용 시간과 먹는 때 고르기, `schedule` 먹는 간격 고르기
+- `js/ui/` 화면. `board` 현황판, `flow` 흐름(SVG 그래프), `list` 전체, `icon` 모든 아이콘, `kind` 종류별 색과 아이콘, `theme` 화면 밝기 적용과 고르기, `form` 등록·수정, `settings` 설정, `dialogs` 확인·다음 일정 창, `period` 약 처방 기간 입력, `catalog`·`entry-form` 병원·약·납부 대상 관리의 공통 틀, `payees`·`payee-form` 납부 대상과 종류 관리, `payments` 월별 납부, `clinics`·`clinic-form` 병원 관리, `medicines`·`medicine-form` 약 관리, `doses` 오늘 복용과 복용 기록, `look` 약 모양과 색의 그림과 고르기, `photo` 약 사진 줄이기·그리기·고르기, `dose-times` 복용 시간과 먹는 때 고르기, `schedule` 먹는 간격 고르기
 - `index.html`, `css/style.css`
 - `manifest.webmanifest`, `icons/` 홈 화면 추가. PNG는 `icon.svg`를 그대로 옮긴 것이다.
 - `sw.js` 오프라인 실행. 앱 파일을 더하거나 지우면 `FILES` 목록도 고친다(시험이 확인한다).
