@@ -62,7 +62,7 @@ export function yearChart(months) {
     [columns, names].forEach((group) => group.forEach((element, at) => element.classList.toggle('picked', at === index)));
     chart.classList.add('has-picked');
     const { paid, left } = months[index];
-    const parts = [paid > 0 || left === 0 ? `낸 돈 ${formatMoney(paid)}` : null, left > 0 ? `안 낸 돈 ${formatMoney(left)}` : null];
+    const parts = [paid > 0 || left === 0 ? `지출 금액 ${formatMoney(paid)}` : null, left > 0 ? `납부할 금액 ${formatMoney(left)}` : null];
     detail.textContent = `${index + 1}월 · ${parts.filter(Boolean).join(' · ')}`;
   }
 
@@ -81,13 +81,13 @@ export function yearChart(months) {
   return [chart, detail, h('p', { class: 'hint' }, '다른 막대를 누르면 그 달의 금액이 나옵니다.')];
 }
 
-/** 분류마다 낸 돈과 비율. 누르면 onOpen(category)로 분류 안을 연다. */
+/** 분류마다 지출 금액과 비율. 누르면 onOpen(category)로 분류 안을 연다. */
 export function categorySection(data, period, onOpen) {
   const categories = paidByCategory(data, period);
   if (categories.length === 0) return null;
   const all = categories.reduce((sum, { total }) => sum + total, 0);
   return h('section', { class: 'group' },
-    h('h2', { class: 'section-title' }, '분류별 낸 돈'),
+    h('h2', { class: 'section-title' }, '분류별 지출 금액'),
     h('div', { class: 'sheet' }, categories.map(({ category, total }) => {
       const percent = all > 0 ? (total / all) * 100 : 0;
       return button([
@@ -160,7 +160,7 @@ export function createPayCategory({ load, actions }, { period, category }) {
   }
 
   function paymentContent(found, data, today) {
-    if (!found) return [h('p', { class: 'none' }, '낸 돈이 없습니다.')];
+    if (!found) return [h('p', { class: 'none' }, '지출이 없습니다.')];
     return [
       ...found.kinds.map(({ kind, hidden, total, payees }) => h('section', { class: 'group' },
         h('h2', { class: 'section-title' }, hidden ? '이름을 숨긴 납부' : kind?.name ?? '종류 없음', h('span', { class: 'pay-amount' }, formatMoney(total))),
@@ -181,7 +181,7 @@ export function createPayCategory({ load, actions }, { period, category }) {
     const { data } = result;
     const found = paidByCategory(data, period).find((group) => group.category === category);
     element.replaceChildren(header,
-      h('p', { class: 'pay-period' }, `${formatPeriod(period)}에 낸 돈 `, h('strong', {}, formatMoney(found?.total ?? 0))), back,
+      h('p', { class: 'pay-period' }, `${formatPeriod(period)} 지출 금액 `, h('strong', {}, formatMoney(found?.total ?? 0))), back,
       ...(found?.medical ? medicalContent(found.medical, today) : paymentContent(found, data, today)));
   }
 

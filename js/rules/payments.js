@@ -8,7 +8,7 @@ export const monthOf = (date) => date.slice(0, 7);
 /**
  * month는 'YYYY-MM'. 묶음은 check 확인 필요, planned 예정(오늘 포함), done 냄, skipped 건너뜀이고 급한 순서다.
  * visits는 그 달에 다녀온 방문이고, 병원비를 적지 않은 것도 들어 있다.
- * paid는 낸 납부와 병원비, left는 내지 않은 돈이고 건너뛴 납부는 세지 않는다. missing은 금액을 적지 않은 납부의 수다.
+ * paid는 낸 납부와 병원비, left는 납부할 금액이고 건너뛴 납부는 세지 않는다. missing은 금액을 적지 않은 납부의 수다.
  * earlier는 앞선 달의 아직 내지 않은 납부로, 합계에 넣지 않는다.
  */
 export function monthPayments(items, month, today) {
