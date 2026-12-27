@@ -35,6 +35,7 @@ import { createMedicineForm } from './ui/medicine-form.js';
 import { createMedicineList } from './ui/medicines.js';
 import { createPayKindForm, createPayeeForm } from './ui/payee-form.js';
 import { createPayKindList, createPayeeList } from './ui/payees.js';
+import { createPayCategory } from './ui/paystats.js';
 import { createPayments } from './ui/payments.js';
 import { createSettings } from './ui/settings.js';
 import { applyTheme } from './ui/theme.js';
@@ -207,6 +208,7 @@ const actions = {
   add: () => navigate('add'),
   board: () => navigate('board'),
   settings: () => navigate('settings'),
+  payCategory: (period, category) => navigate('payCategory', { period, category }),
   payments() {
     views.payments.reset();
     navigate('payments');
@@ -438,7 +440,7 @@ function createDoseTimesEditor() {
 
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
-  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'board', payments: 'board',
+  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'board', payments: 'board', payCategory: 'board',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings',
 };
 
@@ -446,6 +448,7 @@ function show(name, id) {
   let view = views[name];
   if (name === 'add') view = addForm ??= createAddForm();
   if (name === 'edit') view = createEditForm(id);
+  if (name === 'payCategory') view = createPayCategory(context, id);
   if (name === 'doseTimes') view = createDoseTimesEditor();
   if (EDITORS[name]) view = createEntryEditor(EDITORS[name], id);
   if (!view) {
