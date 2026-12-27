@@ -1,4 +1,4 @@
-// 설정 화면: 건강, 화면 밝기, 데이터(백업과 복원, 전체 삭제), 안내.
+// 설정 화면: 건강, 납부, 화면 밝기, 데이터(백업과 복원, 전체 삭제), 안내.
 
 import { button, h } from './dom.js';
 import { formatFullDate } from './format.js';
@@ -17,6 +17,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, actions }) {
   const status = h('div');
   const clinicNote = h('span');
   const medicineNote = h('span');
+  const payeeNote = h('span');
   const lastBackup = h('span');
   const state = h('p');
   const exportButton = row('save', 'medicine', '백업 파일 저장', lastBackup, actions.exportFile);
@@ -47,13 +48,14 @@ export function createSettings({ load, loadLastBackup, loadTheme, actions }) {
         row('pill', 'medicine', '약 관리', medicineNote, actions.medicines),
         row('clock', 'noon', '복용 시간 정하기', '아침, 점심, 저녁, 자기 전', actions.doseTimes),
         row('calendar', 'bedtime', '복용 기록 보기', '최근 7일', actions.doses)),
+      section('납부', row('card', 'payment', '납부 대상 관리', payeeNote, actions.payees)),
       section('화면 밝기', h('div', { class: 'sheet-body' }, theme.element)),
       section('데이터',
         exportButton,
         row('restore', 'visit', '백업 파일에서 복원', '지금 내용을 파일의 내용으로 모두 바꿉니다', () => picker.click()),
         picker,
         fileError,
-        row('trash', 'danger', '전체 삭제', '모든 일정, 병원, 약, 복용 기록을 지웁니다', actions.clearAll)),
+        row('trash', 'danger', '전체 삭제', '모든 일정, 병원, 약, 납부 대상, 복용 기록을 지웁니다', actions.clearAll)),
       section('알아 두세요', h('div', { class: 'sheet-body' },
         state,
         h('p', {}, '일정은 이 기기의 이 브라우저에만 있습니다. 브라우저 데이터를 지우거나 기기를 바꾸면 사라지며, 다른 기기와 맞춰지지 않습니다.'),
@@ -67,6 +69,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, actions }) {
     status.hidden = result.ok;
     clinicNote.textContent = result.ok ? `${result.data.clinics.length}곳 · 전화번호, 주소` : '전화번호, 주소';
     medicineNote.textContent = result.ok ? `${result.data.medicines.length}종 · 복용 방법, 먹는 때` : '복용 방법, 먹는 때';
+    payeeNote.textContent = result.ok ? `${result.data.payees.length}개 · 종류, 기관, 납입 만기` : '종류, 기관, 납입 만기';
     state.textContent = result.ok ? `저장 상태: 정상 · 일정 ${result.data.items.length}건` : '저장 상태: 확인이 필요합니다.';
     lastBackup.textContent = `마지막 백업: ${date ? formatFullDate(date) : '없음'}`;
     exportButton.disabled = !result.ok;

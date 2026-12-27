@@ -3,21 +3,27 @@
 import { addDays, todayLocal } from '../rules/dates.js';
 import { buildItem } from '../rules/changes.js';
 import { parseForm } from '../rules/form.js';
+import { particle } from '../rules/words.js';
 import { button, h } from './dom.js';
 import { formatFullDate } from './format.js';
 import { createClinicForm } from './clinic-form.js';
 import { createField, dateInput, showErrors, timeInput } from './field.js';
 import { createMedicineForm } from './medicine-form.js';
+import { createPayKindForm, createPayeeForm } from './payee-form.js';
 import { createPeriod, medicinePreview } from './period.js';
 import { photoCanvas } from './photo.js';
+
+let opened = 0; // 창 위에 창을 열 수 있어 제목의 id를 다르게 한다.
 
 /** 창을 연다. build(close)가 내용을 만들고, close(답)으로 닫는다. */
 function open(title, build) {
   return new Promise((resolve) => {
     let answer = null;
     const close = (value) => { answer = value; dialog.close(); };
-    const dialog = h('dialog', { 'aria-labelledby': 'dialog-title' },
-      h('h2', { id: 'dialog-title' }, title), build(close));
+    opened += 1;
+    const titleId = `dialog-title-${opened}`;
+    const dialog = h('dialog', { 'aria-labelledby': titleId },
+      h('h2', { id: titleId }, title), build(close));
     // 뒤로 가기나 Esc로 닫으면 답은 null이다.
     dialog.addEventListener('close', () => { dialog.remove(); resolve(answer); });
     document.body.append(dialog);
@@ -53,14 +59,14 @@ export function confirmDelete(item) {
 }
 
 export function confirmDeleteEntry(label) {
-  return confirm(`이 ${label}을 삭제할까요?`, ['삭제한 직후에는 실행 취소로 되돌릴 수 있습니다.'], '삭제');
+  return confirm(`이 ${particle(label, '을', '를')} 삭제할까요?`, ['삭제한 직후에는 실행 취소로 되돌릴 수 있습니다.'], '삭제');
 }
 
-/** 아직 날짜가 되지 않은 반복 일정을 완료하기 전에 확인한다. */
-export function confirmEarly(item) {
+/** 아직 날짜가 되지 않은 반복 일정을 완료하기 전에 확인한다. isLast는 다음 회차가 없는 마지막 납부인지이다. */
+export function confirmEarly(item, isLast) {
   return confirm('미리 완료할까요?', [
     `${formatFullDate(item.dueDate)} 일정입니다. 아직 날짜가 되지 않았습니다.`,
-    '완료하면 그다음 일정이 새로 생깁니다.',
+    isLast ? '납입 만기가 되어 다음 납부는 만들지 않습니다.' : '완료하면 그다음 일정이 새로 생깁니다.',
   ], '미리 완료', { danger: false });
 }
 
@@ -98,6 +104,10 @@ function askNew(label, createEntry, onSave) {
 export const askNewClinic = (onSave) => askNew('병원', createClinicForm, onSave);
 export const askNewMedicine = (data, onSave) => askNew('약', (options) => createMedicineForm({ ...options, data }), onSave);
 
+export const askNewPayKind = (onSave) => askNew('납부 종류', createPayKindForm, onSave);
+/** context는 createPayeeForm에 넘길 { loadData, onAddKind }다. */
+export const askNewPayee = (context, onSave) => askNew('납부 대상', (options) => createPayeeForm({ ...options, ...context, withPayment: false }), onSave);
+
 export function confirmBackup() {
   return confirm('백업 파일을 저장할까요?', [
     '이 파일은 암호화되지 않습니다. 파일을 여는 사람은 숨긴 이름과 메모, 약 사진까지 모두 볼 수 있습니다.',
@@ -107,11 +117,11 @@ export function confirmBackup() {
 
 /** 지금 데이터를 읽을 수 없으면 current는 null이다. */
 export function confirmRestore(current, file) {
-  const count = (data) => `${data.items.length}건 · 병원 ${data.clinics.length}곳 · 약 ${data.medicines.length}종`;
+  const count = (data) => `${data.items.length}건 · 병원 ${data.clinics.length}곳 · 약 ${data.medicines.length}종 · 납부 대상 ${data.payees.length}개`;
   return confirm('백업 파일로 바꿀까요?', [
     `현재 일정: ${current === null ? '읽을 수 없음' : count(current)}`,
     `파일 일정: ${count(file)}`,
-    '합치지 않고 현재 일정, 병원, 약, 복용 기록을 모두 파일의 내용으로 바꿉니다.',
+    '합치지 않고 현재 일정, 병원, 약, 납부 대상, 복용 기록을 모두 파일의 내용으로 바꿉니다.',
     current === null
       ? '현재 데이터를 읽을 수 없어 실행 취소는 할 수 없습니다.'
       : '바꾼 직후에는 실행 취소로 되돌릴 수 있습니다.',
@@ -120,7 +130,7 @@ export function confirmRestore(current, file) {
 
 export async function confirmClear() {
   return await confirm('모든 일정을 삭제할까요?', [
-    '일정, 완료 이력, 병원과 약 정보, 복용 기록, 직전 저장본이 모두 지워집니다. 필요하면 먼저 백업 파일을 저장해 주세요.',
+    '일정, 완료 이력, 병원, 약, 납부 대상 정보, 복용 기록, 직전 저장본이 모두 지워집니다. 필요하면 먼저 백업 파일을 저장해 주세요.',
   ], '계속')
     // 연달아 눌러도 삭제되지 않도록 두 번째 창에서는 버튼 자리를 바꾼다.
     && await confirm('정말 모두 삭제할까요?', ['실행 취소로 되돌릴 수 없습니다.'], '모두 삭제', { swap: true });

@@ -39,11 +39,11 @@ test('버전 2 데이터에서 병원 목록을 만들고 일정을 잇는다', 
   assert.deepEqual(data.clinics.map(({ id, name }) => [id, name]), [['clinic-1', '가 의원'], ['clinic-2', '나 의원'], ['clinic-3', '다 의원']]);
   assert.deepEqual(data.items.map((item) => [item.id, item.title, item.clinicId]), [
     ['v1', '', 'clinic-1'], ['v2', '', 'clinic-2'], ['m1', '', 'clinic-1'],
-    ['m2', '', 'clinic-3'], ['m3', '', null], ['p', '가짜 납부', undefined],
+    ['m2', '', 'clinic-3'], ['m3', '', null], ['p', '', undefined],
   ]);
   const { title, ...original } = version2().items[1];
   assert.deepEqual(data.items[1], { ...original, title: '', clinicId: 'clinic-2' });
-  assert.deepEqual(data.items[5], version2().items[5]);
+  assert.deepEqual(data.items[5], { ...version2().items[5], title: '', payeeId: 'payee-1' });
 });
 
 test('버전 2 저장본은 읽을 때마다 같은 결과이고, 백업 파일도 읽는다', () => {

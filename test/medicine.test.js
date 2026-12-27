@@ -4,11 +4,12 @@ import { parseBackup } from '../js/rules/backup.js';
 import { buildItem, updateItem } from '../js/rules/changes.js';
 import { daysForMonths } from '../js/rules/dates.js';
 import { parseForm } from '../js/rules/form.js';
-import { createItem, upgradeData, validateData, validateItem } from '../js/rules/items.js';
+import { createItem, emptyData, upgradeData, validateData, validateItem } from '../js/rules/items.js';
 import { filterItems, recentItems } from '../js/rules/lists.js';
 import { BACKUP_KEY, DATA_KEY, createStore } from '../js/storage/store.js';
 
-const doseDefaults = { doseTimes: { morning: '08:00', noon: '12:30', evening: '19:00', bedtime: '22:00' }, doses: [] };
+const payee = { id: 'p', name: '가짜 납부', kindId: null, organization: null, method: null, varies: false, endDate: null, memo: '', sensitive: false };
+const doseDefaults = { doseTimes: { morning: '08:00', noon: '12:30', evening: '19:00', bedtime: '22:00' }, doses: [], payees: [payee], payKinds: [] };
 
 const values = (extra) => ({
   type: 'medicine', title: '가짜 약', startDate: '2026-11-14', clinicId: '', sensitive: false, memo: '',
@@ -47,7 +48,7 @@ test('기간을 일수나 개월로 입력한다', () => {
 test('개월로 넣은 약의 시작일을 고치면 실제 일수를 다시 센다', () => {
   const item = buildItem(parseForm(values({ periodUnit: 'months', periodMonths: '1' })).fields);
   const { fields } = parseForm(values({ periodUnit: 'months', periodMonths: '1', startDate: '2027-02-01' }));
-  const [changed] = updateItem({ schemaVersion: 9, ...doseDefaults, medicines: [], clinics: [], items: [item] }, item.id, fields).data.items;
+  const [changed] = updateItem({ schemaVersion: 10, ...doseDefaults, medicines: [], clinics: [], items: [item] }, item.id, fields).data.items;
   assert.deepEqual([item.days, changed.days, changed.dueDate], [30, 28, '2027-02-28']);
 });
 
@@ -61,7 +62,7 @@ test('개월, 일수, 병원이 맞지 않으면 형식 오류다', () => {
 
 test('예전 형식의 저장본과 백업 파일을 내용 그대로 바꿔 읽는다', () => {
   const [medicine, payment] = version1().items;
-  const expected = { schemaVersion: 9, ...doseDefaults, medicines: [{ id: 'medicine-1', name: '가짜 약', condition: null, directions: null, manufacturer: null, effects: null, dosage: null, memo: '', slots: [], schedule: { kind: 'daily' }, look: null, photo: null }], clinics: [], items: [{ ...medicine, title: '', months: null, clinicId: null, medicineId: 'medicine-1' }, payment] };
+  const expected = { schemaVersion: 10, ...doseDefaults, payees: [{ ...payee, id: 'payee-1' }], payKinds: emptyData().payKinds, medicines: [{ id: 'medicine-1', name: '가짜 약', condition: null, directions: null, manufacturer: null, effects: null, dosage: null, memo: '', slots: [], schedule: { kind: 'daily' }, look: null, photo: null }], clinics: [], items: [{ ...medicine, title: '', months: null, clinicId: null, medicineId: 'medicine-1' }, { ...payment, title: '', payeeId: 'payee-1' }] };
   const raw = JSON.stringify(version1());
   const values_ = new Map([[DATA_KEY, raw]]);
   const store = createStore({
@@ -69,7 +70,7 @@ test('예전 형식의 저장본과 백업 파일을 내용 그대로 바꿔 읽
   });
   assert.deepEqual(store.load().data, expected);
   assert.equal(values_.get(DATA_KEY), raw, '읽기만 해서는 바꾸지 않는다');
-  assert.equal(store.save({ ...expected, items: [payment] }).ok, true);
+  assert.equal(store.save({ ...expected, items: [expected.items[1]] }).ok, true);
   assert.equal(values_.get(BACKUP_KEY), raw);
   values_.set(DATA_KEY, '깨짐');
   assert.deepEqual(store.restoreBackup().data, expected);
@@ -91,7 +92,7 @@ test('최근 등록은 같은 종류에서 겹치지 않게 최근 것부터 고
   assert.equal(recentItems(items, 'medicine', 1).length, 1);
   assert.deepEqual(recentItems(items, 'payment'), []);
   const clinics = [{ id: '병원1', name: '첫째 의원' }, { id: '병원2', name: '둘째 의원' }];
-  const data = { items, clinics, medicines: [{ id: '가', name: '가짜 약 가' }, { id: '나', name: '가짜 약 나' }] };
+  const data = { items, clinics, payees: [], medicines: [{ id: '가', name: '가짜 약 가' }, { id: '나', name: '가짜 약 나' }] };
   assert.deepEqual(filterItems(data, { state: 'active', type: 'all', query: '첫째' }, '2027-01-01'), [items[1]]);
   assert.deepEqual(filterItems(data, { state: 'active', type: 'all', query: '가짜 약 가' }, '2027-01-01').length, 2);
 });

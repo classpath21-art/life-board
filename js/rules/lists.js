@@ -20,7 +20,7 @@ function compareText(a, b) {
   return a < b ? -1 : 1;
 }
 
-/** 급한 순서: 기한, 시간(없으면 뒤), 이름. */
+/** 급한 순서: 기한, 시간(없으면 뒤), 방문 목적. */
 export function byUrgency(a, b) {
   return compareText(a.dueDate, b.dueDate)
     || compareText(a.time ?? '99', b.time ?? '99')
@@ -58,12 +58,12 @@ export function boardCounts(items, today) {
   return { clinics: clinicIds.size, medicines: medicines.length };
 }
 
-/** 같은 종류의 최근 등록. 이름과 병원이 같으면 가장 나중 것만 남긴다. */
+/** 같은 종류의 최근 등록. 이름과 병원, 납부 대상이 같으면 가장 나중 것만 남긴다. */
 export function recentItems(items, type, limit = 5) {
   const seen = new Set();
   const recent = [];
   for (const item of items.filter((candidate) => candidate.type === type).reverse()) {
-    const key = JSON.stringify([item.title, item.medicineId ?? null, item.clinicId ?? null]);
+    const key = JSON.stringify([item.title, item.medicineId ?? null, item.clinicId ?? null, item.payeeId ?? null]);
     if (seen.has(key)) continue;
     seen.add(key);
     recent.push(item);
@@ -74,7 +74,7 @@ export function recentItems(items, type, limit = 5) {
 
 /**
  * 전체 화면의 목록. state는 'check' 확인 필요(기한이 지남), 'active' 예정·복용 중(오늘 포함), 'done' 완료 이력.
- * 완료 이력은 최근에 완료한 순서, 나머지는 급한 순서. type이 'all'이면 모든 종류. 이름과 병원 이름에서 찾는다.
+ * 완료 이력은 최근에 완료한 순서, 나머지는 급한 순서. type이 'all'이면 모든 종류. 이름과 병원, 납부 기관에서 찾는다.
  */
 export function filterItems(data, { state, type, query }, today) {
   const needle = query.trim().normalize('NFC').toLowerCase();
@@ -85,7 +85,8 @@ export function filterItems(data, { state, type, query }, today) {
   return data.items
     .filter((item) => stateOf(item) === state
       && (type === 'all' || item.type === type)
-      && [item.title, itemTitle(item, data), findEntry(data.clinics, item.clinicId)?.name ?? ''].join('\n').normalize('NFC').toLowerCase().includes(needle))
+      && [item.title, itemTitle(item, data), findEntry(data.clinics, item.clinicId)?.name ?? '',
+        findEntry(data.payees, item.payeeId)?.organization ?? ''].join('\n').normalize('NFC').toLowerCase().includes(needle))
     .sort(state === 'done'
       ? (a, b) => compareText(b.completedAt, a.completedAt) || byUrgency(b, a)
       : byUrgency);

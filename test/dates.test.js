@@ -89,7 +89,7 @@ test('기한 구분의 경계', () => {
 });
 
 test('이번 달 남은 납부액은 밀린 금액을 포함하고 완료, 다음 달, 다른 종류를 뺀다', () => {
-  const pay = (dueDate, amount) => createItem({ type: 'payment', title: '가짜 납부', dueDate, amount });
+  const pay = (dueDate, amount) => createItem({ type: 'payment', payeeId: 'p', dueDate, amount });
   const items = [
     pay('2026-12-20', 1), pay('2027-02-01', 10), pay('2027-02-28', 100), pay('2027-03-01', 1000),
     { ...pay('2027-02-10', 10000), completedAt: '2027-02-09' },

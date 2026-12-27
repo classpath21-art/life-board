@@ -40,7 +40,7 @@ export function createList({ load, actions }) {
     h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, '전체')),
     stateChoices.element,
     choices('종류', 'type', [['all', '모두'], ...KIND_ORDER.map((type) => [type, [kindIcon(type), h('span', {}, TYPE_LABEL[type])]])]).element,
-    h('div', { class: 'field' }, h('label', { for: 'search' }, '이름, 병원 검색'), search),
+    h('div', { class: 'field' }, h('label', { for: 'search' }, '이름, 병원, 납부 기관 검색'), search),
     results);
 
   function refresh() {
