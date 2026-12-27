@@ -1,6 +1,7 @@
 // 이름표, 입력칸, 오류를 묶은 칸. 오류는 해당 칸 바로 아래에 보인다.
 
 import { button, h } from './dom.js';
+import { groupDigits } from './format.js';
 import { icon } from './icon.js';
 
 /** iconName은 이름표 앞에 붙일 그림이다. 돌려주는 label의 글자는 바꿀 수 있다. */
@@ -46,6 +47,26 @@ export function createChoiceField(id, label, options, iconName) {
 export const textInput = (props = {}) => h('input', { type: 'text', autocomplete: 'off', ...props });
 export const dateInput = () => h('input', { type: 'date', max: '9999-12-31' });
 export const numberInput = () => h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off' });
+
+/** 금액 칸. 치는 동안 천 단위 쉼표를 넣고, 커서 뒤의 숫자 개수를 세어 커서를 제자리에 둔다. */
+export function moneyInput() {
+  const input = numberInput();
+  input.addEventListener('input', () => {
+    const text = groupDigits(input.value);
+    if (text === input.value) return;
+    let after = input.value.slice(input.selectionEnd).replace(/,/g, '').length;
+    input.value = text;
+    let position = text.length;
+    while (position > 0 && after > 0) {
+      position -= 1;
+      if (text[position] !== ',') after -= 1;
+    }
+    if (text[position - 1] === ',') position -= 1;
+    input.setSelectionRange(position, position);
+  });
+  return input;
+}
+
 export const timeInput = () => h('input', { type: 'time' });
 
 /** 오류를 칸마다 보여주고 첫 번째 잘못된 칸으로 옮긴다. */

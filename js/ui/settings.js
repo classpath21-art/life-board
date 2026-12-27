@@ -49,7 +49,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, actions }) {
         row('clock', 'noon', '복용 시간 정하기', '아침, 점심, 저녁, 자기 전', actions.doseTimes),
         row('calendar', 'bedtime', '복용 기록 보기', '최근 7일', actions.doses)),
       section('납부',
-        row('calendar', 'payment', '월별 납부 보기', '남은 돈, 낸 돈', actions.payments),
+        row('calendar', 'payment', '월별·연별 납부 보기', '남은 돈, 낸 돈, 분류별 합계', actions.payments),
         row('card', 'payment', '납부 대상 관리', payeeNote, actions.payees)),
       section('화면 밝기', h('div', { class: 'sheet-body' }, theme.element)),
       section('데이터',

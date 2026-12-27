@@ -5,9 +5,9 @@ import { buildItem } from '../rules/changes.js';
 import { parseForm } from '../rules/form.js';
 import { particle } from '../rules/words.js';
 import { button, h } from './dom.js';
-import { formatAmount, formatDate, formatFullDate, formatRelative } from './format.js';
+import { formatAmount, formatDate, formatFullDate, formatRelative, groupDigits } from './format.js';
 import { createClinicForm } from './clinic-form.js';
-import { createField, dateInput, numberInput, showErrors, timeInput } from './field.js';
+import { createField, dateInput, moneyInput, showErrors, timeInput } from './field.js';
 import { createMedicineForm } from './medicine-form.js';
 import { createPayKindForm, createPayeeForm } from './payee-form.js';
 import { createPeriod, medicinePreview } from './period.js';
@@ -77,11 +77,11 @@ export function confirmEarly(item) {
 export function askPayment({ item, name, last, isLast }, onSave) {
   const today = todayLocal();
   const fields = {
-    amount: createField('paid-amount', '낸 금액 (원)', numberInput(), 'card'),
+    amount: createField('paid-amount', '낸 금액 (원)', moneyInput(), 'card'),
     paidDate: createField('paid-date', '낸 날', dateInput(), 'calendar'),
     memo: createField('paid-memo', '이번 납부의 메모 (선택)', h('textarea', { rows: '1', class: 'short' }), 'note'),
   };
-  fields.amount.control.value = item.amount ?? '';
+  fields.amount.control.value = groupDigits(item.amount ?? '');
   fields.paidDate.control.value = today;
   fields.memo.control.value = item.memo;
   fields.amount.element.append(h('p', { class: 'hint' }, last

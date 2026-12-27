@@ -9,8 +9,8 @@ import { parseForm } from '../rules/form.js';
 import { recentItems } from '../rules/lists.js';
 import { itemTitle } from '../rules/names.js';
 import { button, h } from './dom.js';
-import { createField, dateInput, numberInput, showErrors, timeInput } from './field.js';
-import { CYCLE_HINT, CYCLE_LABEL, DUE_LABEL, REPEAT_LABEL, TYPE_LABEL, formatFullDate } from './format.js';
+import { createField, dateInput, moneyInput, numberInput, showErrors, timeInput } from './field.js';
+import { CYCLE_HINT, CYCLE_LABEL, DUE_LABEL, REPEAT_LABEL, TYPE_LABEL, formatFullDate, groupDigits } from './format.js';
 import { kindIcon } from './kind.js';
 import { medicineInfo } from './medicines.js';
 import { payeeInfo } from './payees.js';
@@ -50,7 +50,7 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
     title: createField('title', '방문 목적 (선택)', h('input', { type: 'text', autocomplete: 'off' }), 'note'),
     dueDate: createField('dueDate', '기한', dateInput(), 'calendar'),
     startDate: createField('startDate', '시작일', dateInput(), 'calendar'),
-    amount: createField('amount', '금액 (원, 선택)', numberInput(), 'card'),
+    amount: createField('amount', '금액 (원, 선택)', moneyInput(), 'card'),
     paidDate: createField('paidDate', '낸 날', dateInput(), 'calendar'),
     time: createField('time', '시간 (선택)', timeInput(), 'clock'),
     repeat: createField('repeat', '반복', h('select', {},
@@ -237,7 +237,8 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
   }
 
   function fill(item) {
-    for (const name of ['title', 'clinicId', 'medicineId', 'payeeId', 'memo', 'amount']) fields[name].control.value = item[name] ?? '';
+    for (const name of ['title', 'clinicId', 'medicineId', 'payeeId', 'memo']) fields[name].control.value = item[name] ?? '';
+    fields.amount.control.value = groupDigits(item.amount ?? '');
     fields.repeat.control.value = item.repeat?.kind ?? 'none';
     fields.months.control.value = item.repeat?.months ?? '';
     sensitive.checked = item.sensitive;

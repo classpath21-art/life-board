@@ -5,8 +5,8 @@ import { findEntry } from '../rules/catalog.js';
 import { PAY_CATEGORIES } from '../rules/items.js';
 import { button, h } from './dom.js';
 import { createEntryForm } from './entry-form.js';
-import { createChoiceField, createField, dateInput, numberInput, textInput } from './field.js';
-import { CATEGORY_LABEL, CYCLE_HINT, CYCLE_LABEL, METHOD_LABEL } from './format.js';
+import { createChoiceField, createField, dateInput, moneyInput, numberInput, textInput } from './field.js';
+import { CATEGORY_LABEL, CYCLE_HINT, CYCLE_LABEL, METHOD_LABEL, groupDigits } from './format.js';
 
 // 분류로 묶은 종류. 종류 하나를 고르면 분류도 정해진다.
 function fillKinds(select, payKinds) {
@@ -31,7 +31,7 @@ export function createPayeeForm({ loadData, onAddKind, withPayment = true, previ
     method: createChoiceField('payee-method', '내는 방법 (선택)', Object.entries(METHOD_LABEL), 'clock'),
     varies: createChoiceField('payee-varies', '금액', [['no', '매번 같음'], ['yes', '매번 다름']], 'card'),
     ...(withPayment ? {
-      amount: createField('payee-amount', '다음에 낼 금액 (원, 선택)', numberInput(), 'card'),
+      amount: createField('payee-amount', '다음에 낼 금액 (원, 선택)', moneyInput(), 'card'),
       dueDate: createField('payee-dueDate', next ? '다음 납부기한' : '다음 납부기한 (선택)', dateInput(), 'calendar'),
       repeat: createField('payee-repeat', '내는 주기', h('select', {},
         Object.entries(CYCLE_LABEL).map(([value, label]) => h('option', { value }, label))), 'repeat'),
@@ -53,7 +53,7 @@ export function createPayeeForm({ loadData, onAddKind, withPayment = true, previ
   }));
 
   const filled = previous && {
-    ...previous, varies: previous.varies ? 'yes' : 'no', amount: next?.amount ?? '', dueDate: next?.dueDate ?? '',
+    ...previous, varies: previous.varies ? 'yes' : 'no', amount: groupDigits(next?.amount ?? ''), dueDate: next?.dueDate ?? '',
     repeat: next?.repeat?.kind ?? (next ? 'none' : 'monthly'), months: next?.repeat?.months ?? '',
   };
   if (!previous) {
