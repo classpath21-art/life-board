@@ -11,6 +11,7 @@ import { emptyData } from './rules/items.js';
 import { medicineCatalog } from './rules/medicines.js';
 import { payKindCatalog, payeeCatalog } from './rules/payees.js';
 import { isHidden, itemTitle } from './rules/names.js';
+import { addPastPayments, removePastPayments } from './rules/pastpayments.js';
 import { previousPayment } from './rules/payments.js';
 import { themeAt } from './rules/theme.js';
 import { particle } from './rules/words.js';
@@ -35,6 +36,7 @@ import { createMedicineForm } from './ui/medicine-form.js';
 import { createMedicineList } from './ui/medicines.js';
 import { createPayKindForm, createPayeeForm } from './ui/payee-form.js';
 import { createPayKindList, createPayeeList } from './ui/payees.js';
+import { createPastPayments } from './ui/past-payments.js';
 import { createPayCategory } from './ui/paystats.js';
 import { createPayments } from './ui/payments.js';
 import { createSettings } from './ui/settings.js';
@@ -220,6 +222,7 @@ const actions = {
   addMedicine: () => navigate('medicine'),
   payees: () => navigate('payees'),
   addPayee: () => navigate('payee'),
+  pastPayments: (id) => navigate('pastPayments', id),
   editPayee: (id) => navigate('payee', id),
   payKinds: () => navigate('payKinds'),
   addPayKind: () => navigate('payKind'),
@@ -287,6 +290,7 @@ const views = {
 
 // 다른 메뉴를 보고 와도 쓰던 내용이 남도록 등록할 때까지 같은 화면을 쓴다.
 let addForm = null;
+let pastForm = null; // { id, screen }. 납부 대상을 바꾸면 새로 만든다.
 
 function loadData() {
   const loaded = store.load();
@@ -422,6 +426,35 @@ const EDITORS = {
   payKind: { list: 'payKinds', label: '납부 종류', catalog: payKindCatalog, createEntry: createPayKindForm },
 };
 
+function openPastPayments(id) {
+  const payee = findEntry(loadData().payees, id);
+  if (!payee) return null;
+  const leave = () => {
+    pastForm = null;
+    navigate('payees', null, true);
+  };
+  if (pastForm?.id !== id) {
+    pastForm = { id, screen: createPastPayments({
+      payee, loadData, onCancel: leave,
+      onSave(entries) {
+        const result = change((data) => addPastPayments(data, id, entries));
+        if (!result.ok) return result;
+        leave();
+        showToast(`지난 납부 ${entries.length}건을 넣었습니다.`, {
+          onUndo() {
+            const undone = change((data) => removePastPayments(data, result.added));
+            if (!undone.ok) reportFailure(undone);
+            else afterChange(undone.kept > 0 ? `넣은 것을 취소했습니다. 그 사이에 고친 ${undone.kept}건은 남겼습니다.` : '넣은 것을 모두 취소했습니다.');
+          },
+        });
+        return result;
+      },
+    }) };
+  }
+  pastForm.screen.render();
+  return pastForm.screen;
+}
+
 function createDoseTimesEditor() {
   const leave = () => navigate('settings', null, true);
   return createDoseTimesScreen({
@@ -441,18 +474,19 @@ function createDoseTimesEditor() {
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'board', payments: 'board', payCategory: 'board',
-  payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings',
+  payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };
 
 function show(name, id) {
   let view = views[name];
   if (name === 'add') view = addForm ??= createAddForm();
   if (name === 'edit') view = createEditForm(id);
+  if (name === 'pastPayments') view = openPastPayments(id);
   if (name === 'payCategory') view = createPayCategory(context, id);
   if (name === 'doseTimes') view = createDoseTimesEditor();
   if (EDITORS[name]) view = createEntryEditor(EDITORS[name], id);
   if (!view) {
-    name = EDITORS[name]?.list ?? 'list';
+    name = name === 'pastPayments' ? 'payees' : EDITORS[name]?.list ?? 'list';
     view = views[name];
   }
   current = view;
