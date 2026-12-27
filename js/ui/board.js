@@ -101,7 +101,7 @@ export function createBoard({ load, loadLastBackup, actions }) {
       h('section', { class: 'board-next' },
         h('h2', { class: 'section-title' }, '다가오는 일정'),
         h('div', { class: 'sheet' }, FOLDS.map((fold) => createFold(fold, groups[fold.group], foldLines(fold), cards(groups[fold.group]))),
-          button([icon('calendar'), h('span', {}, '월별·연별 납부 보기')], actions.payments, { class: 'sheet-link' }))));
+          button([icon('calendar'), h('span', {}, '월별·연별 지출 보기')], actions.payments, { class: 'sheet-link' }))));
   }
 
   return { element, refresh };

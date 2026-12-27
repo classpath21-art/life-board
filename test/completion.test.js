@@ -11,7 +11,7 @@ const medicineEntry = { id: 'x', name: '가짜 약', condition: null, directions
 const today = '2027-06-15';
 
 function dataWith(...items) {
-  return { schemaVersion: 11, ...doseDefaults, medicines: [medicineEntry], clinics: [{ id: 'c', name: '가짜 의원', phone: '02-000-0000', address: '가짜 주소', memo: '', sensitive: false }], items };
+  return { schemaVersion: 12, ...doseDefaults, medicines: [medicineEntry], clinics: [{ id: 'c', name: '가짜 의원', phone: '02-000-0000', address: '가짜 주소', memo: '', sensitive: false }], items };
 }
 
 function monthly(dueDate = '2027-01-31') {

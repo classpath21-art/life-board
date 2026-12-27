@@ -34,7 +34,7 @@ test('버전 3 데이터에서 약 목록을 만들고 나머지는 그대로 �
   assert.deepEqual(data.medicines, [{ id: 'medicine-1', name: '가짜 약 가', ...entry }, { id: 'medicine-2', name: '가짜 약 나', ...entry }]);
   assert.deepEqual(data.clinics, before.clinics);
   const ids = ['medicine-1', 'medicine-2', 'medicine-1'];
-  assert.deepEqual(data.items, before.items.map((item, index) => (index < 3 ? { ...item, title: '', medicineId: ids[index] } : { ...item, ...(item.type === 'payment' && { title: '', payeeId: 'payee-1', skipped: false }) })));
+  assert.deepEqual(data.items, before.items.map((item, index) => (index < 3 ? { ...item, title: '', medicineId: ids[index] } : { ...item, ...(item.type === 'payment' && { title: '', payeeId: 'payee-1', skipped: false }), ...(item.type === 'visit' && { treatmentCost: null, medicineCost: null }) })));
   assert.deepEqual(upgradeData(version3()), data);
   assert.deepEqual(parseBackup(JSON.stringify(before)).data, data);
   assert.deepEqual(parseBackup(serializeBackup(data)).data, data);
@@ -87,7 +87,7 @@ test('버전 7 약은 모양을 고르지 않은 것으로 읽고, 고른 모양
   const data = upgradeData(before);
   assert.deepEqual(before, version7());
   assert.equal(validateData(data), null);
-  assert.deepEqual(data, { ...before, schemaVersion: 11, medicines: [{ ...before.medicines[0], look: null, photo: null }] });
+  assert.deepEqual(data, { ...before, schemaVersion: 12, medicines: [{ ...before.medicines[0], look: null, photo: null }] });
   assert.deepEqual(parseBackup(JSON.stringify(before)).data, data);
 
   const look = { shape: 'capsule', color: 'yellow' };
@@ -106,7 +106,7 @@ test('버전 8 약은 사진이 없는 것으로 읽고, 넣은 사진은 백업
   const data = upgradeData(before);
   assert.deepEqual(before, version8());
   assert.equal(validateData(data), null);
-  assert.deepEqual(data, { ...before, schemaVersion: 11, medicines: [{ ...before.medicines[0], photo: null }] });
+  assert.deepEqual(data, { ...before, schemaVersion: 12, medicines: [{ ...before.medicines[0], photo: null }] });
 
   const added = medicineCatalog.add(emptyData(), fields({ photo: '/9j/AAAA' }), 'x').data;
   assert.equal(added.medicines[0].photo, '/9j/AAAA');

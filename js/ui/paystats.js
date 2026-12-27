@@ -1,10 +1,11 @@
-// 납부 통계의 그림과 목록: 달마다 막대그래프, 분류별 합계, 분류 안의 종류와 납부 대상.
+// 지출 통계의 그림과 목록: 달마다 막대그래프, 분류별 합계, 분류 안의 종류와 납부 대상, 병원.
 
+import { visitDate } from '../rules/clinics.js';
 import { previousPayment } from '../rules/payments.js';
 import { paidByCategory } from '../rules/paystats.js';
 import { todayLocal } from '../rules/dates.js';
 import { button, h, svg } from './dom.js';
-import { CATEGORY_LABEL, formatAmount, formatDate, formatMoney, formatMonth } from './format.js';
+import { CATEGORY_LABEL, formatAmount, formatDate, formatMoney, formatMonth, formatVisitCost } from './format.js';
 import { icon } from './icon.js';
 import { storageProblem } from './problem.js';
 
@@ -107,22 +108,21 @@ function changeText(items, latest) {
   return `가장 최근 금액은 그 앞에 낸 것보다 ${formatMoney(Math.abs(change))} ${change > 0 ? '많습니다' : '적습니다'}.`;
 }
 
-/** 분류 하나의 안. 종류마다 납부 대상을 보여주고, 대상을 누르면 낸 것을 하나씩 펼친다. category가 null이면 종류를 고르지 않은 납부다. */
+/** 분류 하나의 안. 종류마다 납부 대상을 보여주고, 대상을 누르면 낸 것을 하나씩 펼친다. category가 null이면 종류를 고르지 않은 납부이고, 'medical'이면 병원별 의료비다. */
 export function createPayCategory({ load, actions }, { period, category }) {
   const element = h('div', { class: 'narrow' });
   const opened = new Set();
 
-  function payeeFold({ payee, total, items }, data, today) {
-    const key = payee?.id ?? '';
-    const change = payee ? changeText(data.items, items[0]) : null;
-    const body = h('div', { class: 'fold-body', id: `paid-${key || 'hidden'}` },
-      change ? h('p', { class: 'hint' }, change) : null,
-      h('ul', { class: 'pay-entries' }, items.map((item) => h('li', { class: 'pay-line' },
-        h('span', {}, `기한 ${formatDate(item.dueDate, today)}`), h('strong', { class: 'pay-amount' }, formatAmount(item, payee))))));
+  // 이름과 합계를 보여주고, 누르면 낸 것을 하나씩 펼친다. entries는 [날짜 글, 금액 글]이다.
+  function entryFold(key, { name, total, note, hint = null, entries }) {
+    const body = h('div', { class: 'fold-body', id: `paid-${key}` },
+      hint ? h('p', { class: 'hint' }, hint) : null,
+      h('ul', { class: 'pay-entries' }, entries.map(([date, amount]) => h('li', { class: 'pay-line' },
+        h('span', {}, date), h('strong', { class: 'pay-amount' }, amount)))));
     const toggle = h('button', { type: 'button', class: 'fold-button', 'aria-controls': body.id, onclick: () => setOpen(!opened.has(key)) },
       h('span', { class: 'row-text' },
-        h('span', { class: 'pay-line' }, h('strong', {}, payee?.name ?? '납부 (이름 숨김)'), h('strong', { class: 'pay-amount' }, formatMoney(total))),
-        h('span', { class: 'row-note' }, [payee?.organization, `${items.length}번`].filter(Boolean).join(' · '))),
+        h('span', { class: 'pay-line' }, h('strong', {}, name), h('strong', { class: 'pay-amount' }, formatMoney(total))),
+        h('span', { class: 'row-note' }, note)),
       icon('down', 'fold-mark'));
     function setOpen(open) {
       if (open) opened.add(key);
@@ -132,6 +132,41 @@ export function createPayCategory({ load, actions }, { period, category }) {
     }
     setOpen(opened.has(key));
     return h('div', {}, toggle, body);
+  }
+
+  const payeeFold = ({ payee, total, items }, data, today) => entryFold(payee?.id ?? 'hidden', {
+    name: payee?.name ?? '납부 (이름 숨김)',
+    total,
+    note: [payee?.organization, `${items.length}번`].filter(Boolean).join(' · '),
+    hint: payee ? changeText(data.items, items[0]) : null,
+    entries: items.map((item) => [`기한 ${formatDate(item.dueDate, today)}`, formatAmount(item, payee)]),
+  });
+
+  const clinicFold = ({ clinic, total, visits }, today) => entryFold(clinic?.id ?? 'hidden', {
+    name: clinic?.name ?? '병원 (이름 숨김)',
+    total,
+    note: `${visits.length}번`,
+    entries: visits.map((visit) => [formatDate(visitDate(visit), today), formatVisitCost(visit)]),
+  });
+
+  function medicalContent({ treatment, medicine, clinics }, today) {
+    const line = (label, amount) => h('p', { class: 'pay-line' }, h('span', {}, label), h('strong', { class: 'pay-amount' }, formatMoney(amount)));
+    return [
+      h('section', { class: 'sheet pay-split', 'aria-label': '진료비와 약값' }, line('진료비', treatment), line('약값', medicine)),
+      h('section', { class: 'group' }, h('h2', { class: 'section-title' }, '병원별'),
+        h('div', { class: 'sheet' }, clinics.map((entry) => clinicFold(entry, today)))),
+      h('p', { class: 'hint' }, '병원을 누르면 다녀온 날마다의 금액이 나옵니다. 약값은 그 병원에서 처방받은 약의 값입니다.'),
+    ];
+  }
+
+  function paymentContent(found, data, today) {
+    if (!found) return [h('p', { class: 'none' }, '낸 돈이 없습니다.')];
+    return [
+      ...found.kinds.map(({ kind, hidden, total, payees }) => h('section', { class: 'group' },
+        h('h2', { class: 'section-title' }, hidden ? '이름을 숨긴 납부' : kind?.name ?? '종류 없음', h('span', { class: 'pay-amount' }, formatMoney(total))),
+        h('div', { class: 'sheet' }, payees.map((entry) => payeeFold(entry, data, today))))),
+      h('p', { class: 'hint' }, '납부 대상을 누르면 낸 금액이 하나씩 나옵니다.'),
+    ];
   }
 
   function refresh() {
@@ -147,10 +182,7 @@ export function createPayCategory({ load, actions }, { period, category }) {
     const found = paidByCategory(data, period).find((group) => group.category === category);
     element.replaceChildren(header,
       h('p', { class: 'pay-period' }, `${formatPeriod(period)}에 낸 돈 `, h('strong', {}, formatMoney(found?.total ?? 0))), back,
-      ...(found?.kinds ?? []).map(({ kind, hidden, total, payees }) => h('section', { class: 'group' },
-        h('h2', { class: 'section-title' }, hidden ? '이름을 숨긴 납부' : kind?.name ?? '종류 없음', h('span', { class: 'pay-amount' }, formatMoney(total))),
-        h('div', { class: 'sheet' }, payees.map((entry) => payeeFold(entry, data, today))))),
-      found ? h('p', { class: 'hint' }, '납부 대상을 누르면 낸 금액이 하나씩 나옵니다.') : h('p', { class: 'none' }, '낸 납부가 없습니다.'));
+      ...(found?.medical ? medicalContent(found.medical, today) : paymentContent(found, data, today)));
   }
 
   return { element, refresh };

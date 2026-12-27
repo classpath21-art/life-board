@@ -292,6 +292,7 @@ main { max-width: 70rem; margin: 0 auto; padding: 1rem 1rem calc(var(--nav-heigh
   cursor: pointer;
 }
 .type-choice:has(:checked) { border: 2px solid var(--accent); color: var(--accent); }
+.type-hint { margin-top: 0.5rem; }
 .fixed-type { margin-bottom: 1rem; font-weight: 600; }
 input[type="radio"], input[type="checkbox"] { flex: none; width: 1.375rem; height: 1.375rem; margin: 0; accent-color: var(--accent); }
 .check { display: flex; align-items: center; gap: 0.75rem; min-height: 3rem; margin-bottom: 1rem; cursor: pointer; }
@@ -501,6 +502,10 @@ summary { padding-block: 0.75rem; min-height: 3rem; color: var(--accent); font-w
 .past-row .field input { flex: 1; text-align: right; }
 .past-row .field-error { grid-column: 1 / -1; }
 .past-saved { grid-column: 2 / -1; padding-block: 0.5rem; }
+
+/* 의료비의 진료비와 약값. */
+.pay-split { padding: 0.75rem 1rem; margin-block: 1rem; }
+.pay-split p { margin: 0.25rem 0; }
 
 /* 고지서 글자로 채우기. */
 .bill-paste > button { width: 100%; margin: 0; }

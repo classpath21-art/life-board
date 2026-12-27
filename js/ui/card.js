@@ -7,7 +7,7 @@ import { isHidden, itemTitle } from '../rules/names.js';
 import { payKindOf } from '../rules/payees.js';
 import { button, h, labeled } from './dom.js';
 import {
-  CATEGORY_LABEL, DONE_LABEL, DUE_LABEL, METHOD_LABEL, TYPE_LABEL, formatAmount, formatDate, formatRelative, formatRepeat, formatStatus, formatTime,
+  CATEGORY_LABEL, DONE_LABEL, DUE_LABEL, METHOD_LABEL, TYPE_LABEL, formatAmount, formatDate, formatRelative, formatRepeat, formatStatus, formatTime, formatVisitCost,
 } from './format.js';
 import { kindBadge } from './kind.js';
 import { medicineBadge } from './look.js';
@@ -91,7 +91,8 @@ export function listCard(item, data, today, actions) {
       h('span', {}, labeled(DUE_LABEL[item.type], formatDate(item.dueDate, today))),
       done
         ? [h('span', {}, labeled(doneDateLabel(item), formatDate(item.completedAt, today))),
-          item.type === 'payment' && !item.skipped ? h('span', { class: 'card-detail' }, detailText(item, data, today)) : null]
+          item.type === 'payment' && !item.skipped ? h('span', { class: 'card-detail' }, detailText(item, data, today)) : null,
+          item.type === 'visit' ? h('span', {}, formatVisitCost(item)) : null]
         : h('span', { class: 'card-detail' }, detailText(item, data, today)),
       item.memo ? h('span', { class: 'card-memo' }, item.memo) : null,
       h('span', { class: 'card-hint' }, '눌러서 수정')),

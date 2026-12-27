@@ -1,13 +1,15 @@
-// 월별·연별 납부 화면. 납부기한이 있는 달로 모아 남은 돈과 낸 돈, 분류별 합계를 보여준다.
+// 월별·연별 지출 화면. 납부와 의료비를 달로 모아 남은 돈과 낸 돈, 분류별 합계를 보여준다.
 
 import { findEntry } from '../rules/catalog.js';
+import { visitDate } from '../rules/clinics.js';
 import { addMonths, todayLocal } from '../rules/dates.js';
+import { hasCost, visitCost } from '../rules/medical.js';
 import { isHidden, itemTitle } from '../rules/names.js';
 import { monthOf, monthPayments } from '../rules/payments.js';
 import { yearPayments } from '../rules/paystats.js';
 import { statusTag } from './card.js';
 import { button, h } from './dom.js';
-import { METHOD_LABEL, formatAmount, formatDate, formatMoney, formatRelative } from './format.js';
+import { METHOD_LABEL, formatAmount, formatDate, formatMoney, formatRelative, formatVisitCost } from './format.js';
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
 import { bar, categorySection, formatPeriod, yearChart } from './paystats.js';
@@ -31,6 +33,17 @@ function paymentRow(item, data, today, actions) {
   () => (pending ? actions.complete(item) : actions.edit(item.id)), { class: 'row' });
 }
 
+// 다녀온 방문. 누르면 수정 화면에서 병원비를 적는다.
+function visitRow(visit, data, today, actions) {
+  return button([kindBadge('visit'),
+    h('span', { class: 'row-text' },
+      h('span', { class: 'pay-line' }, h('strong', {}, isHidden(visit, data) ? '병원 (이름 숨김)' : itemTitle(visit, data)),
+        hasCost(visit) ? h('strong', { class: 'pay-amount' }, formatMoney(visitCost(visit))) : null),
+      h('span', { class: 'row-note' }, `다녀온 날 ${formatDate(visitDate(visit), today)}`),
+      h('span', { class: 'pay-line' }, h('span', { class: 'row-note' }, formatVisitCost(visit)), h('span', { class: 'row-edit' }, hasCost(visit) ? '수정' : '병원비 적기')))],
+  () => actions.edit(visit.id), { class: 'row' });
+}
+
 const missingNote = (missing) => (missing > 0 ? h('p', {}, `금액을 적지 않은 ${missing}건은 0원으로 셌습니다.`) : null);
 
 export function createPayments({ load, actions }) {
@@ -51,7 +64,7 @@ export function createPayments({ load, actions }) {
 
   function monthContent(data, month, today) {
     const current = monthOf(today);
-    const { groups, paid, left, missing, earlier, earlierTotal } = monthPayments(data.items, month, today);
+    const { groups, visits, paid, left, missing, earlier, earlierTotal } = monthPayments(data.items, month, today);
     const rows = (items) => h('div', { class: 'sheet' }, items.map((item) => paymentRow(item, data, today, actions)));
     const sections = GROUPS.filter(([key]) => groups[key].length > 0).map(([key, title]) => h('section', { class: 'group' },
       h('h2', { class: 'section-title' }, `${title} ${groups[key].length}건`), rows(groups[key])));
@@ -66,7 +79,10 @@ export function createPayments({ load, actions }) {
         h('h2', { class: 'section-title overdue' }, `앞선 달에 내지 않은 납부 ${earlier.length}건`),
         h('p', { class: 'hint group-note' }, `모두 ${formatMoney(earlierTotal)}. 위의 합계에는 없고, 현황판의 남은 납부액에는 들어 있습니다.`), rows(earlier)) : null,
       ...sections,
-      sections.length === 0 ? h('p', { class: 'none' }, '이 달의 납부가 없습니다.') : null,
+      visits.length > 0 ? h('section', { class: 'group' },
+        h('h2', { class: 'section-title' }, `다녀온 병원 ${visits.length}건`),
+        h('div', { class: 'sheet' }, visits.map((visit) => visitRow(visit, data, today, actions)))) : null,
+      sections.length + visits.length === 0 ? h('p', { class: 'none' }, '이 달의 지출이 없습니다.') : null,
       categorySection(data, month, (category) => actions.payCategory(month, category)),
       month > current ? h('p', { class: 'hint' }, '계속 내는 납부는 앞의 납부를 완료하거나 건너뛰면 다음 것이 나옵니다.') : null,
     ];
@@ -74,7 +90,7 @@ export function createPayments({ load, actions }) {
 
   function yearContent(data, year, today) {
     const { months, paid, left, paidMonths, average, missing, count } = yearPayments(data.items, year);
-    if (count === 0) return [h('p', { class: 'none' }, '이 해의 납부가 없습니다.')];
+    if (count === 0) return [h('p', { class: 'none' }, '이 해의 지출이 없습니다.')];
     const filled = months.filter((month) => month.paid + month.left > 0).reverse();
     return [
       h('section', { class: 'sheet pay-year', 'aria-label': '합계' },
@@ -107,7 +123,7 @@ export function createPayments({ load, actions }) {
     const month = shown ?? current;
     const year = month.slice(0, 4);
     const header = [
-      h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, '납부')),
+      h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, '지출')),
       h('div', { class: 'choices pay-modes', role: 'group', 'aria-label': '기간' },
         button('월별', () => setMode(false), { 'aria-pressed': String(!byYear) }), button('연별', () => setMode(true), { 'aria-pressed': String(byYear) })),
     ];
@@ -130,7 +146,7 @@ export function createPayments({ load, actions }) {
       ...[
         isCurrent ? null : button(byYear ? '올해로' : '이번 달로', () => move(current), { class: 'month-now' }),
         ...(byYear ? yearContent(result.data, year, today) : monthContent(result.data, month, today)),
-        h('p', { class: 'hint' }, '납부기한이 있는 달로 셉니다. 늦게 내도 기한의 달에 들어갑니다.'),
+        h('p', { class: 'hint' }, '납부는 납부기한이 있는 달로, 병원비는 다녀온 달로 셉니다.'),
         button('납부 대상 관리', actions.payees, { class: 'month-now' }),
       ].filter(Boolean));
   }

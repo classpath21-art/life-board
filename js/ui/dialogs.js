@@ -2,10 +2,11 @@
 
 import { addDays, nextDueDate, todayLocal } from '../rules/dates.js';
 import { buildItem } from '../rules/changes.js';
-import { parseForm } from '../rules/form.js';
+import { parseCosts, parseForm } from '../rules/form.js';
+import { hasCost } from '../rules/medical.js';
 import { particle } from '../rules/words.js';
 import { button, h } from './dom.js';
-import { formatAmount, formatDate, formatFullDate, formatRelative, groupDigits } from './format.js';
+import { MEDICINE_COST_HINT, formatAmount, formatDate, formatFullDate, formatRelative, groupDigits } from './format.js';
 import { createClinicForm } from './clinic-form.js';
 import { createField, dateInput, moneyInput, showErrors, timeInput } from './field.js';
 import { createMedicineForm } from './medicine-form.js';
@@ -133,6 +134,43 @@ export function askVisited(item) {
     h('div', { class: 'form-actions' },
       button('다녀왔어요', () => close(true), { class: 'primary' }),
       button('아직 안 갔어요', () => close(false)))));
+}
+
+/**
+ * 방문을 완료한 뒤 병원비를 묻는다. onSave({ treatmentCost, medicineCost })는 저장 결과를 돌려준다.
+ * 금액을 적어 저장했으면 true, 건너뛰면 false.
+ */
+export async function askVisitCosts(visit, onSave) {
+  const fields = {
+    treatmentCost: createField('visit-treatment-cost', '진료비 (원, 선택)', moneyInput(), 'card'),
+    medicineCost: createField('visit-medicine-cost', '약값 (원, 선택)', moneyInput(), 'pill'),
+  };
+  for (const [name, field] of Object.entries(fields)) field.control.value = groupDigits(visit[name] ?? '');
+  fields.medicineCost.element.append(h('p', { class: 'hint' }, MEDICINE_COST_HINT));
+  const formError = h('p', { class: 'field-error', role: 'alert', hidden: true });
+  return (await open('병원비를 적을까요?', (close) => h('form', {
+    novalidate: true,
+    onsubmit: (event) => {
+      event.preventDefault();
+      formError.hidden = true;
+      const parsed = parseCosts({ treatmentCost: fields.treatmentCost.control.value, medicineCost: fields.medicineCost.control.value });
+      showErrors(fields, parsed.ok ? {} : parsed.errors);
+      if (!parsed.ok) return;
+      const result = onSave(parsed.fields);
+      if (result.ok) {
+        close(hasCost(parsed.fields));
+        return;
+      }
+      formError.textContent = `${result.error.message} 입력한 내용은 남아 있습니다.`;
+      formError.hidden = false;
+    },
+  },
+  h('p', {}, '방문을 완료했습니다. 지금 모르면 건너뛰고 나중에 적어도 됩니다.'),
+  Object.values(fields).map((field) => field.element),
+  formError,
+  h('div', { class: 'form-actions' },
+    h('button', { type: 'submit', class: 'primary' }, '저장'),
+    button('건너뛰기', () => close(false)))))) === true;
 }
 
 /** 방문을 완료한 뒤 약 등록 화면을 열지 묻는다. */

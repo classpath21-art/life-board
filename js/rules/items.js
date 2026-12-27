@@ -3,13 +3,13 @@
 import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'payees', 'payKinds', 'items', 'doseTimes', 'doses'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
 const TYPE_KEYS = {
   payment: ['payeeId', 'amount', 'repeat', 'skipped'],
-  visit: ['clinicId', 'time', 'repeat'],
+  visit: ['clinicId', 'time', 'repeat', 'treatmentCost', 'medicineCost'],
   medicine: ['startDate', 'days', 'months', 'clinicId', 'medicineId'],
 };
 const REPEAT_KEYS = {
@@ -175,6 +175,12 @@ function upgradeTo11(data) {
   return { ...data, schemaVersion: 11, items };
 }
 
+// 11 → 12: 방문에 진료비(treatmentCost)와 약값(medicineCost)을 더한다.
+function upgradeTo12(data) {
+  const items = data.items.map((item) => (isObject(item) && item.type === 'visit' ? { treatmentCost: null, medicineCost: null, ...item } : item));
+  return { ...data, schemaVersion: 12, items };
+}
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -189,6 +195,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 8) upgraded = upgradeTo9(upgraded);
   if (upgraded.schemaVersion === 9) upgraded = upgradeTo10(upgraded);
   if (upgraded.schemaVersion === 10) upgraded = upgradeTo11(upgraded);
+  if (upgraded.schemaVersion === 11) upgraded = upgradeTo12(upgraded);
   return upgraded;
 }
 
@@ -220,6 +227,8 @@ export function createItem(fields, id = newId()) {
   if (item.type === 'visit') {
     item.clinicId ??= null;
     item.time ??= null;
+    item.treatmentCost ??= null;
+    item.medicineCost ??= null;
   }
   item.repeat = item.repeat ? { anchorDate: item.dueDate, ...item.repeat } : null;
   return item;
@@ -240,6 +249,8 @@ function isNonEmptyText(value) {
 function isTime(value) {
   return typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
+
+const isAmount = (value) => Number.isSafeInteger(value) && value >= 0;
 
 function validateRepeat(repeat, dueDate) {
   if (repeat === null) return null;
@@ -281,12 +292,15 @@ export function validateItem(item) {
     return null;
   }
   if (item.type === 'payment' && !isNonEmptyText(item.payeeId)) return '납부 대상이 올바르지 않습니다.';
-  if (item.type === 'payment' && item.amount !== null && !(Number.isSafeInteger(item.amount) && item.amount >= 0)) {
+  if (item.type === 'payment' && item.amount !== null && !isAmount(item.amount)) {
     return '금액은 0 이상의 정수여야 합니다.';
   }
   if (item.type === 'payment' && (typeof item.skipped !== 'boolean' || (item.skipped && item.completedAt === null))) return '건너뜀이 올바르지 않습니다.';
   if (item.type === 'visit' && !isNonEmptyText(item.clinicId)) return '방문의 병원이 올바르지 않습니다.';
   if (item.type === 'visit' && item.time !== null && !isTime(item.time)) return '시간은 HH:MM 형식이어야 합니다.';
+  if (item.type === 'visit' && [item.treatmentCost, item.medicineCost].some((cost) => cost !== null && !isAmount(cost))) {
+    return '진료비와 약값은 0 이상의 정수여야 합니다.';
+  }
   return validateRepeat(item.repeat, item.dueDate);
 }
 

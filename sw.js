@@ -27,6 +27,7 @@ const FILES = [
   './js/rules/form.js',
   './js/rules/items.js',
   './js/rules/lists.js',
+  './js/rules/medical.js',
   './js/rules/medicines.js',
   './js/rules/names.js',
   './js/rules/payees.js',

@@ -22,6 +22,18 @@ export function parseAmount(text) {
   return value !== null && !Number.isSafeInteger(value) ? { error: '금액이 너무 큽니다.' } : { value };
 }
 
+/** 방문의 진료비와 약값. 돌려주는 모양은 parseForm과 같다. */
+export function parseCosts(values) {
+  const errors = {};
+  const fields = {};
+  for (const key of ['treatmentCost', 'medicineCost']) {
+    const cost = parseAmount(values[key]);
+    if (cost.error) errors[key] = cost.error;
+    else fields[key] = cost.value;
+  }
+  return finish(errors, fields);
+}
+
 function finish(errors, fields) {
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, fields };
 }
@@ -29,6 +41,7 @@ function finish(errors, fields) {
 /**
  * 성공: { ok: true, fields }, 실패: { ok: false, errors: { 칸 이름: 쉬운 설명 } }
  * paidDate는 이미 낸 납부를 고칠 때만 있고, today는 그 날짜를 검사할 때만 쓴다.
+ * treatmentCost와 medicineCost는 이미 다녀온 방문을 고칠 때만 있다.
  * timeIncomplete는 시간 칸을 일부만 채운 경우다. 비운 것과 구분해 알린다.
  * 약의 기간은 periodUnit이 'months'이면 periodMonths, 아니면 days 칸을 쓴다.
  */
@@ -76,6 +89,10 @@ export function parseForm(values, today) {
       }
     } else {
       fields.time = values.time === '' ? null : values.time;
+      if (values.treatmentCost !== undefined) {
+        const costs = parseCosts(values);
+        Object.assign(costs.ok ? fields : errors, costs.ok ? costs.fields : costs.errors);
+      }
       if (values.timeIncomplete) errors.time = '시간을 끝까지 입력하거나 비워 주세요.';
     }
     fields.repeat = values.repeat === 'none' ? null : { kind: values.repeat };
