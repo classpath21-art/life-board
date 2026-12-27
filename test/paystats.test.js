@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createItem, emptyData, validateData } from '../js/rules/items.js';
 import { paidByCategory, yearPayments } from '../js/rules/paystats.js';
 import { parseForm } from '../js/rules/form.js';
-import { formatShortMoney, groupDigits } from '../js/ui/format.js';
+import { groupDigits } from '../js/ui/format.js';
 
 const payee = (id, kindId, patch) => ({ id, name: `가짜 ${id}`, kindId, organization: null, method: null, varies: false, endDate: null, memo: '', sensitive: false, ...patch });
 const pay = (id, payeeId, dueDate, amount, patch) => ({ ...createItem({ type: 'payment', payeeId, dueDate, amount }, id), completedAt: dueDate, ...patch });
@@ -57,5 +57,4 @@ test('금액에 천 단위 쉼표를 넣고 그대로 저장할 수 있다', () 
   for (const [text, shown] of Object.entries(cases)) assert.equal(groupDigits(text), shown);
   const parsed = parseForm({ type: 'payment', payeeId: 'p', dueDate: '2027-01-01', amount: groupDigits(250950), repeat: 'none', memo: '', sensitive: false });
   assert.equal(parsed.fields.amount, 250950);
-  assert.deepEqual([9999, 10000, 1012000, 123456789].map(formatShortMoney), ['9,999원', '1만', '101.2만', '12,345.7만']);
 });

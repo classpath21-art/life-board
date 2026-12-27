@@ -85,12 +85,6 @@ export function groupDigits(text) {
   return /^\d+$/.test(digits) ? digits.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, ',') : String(text);
 }
 
-/** 좁은 그래프에 쓰는 짧은 금액. */
-export function formatShortMoney(amount) {
-  if (amount < 10000) return formatMoney(amount);
-  return `${(Math.round(amount / 1000) / 10).toLocaleString('ko-KR')}만`;
-}
-
 export function formatMoney(amount) {
   return `${amount.toLocaleString('ko-KR')}원`;
 }
