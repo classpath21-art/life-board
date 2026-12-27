@@ -17,6 +17,8 @@ function buildNext(item, id) {
   const dueDate = nextDueDate(item.repeat, item.dueDate);
   if (dueDate === null) return null;
   const next = { ...item, id, dueDate, repeat: { ...item.repeat }, completedAt: null, nextId: null };
+  // 병원비는 다녀온 그 한 번의 것이다.
+  if (item.type === 'visit') return { ...next, treatmentCost: null, medicineCost: null };
   // 납부의 메모는 그 한 번에 대한 것이라 이어받지 않는다. 계속 볼 메모는 납부 대상에 적는다.
   return item.type === 'payment' ? { ...next, memo: '', skipped: false } : next;
 }

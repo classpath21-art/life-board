@@ -1,7 +1,7 @@
 // 화면 전환과 동작 연결. 규칙과 저장소를 화면에 이어 준다.
 
 import { backupFileName, checkBackupSize, parseBackup, serializeBackup } from './rules/backup.js';
-import { addItem, addVisited, buildItem, removeItem, restoreItem, undoCompleteAndAdded, updateItem } from './rules/changes.js';
+import { addItem, addVisited, buildItem, removeItem, restoreItem, saveVisitCosts, undoCompleteAndAdded, updateItem } from './rules/changes.js';
 import { findEntry } from './rules/catalog.js';
 import { clinicCatalog, visitDate } from './rules/clinics.js';
 import { completeItem, isLastPayment } from './rules/completion.js';
@@ -21,7 +21,7 @@ import { createCatalogScreen } from './ui/catalog.js';
 import { createClinicForm } from './ui/clinic-form.js';
 import { createClinicList } from './ui/clinics.js';
 import {
-  askFollowUp, askMedicine, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisited, confirmBackup, confirmClear, confirmDelete,
+  askFollowUp, askMedicine, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisitCosts, askVisited, confirmBackup, confirmClear, confirmDelete,
   confirmDeleteEntry, confirmEarly, confirmRestore, showPhoto,
 } from './ui/dialogs.js';
 import { createDoseTimesScreen } from './ui/dose-times.js';
@@ -114,10 +114,11 @@ function undoCompletion(id, added = null, original = null) {
   else afterChange(['완료를 취소했습니다.', result.notice?.message].filter(Boolean).join(' '));
 }
 
-// 완료한 뒤 다음 일정과 약 등록을 묻고, 다음 회차가 있으면 날짜를 알린다.
-async function afterComplete(data, id) {
+// 완료한 뒤 병원비와 다음 일정, 약 등록을 묻고, 다음 회차가 있으면 날짜를 알린다.
+async function afterComplete(data, id, original) {
   const completed = data.items.find((item) => item.id === id);
   const next = data.items.find((item) => item.id === completed.nextId);
+  const hasCosts = completed.type === 'visit' && await askVisitCosts(completed, (costs) => change((latest) => saveVisitCosts(latest, id, costs)));
   const asksNext = completed.type === 'medicine' || (completed.type === 'visit' && completed.repeat === null);
   const added = asksNext ? await askFollowUp(completed, (item) => change((latest) => addItem(latest, item))) : null;
   // 병원에 다녀온 뒤에는 처방받은 약을 이어서 등록할 수 있게 한다.
@@ -128,7 +129,8 @@ async function afterComplete(data, id) {
   let message = '완료했습니다.';
   if (added) message = '완료하고 다음 일정을 등록했습니다.';
   else if (next) message = `완료했습니다. 다음 일정은 ${formatDate(next.dueDate, todayLocal())}입니다.`;
-  afterChange(message, () => undoCompletion(id, added));
+  if (hasCosts) message += ' 병원비는 월별 지출에서 볼 수 있습니다.';
+  afterChange(message, () => undoCompletion(id, added, original));
 }
 
 /** 납부는 낸 금액과 낸 날을 확인하고 완료하거나, 이번만 건너뛴다. */
@@ -176,7 +178,7 @@ const actions = {
     refresh();
     if (!result.changed) return;
 
-    await afterComplete(result.data, item.id);
+    await afterComplete(result.data, item.id, item);
   },
   /** target은 { date, slot, medicineIds }. status가 null이면 기록을 지운다. */
   recordDoses(target, status) {
@@ -326,11 +328,11 @@ function createAddForm(initial = null) {
         addForm = null;
         navigate('board');
         if (visited) {
-          afterComplete(result.data, item.id);
+          afterComplete(result.data, item.id, item);
           return result;
         }
         showToast(item.type === 'payment' && classifyDueDate(item.dueDate, todayLocal()) === 'later'
-          ? '등록했습니다. 30일보다 뒤의 납부는 월별 납부와 전체에서 볼 수 있습니다.'
+          ? '등록했습니다. 30일보다 뒤의 납부는 월별 지출과 전체에서 볼 수 있습니다.'
           : '등록했습니다.');
       }
       return result;

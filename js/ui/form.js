@@ -11,7 +11,7 @@ import { itemTitle } from '../rules/names.js';
 import { createBillPaste } from './bill-paste.js';
 import { button, h } from './dom.js';
 import { createField, dateInput, moneyInput, numberInput, showErrors, timeInput } from './field.js';
-import { CYCLE_HINT, CYCLE_LABEL, DUE_LABEL, REPEAT_LABEL, TYPE_LABEL, formatFullDate, groupDigits } from './format.js';
+import { CYCLE_HINT, CYCLE_LABEL, DUE_LABEL, MEDICINE_COST_HINT, REPEAT_LABEL, TYPE_LABEL, formatFullDate, groupDigits } from './format.js';
 import { kindIcon } from './kind.js';
 import { medicineInfo } from './medicines.js';
 import { payeeInfo } from './payees.js';
@@ -40,9 +40,11 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
   const typeRadios = Object.entries(TYPE_LABEL).map(([value, label]) => h('label', { class: 'type-choice' },
     h('input', { type: 'radio', name: 'type', value, checked: value === type, onchange: () => { type = value; fields.repeat.control.value = value === 'payment' ? 'monthly' : 'none'; update(); refresh(); fillVisitDate(); } }),
     kindIcon(value), h('span', {}, label)));
+  const typeHint = h('p', { class: 'hint type-hint' }, '납부는 관리비·공과금·보험·통신비·세금처럼 기한까지 내는 돈입니다. 병원비는 병원 방문에 적습니다.');
   const typeArea = previous
     ? h('p', { class: 'fixed-type' }, `종류: ${TYPE_LABEL[type]}`)
-    : h('fieldset', { class: 'types' }, h('legend', {}, '종류를 골라 주세요'), h('div', { class: 'type-choices' }, typeRadios));
+    : h('fieldset', { class: 'types' }, h('legend', {}, '종류를 골라 주세요'), h('div', { class: 'type-choices' }, typeRadios),
+      typeHint);
 
   const fields = {
     clinicId: createField('clinicId', '병원', h('select'), 'hospital'),
@@ -53,6 +55,8 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
     startDate: createField('startDate', '시작일', dateInput(), 'calendar'),
     amount: createField('amount', '금액 (원, 선택)', moneyInput(), 'card'),
     paidDate: createField('paidDate', '낸 날', dateInput(), 'calendar'),
+    treatmentCost: createField('treatmentCost', '진료비 (원, 선택)', moneyInput(), 'card'),
+    medicineCost: createField('medicineCost', '약값 (원, 선택)', moneyInput(), 'pill'),
     time: createField('time', '시간 (선택)', timeInput(), 'clock'),
     repeat: createField('repeat', '반복', h('select', {},
       Object.entries(REPEAT_LABEL).map(([value, label]) => h('option', { value }, label))), 'repeat'),
@@ -63,6 +67,10 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
   fields.repeat.element.append(cycleHint);
   // 이미 낸 납부는 낸 날도 고칠 수 있다.
   const isPaid = previous?.type === 'payment' && previous.completedAt !== null && !previous.skipped;
+  // 다녀온 방문에는 병원비를 적을 수 있다.
+  const isVisited = previous?.type === 'visit' && previous.completedAt !== null;
+  fields.medicineCost.element.append(h('p', { class: 'hint' }, MEDICINE_COST_HINT));
+  const medicineCostNote = h('p', { class: 'hint' }, '약값은 여기가 아니라 처방받은 병원 방문에 적습니다. 방문을 완료하면 물어봅니다.');
   const period = createPeriod({ onChange: () => update() });
   const setField = (name, value) => {
     fields[name].control.value = value;
@@ -129,8 +137,9 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
     fields.payeeId.element,
     info,
     billPaste,
-    ['title', 'dueDate', 'startDate', 'amount', 'paidDate', 'time', 'repeat', 'months'].map((name) => fields[name].element),
+    ['title', 'dueDate', 'startDate', 'amount', 'paidDate', 'time', 'treatmentCost', 'medicineCost', 'repeat', 'months'].map((name) => fields[name].element),
     period.element,
+    medicineCostNote,
     preview,
     h('label', { class: 'check' }, sensitive, h('span', {}, '현황판에서 이름 숨기기')),
     fields.memo.element,
@@ -145,12 +154,12 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
 
   function values() {
     const texts = Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.control.value]));
-    return { ...texts, paidDate: isPaid ? texts.paidDate : undefined, ...period.values(), type, sensitive: sensitive.checked, timeIncomplete: fields.time.control.validity.badInput };
+    return { ...texts, paidDate: isPaid ? texts.paidDate : undefined, treatmentCost: isVisited ? texts.treatmentCost : undefined, ...period.values(), type, sensitive: sensitive.checked, timeIncomplete: fields.time.control.validity.badInput };
   }
 
   function previewText() {
     // 이름을 아직 쓰지 않았어도 날짜는 미리 보여준다.
-    const parsed = parseForm({ ...values(), title: '-', clinicId: '-', medicineId: '-', payeeId: '-', amount: '', paidDate: undefined, timeIncomplete: false });
+    const parsed = parseForm({ ...values(), title: '-', clinicId: '-', medicineId: '-', payeeId: '-', amount: '', paidDate: undefined, treatmentCost: undefined, timeIncomplete: false });
     if (type === 'medicine') return medicinePreview(parsed);
     if (fields.repeat.control.value === 'none') return '';
     if (!parsed.ok) return type === 'payment' ? '납부기한과 내는 주기를 넣으면 다음 납부기한을 보여 드립니다.' : '날짜와 반복을 넣으면 다음 반복일을 보여 드립니다.';
@@ -163,12 +172,15 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
 
   function update() {
     details.hidden = type === '';
+    typeHint.hidden = type === 'visit' || type === 'medicine';
     if (type === '') return;
     const visible = new Set(TYPE_FIELDS[type]);
     if (visible.has('repeat') && fields.repeat.control.value === 'everyNMonths') visible.add('months');
     if (isPaid) visible.add('paidDate');
+    if (isVisited) ['treatmentCost', 'medicineCost'].forEach((name) => visible.add(name));
     for (const [name, field] of Object.entries(fields)) field.element.hidden = !visible.has(name);
     period.element.hidden = type !== 'medicine';
+    medicineCostNote.hidden = type !== 'medicine';
     if (moreButton) moreButton.hidden = type !== 'medicine';
     showEntry();
     fields.clinicId.label.textContent = type === 'visit' ? '병원' : '처방 병원 (선택)';
@@ -282,6 +294,7 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
     fill(previous);
     for (const name of ['dueDate', 'startDate', 'time']) fields[name].control.value = previous[name] ?? '';
     if (isPaid) fields.paidDate.control.value = previous.completedAt;
+    if (isVisited) for (const name of ['treatmentCost', 'medicineCost']) fields[name].control.value = groupDigits(previous[name] ?? '');
   } else {
     period.fill(null);
     fields.clinicId.control.value = initial?.clinicId ?? '';

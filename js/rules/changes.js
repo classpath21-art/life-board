@@ -22,6 +22,10 @@ export function buildItem({ paidDate = null, ...fields }, previous = null) {
     nextId: previous.nextId,
   };
   if (item.type === 'payment') item.skipped = previous.skipped;
+  // 병원비 칸은 다녀온 방문에만 있다. 칸이 없었으면 적어 둔 금액을 그대로 둔다.
+  if (item.type === 'visit') {
+    for (const key of ['treatmentCost', 'medicineCost']) if (fields[key] === undefined) item[key] = previous[key];
+  }
   if (item.dueDate === previous.dueDate && sameRepeat(item.repeat, previous.repeat)) {
     item.repeat.anchorDate = previous.repeat.anchorDate;
   }
@@ -44,6 +48,12 @@ export function updateItem(data, id, fields) {
   return { ok: true, data: { ...data, items: data.items.map((item) => (item.id === id ? changed : item)) } };
 }
 
+/** 방문에 진료비와 약값을 적는다. */
+export function saveVisitCosts(data, id, { treatmentCost, medicineCost }) {
+  if (!data.items.some((item) => item.id === id && item.type === 'visit')) return notFound();
+  return { ok: true, data: { ...data, items: data.items.map((item) => (item.id === id ? { ...item, treatmentCost, medicineCost } : item)) } };
+}
+
 /** 되돌릴 수 있도록 지운 일정과 자리를 함께 돌려준다. */
 export function removeItem(data, id) {
   const index = data.items.findIndex((item) => item.id === id);
@@ -60,13 +70,14 @@ export function restoreItem(data, item, index) {
 /**
  * 완료를 취소하고, 완료 직후 이어서 등록한 일정(added)도 지운다.
  * 그 일정이 그 사이에 바뀌었으면 지우지 않고 notice로 알린다.
- * original은 완료하기 전의 납부다. 있으면 완료하면서 바꾼 금액과 메모도 되돌린다.
+ * original은 완료하기 전의 일정이다. 있으면 완료하면서 바꾼 금액과 메모, 병원비도 되돌린다.
  */
 export function undoCompleteAndAdded(data, id, added, original = null) {
   let result = undoComplete(data, id);
   if (result.ok && original) {
-    const { amount, memo } = original;
-    result = { ...result, data: { ...result.data, items: result.data.items.map((item) => (item.id === id ? { ...item, amount, memo } : item)) } };
+    const keys = { payment: ['amount', 'memo'], visit: ['treatmentCost', 'medicineCost'] }[original.type] ?? [];
+    const before = Object.fromEntries(keys.map((key) => [key, original[key]]));
+    result = { ...result, data: { ...result.data, items: result.data.items.map((item) => (item.id === id ? { ...item, ...before } : item)) } };
   }
   if (!result.ok || !added) return result;
   const current = result.data.items.find((item) => item.id === added.id);
