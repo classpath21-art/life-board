@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseBackup, serializeBackup } from '../js/rules/backup.js';
 import { timeLocal } from '../js/rules/dates.js';
-import { dueSlots, parseDoseTimes, recordDoses, restoreDoses, todayDoses, weekDoses } from '../js/rules/doses.js';
+import { dueSlots, parseDoseTimes, recordDoses, restingMedicines, restoreDoses, todayDoses, weekDoses } from '../js/rules/doses.js';
 import { createItem, emptyData, upgradeData, validateData } from '../js/rules/items.js';
-import { medicineCatalog } from '../js/rules/medicines.js';
+import { medicineCatalog, parseMedicineForm } from '../js/rules/medicines.js';
 
 const today = '2026-12-27';
-const medicine = (id, slots) => ({
-  id, name: `가짜 약 ${id}`, condition: null, directions: null, manufacturer: null, effects: null, dosage: null, memo: '', slots,
+const medicine = (id, slots, schedule = { kind: 'daily' }) => ({
+  id, name: `가짜 약 ${id}`, condition: null, directions: null, manufacturer: null, effects: null, dosage: null, memo: '', slots, schedule,
 });
 const item = (medicineId, startDate, days, extra = {}) => ({ ...createItem({ type: 'medicine', medicineId, startDate, days }), ...extra });
 const dose = (medicineId, date, slot, status = 'taken', time = null) => ({ medicineId, date, slot, status, time });
@@ -22,12 +22,12 @@ const shape = (slots) => slots.map(({ slot, state, entries }) => [slot, state, e
 
 test('버전 5 데이터에 먹는 때와 복용 기록을 더하고 나머지는 그대로 둔다', () => {
   const { doseTimes, doses, ...rest } = make();
-  const version5 = { ...rest, schemaVersion: 5, medicines: rest.medicines.map(({ slots, ...entry }) => entry) };
+  const version5 = { ...rest, schemaVersion: 5, medicines: rest.medicines.map(({ slots, schedule, ...entry }) => entry) };
   const before = structuredClone(version5);
   const data = upgradeData(version5);
   assert.deepEqual(version5, before);
   assert.equal(validateData(data), null);
-  assert.deepEqual(data, { ...rest, doseTimes, doses, medicines: rest.medicines.map((entry) => ({ ...entry, slots: [] })) });
+  assert.deepEqual(data, { ...rest, doseTimes, doses, medicines: rest.medicines.map((entry) => ({ ...entry, slots: [], schedule: { kind: 'daily' } })) });
   assert.deepEqual(parseBackup(JSON.stringify(version5)).data, data);
 });
 
@@ -114,4 +114,91 @@ test('약을 지우면 기록도 지우고 함께 되돌린다', () => {
   const restored = medicineCatalog.restore(removed.data, removed).data;
   assert.deepEqual(restored.medicines, data.medicines);
   assert.deepEqual(new Set(restored.doses), new Set(data.doses));
+});
+
+// 2026-12-27은 일요일이다.
+const everyTwo = (anchorDate = null) => ({ kind: 'everyNDays', days: 2, anchorDate });
+const only = (schedule, doses = [], items = [item('b', '2026-12-01', 60)]) => ({
+  ...emptyData(), medicines: [medicine('b', ['bedtime'], schedule)], items, doses,
+});
+const isToday = (data, date = today) => todayDoses(data, date, '23:00').length === 1;
+const nextOf = (data, date = today) => restingMedicines(data, date).map(({ next }) => next);
+
+test('버전 6 데이터의 약은 매일 먹는 약이 되고 기록은 남는다', () => {
+  const data = make({ doses: [dose('a', today, 'morning')] });
+  const version6 = { ...data, schemaVersion: 6, medicines: data.medicines.map(({ schedule, ...entry }) => entry) };
+  assert.deepEqual(upgradeData(version6), data);
+  assert.deepEqual(parseBackup(JSON.stringify(version6)).data, data);
+  for (const schedule of [everyTwo(), everyTwo(today), { kind: 'weekdays', weekdays: [1, 3, 5] }]) assert.equal(validateData(only(schedule)), null);
+});
+
+test('며칠마다 먹는 약은 마지막으로 먹은 날부터 센다', () => {
+  const yesterday = only(everyTwo('2026-12-26'));
+  assert.equal(isToday(yesterday), false);
+  assert.deepEqual(nextOf(yesterday), ['2026-12-28']);
+  assert.equal(isToday(yesterday, '2026-12-28'), true);
+  // 기록하지 않으면 계속 나온다.
+  assert.equal(isToday(yesterday, '2026-12-30'), true);
+  // 하루 늦게 먹거나 건너뛰면 그날부터 다시 센다.
+  for (const status of ['taken', 'skipped']) {
+    const late = only(everyTwo('2026-12-26'), [dose('b', '2026-12-29', 'bedtime', status)]);
+    assert.equal(isToday(late, '2026-12-29'), true);
+    assert.deepEqual(nextOf(late, '2026-12-30'), ['2026-12-31']);
+  }
+  // 오늘 이미 먹었다고 적었으면 다음 차례는 이틀 뒤다.
+  assert.deepEqual(nextOf(only(everyTwo(today))), ['2026-12-29']);
+});
+
+test('먹은 날을 모르면 시작일부터 나오고 새 처방에도 이어서 센다', () => {
+  const fresh = only(everyTwo(), [], [item('b', today, 10)]);
+  assert.equal(isToday(fresh), true);
+  assert.equal(isToday(fresh, '2026-12-26'), false);
+  const renewed = only(everyTwo(), [dose('b', '2026-12-26', 'bedtime')], [item('b', '2026-12-01', 26), item('b', today, 30)]);
+  assert.deepEqual(nextOf(renewed), ['2026-12-28']);
+  // 남은 복용 기간에 차례가 없다.
+  assert.deepEqual(nextOf(only(everyTwo('2026-12-26'), [], [item('b', '2026-12-01', 27)])), [null]);
+});
+
+test('요일마다 먹는 약은 고른 요일에만 나온다', () => {
+  const data = only({ kind: 'weekdays', weekdays: [1, 3, 5] });
+  assert.equal(isToday(data), false);
+  assert.deepEqual(nextOf(data), ['2026-12-28']);
+  assert.equal(isToday(data, '2026-12-28'), true);
+  assert.equal(isToday(data, '2026-12-29'), false);
+  assert.deepEqual(nextOf(data, '2026-12-29'), ['2026-12-30']);
+});
+
+test('먹는 날이 아닌 날은 기록 없음으로 세지 않고, 먹었으면 기록할 수 있다', () => {
+  const week = (data, date) => {
+    const { rows, counts } = weekDoses(data, date, '23:00');
+    return [rows[0].cells.map(({ state }) => state), counts];
+  };
+  const data = only(everyTwo(), [dose('b', '2026-12-21', 'bedtime'), dose('b', '2026-12-23', 'bedtime')]);
+  // 25일이 차례였고 기록이 없어 오늘도 차례다. 26일은 겹쳐 세지 않는다.
+  assert.deepEqual(week(data, today), [['taken', 'off', 'taken', 'off', 'missing', 'off', 'missing'], { taken: 2, skipped: 0, missing: 2 }]);
+  const early = recordDoses(data, { date: '2026-12-24', slot: 'bedtime', medicineIds: ['b'] }, 'taken').data;
+  assert.deepEqual(week(early, today)[0], ['taken', 'off', 'taken', 'taken', 'off', 'missing', 'missing']);
+  const weekdays = only({ kind: 'weekdays', weekdays: [1, 3, 5] }, [dose('b', '2026-12-21', 'bedtime')]);
+  assert.deepEqual(week(weekdays, today)[0], ['taken', 'off', 'missing', 'off', 'missing', 'off', 'off']);
+  // 매일 먹는 약과 같은 때면 먹는 날인 약만으로 상태를 정한다.
+  const mixed = { ...weekdays, medicines: [...weekdays.medicines, medicine('a', ['bedtime'])], items: [...weekdays.items, item('a', '2026-12-01', 60)],
+    doses: [dose('a', today, 'bedtime')] };
+  assert.deepEqual(shape(todayDoses(mixed, today, '23:00')), [['bedtime', 'taken', 'a']]);
+  assert.equal(weekDoses(mixed, today, '23:00').rows[0].cells.at(-1).state, 'taken');
+});
+
+test('먹는 간격 입력을 검사한다', () => {
+  const parse = (schedule, slots = ['bedtime']) => parseMedicineForm({
+    name: '가짜 약', condition: '', directions: '', manufacturer: '', effects: '', dosage: '', memo: '', slots,
+    schedule: { kind: 'daily', days: '2', anchorDate: '', weekdays: [], ...schedule },
+  }, today);
+  assert.deepEqual(parse({}).fields.schedule, { kind: 'daily' });
+  assert.deepEqual(parse({ kind: 'everyNDays', anchorDate: today }).fields.schedule, everyTwo(today));
+  assert.deepEqual(parse({ kind: 'everyNDays' }).fields.schedule, everyTwo());
+  assert.deepEqual(parse({ kind: 'weekdays', weekdays: [1, 5, 0] }).fields.schedule, { kind: 'weekdays', weekdays: [0, 1, 5] });
+  for (const days of ['', '1', '91', '2.5', '이틀']) assert.equal(parse({ kind: 'everyNDays', days }).errors.schedule.part, 'days');
+  assert.equal(parse({ kind: 'everyNDays', anchorDate: '2026-12-28' }).errors.schedule.part, 'anchorDate');
+  assert.equal(parse({ kind: 'weekdays' }).errors.schedule.part, 'weekdays');
+  assert.deepEqual(Object.keys(parse({ kind: 'everyNDays' }, []).errors), ['slots']);
+  assert.equal(parse({}, []).ok, true);
 });

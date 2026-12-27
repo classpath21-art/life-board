@@ -5,7 +5,7 @@ import { createItem, emptyData, upgradeData, validateData } from '../js/rules/it
 import { medicineCatalog, parseMedicineForm, pasteLines } from '../js/rules/medicines.js';
 import { itemTitle } from '../js/rules/names.js';
 
-const values = (extra = {}) => ({ name: '가짜 약', condition: '', directions: '', manufacturer: '', effects: '', dosage: '', memo: '', slots: [], ...extra });
+const values = (extra = {}) => ({ name: '가짜 약', condition: '', directions: '', manufacturer: '', effects: '', dosage: '', memo: '', slots: [], schedule: { kind: 'daily' }, ...extra });
 const fields = (extra) => parseMedicineForm(values(extra)).fields;
 
 // 버전 3 형식 그대로의 데이터. 고치지 않는다.
@@ -30,7 +30,7 @@ test('버전 3 데이터에서 약 목록을 만들고 나머지는 그대로 �
   const data = upgradeData(before);
   assert.deepEqual(before, version3());
   assert.equal(validateData(data), null);
-  const entry = { condition: null, directions: null, manufacturer: null, effects: null, dosage: null, memo: '', slots: [] };
+  const entry = { condition: null, directions: null, manufacturer: null, effects: null, dosage: null, memo: '', slots: [], schedule: { kind: 'daily' } };
   assert.deepEqual(data.medicines, [{ id: 'medicine-1', name: '가짜 약 가', ...entry }, { id: 'medicine-2', name: '가짜 약 나', ...entry }]);
   assert.deepEqual(data.clinics, before.clinics);
   const ids = ['medicine-1', 'medicine-2', 'medicine-1'];
@@ -53,7 +53,7 @@ test('버전 4 약의 설명을 효능·효과로 옮기고 나머지는 그대�
   const data = upgradeData(before);
   assert.deepEqual(before, version4());
   assert.equal(validateData(data), null);
-  const added = { directions: null, manufacturer: null, dosage: null, slots: [] };
+  const added = { directions: null, manufacturer: null, dosage: null, slots: [], schedule: { kind: 'daily' } };
   assert.deepEqual(data.medicines, [
     { id: 'a', name: '가짜 약', condition: '가짜 병명', effects: '설명\n둘째 줄', memo: '메모', ...added },
     { id: 'b', name: '다른 약', condition: null, effects: null, memo: '', ...added },
@@ -68,7 +68,9 @@ test('잘못된 약은 거부한다', () => {
   const blank = version3();
   blank.items[0].title = ' ';
   assert.ok(validateData(upgradeData(blank)));
-  const patches = [{ name: ' ' }, { id: '' }, { condition: '' }, { directions: ' ' }, { manufacturer: 1 }, { effects: '' }, { dosage: undefined }, { description: null }, { slots: null }, { slots: ['아침'] }, { slots: ['evening', 'morning'] }, { slots: ['noon', 'noon'] }, { memo: null }, { extra: 1 }, { id: 'medicine-2' }, { id: 'z' }];
+  const patches = [{ name: ' ' }, { id: '' }, { condition: '' }, { directions: ' ' }, { manufacturer: 1 }, { effects: '' }, { dosage: undefined }, { description: null }, { slots: null }, { schedule: null }, { schedule: { kind: 'hourly' } }, { schedule: { kind: 'daily', days: 1 } },
+    { schedule: { kind: 'everyNDays', days: 1, anchorDate: null } }, { schedule: { kind: 'everyNDays', days: 2, anchorDate: '어제' } }, { schedule: { kind: 'everyNDays', days: 91, anchorDate: null } },
+    { schedule: { kind: 'weekdays', weekdays: [] } }, { schedule: { kind: 'weekdays', weekdays: [3, 1] } }, { schedule: { kind: 'weekdays', weekdays: [7] } }, { slots: ['아침'] }, { slots: ['evening', 'morning'] }, { slots: ['noon', 'noon'] }, { memo: null }, { extra: 1 }, { id: 'medicine-2' }, { id: 'z' }];
   for (const patch of patches) {
     const data = upgradeData(version3());
     Object.assign(data.medicines[0], patch);
@@ -78,7 +80,7 @@ test('잘못된 약은 거부한다', () => {
 
 test('약 입력을 검사한다', () => {
   assert.deepEqual(fields({ name: ' 가짜 약 ', condition: ' 가짜 병명 ', directions: ' 1일 1회 ', manufacturer: ' 가짜 제약 ', effects: ' ', dosage: '가\n나 ' }),
-    { name: '가짜 약', condition: '가짜 병명', directions: '1일 1회', manufacturer: '가짜 제약', effects: null, dosage: '가\n나', memo: '', slots: [] });
+    { name: '가짜 약', condition: '가짜 병명', directions: '1일 1회', manufacturer: '가짜 제약', effects: null, dosage: '가\n나', memo: '', slots: [], schedule: { kind: 'daily' } });
   assert.deepEqual(Object.keys(parseMedicineForm(values({ name: ' ' })).errors), ['name']);
 });
 

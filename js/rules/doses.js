@@ -1,8 +1,8 @@
 // 복용 시간과 복용 기록: 날짜별로 먹을 약, 먹음·건너뜀 기록, 최근 7일. 알리거나 조언하지 않는다.
 
 import { findEntry } from './catalog.js';
-import { addDays } from './dates.js';
-import { SLOTS } from './items.js';
+import { addDays, weekday } from './dates.js';
+import { MAX_INTERVAL_DAYS, SLOTS } from './items.js';
 import { isHidden } from './names.js';
 
 const DAYS = 7;
@@ -30,22 +30,68 @@ export function dueSlots(doseTimes, time) {
 const covers = (item, date) => item.type === 'medicine' && item.startDate <= date && date <= item.dueDate
   && (item.completedAt === null || date < item.completedAt);
 
-/**
- * 그날 그때의 약. 같은 약을 겹쳐 등록했어도 한 번만 나온다.
- * expected는 먹을 약인지, dose는 기록이나 null이다. 먹을 약이 아니어도 기록이 있으면 넣는다.
- */
-function slotEntries(data, date, slot) {
-  const active = new Set(data.items.filter((item) => covers(item, date)).map((item) => item.medicineId));
-  return data.medicines.map((medicine) => ({
-    medicine,
-    hidden: data.items.some((item) => item.medicineId === medicine.id && isHidden(item, data)),
-    expected: active.has(medicine.id) && medicine.slots.includes(slot),
-    dose: data.doses.find((dose) => dose.medicineId === medicine.id && dose.date === date && dose.slot === slot) ?? null,
-  })).filter((entry) => entry.expected || entry.dose);
+/** 그날 복용 기간인 약의 가장 이른 시작일. 복용 기간이 아니면 undefined. */
+const startOn = (data, medicine, date) => data.items
+  .filter((item) => item.medicineId === medicine.id && covers(item, date)).map((item) => item.startDate).sort()[0];
+
+// 며칠마다 먹는 약의 차례. 그날보다 앞선 마지막 기록(건너뜀 포함)이나 마지막으로 먹은 날부터 센다.
+function intervalDueDay(data, { id, schedule: { days, anchorDate } }, date, start) {
+  const known = data.doses.filter((dose) => dose.medicineId === id && dose.date < date).map((dose) => dose.date);
+  if (anchorDate !== null && anchorDate <= date) known.push(anchorDate);
+  if (known.length === 0) return start;
+  const next = addDays(known.sort().at(-1), days);
+  return next > start ? next : start;
 }
 
-/** 기록이 하나라도 없으면 때가 되었는지에 따라 'missing'이나 'later', 다 있으면 'taken'이나 'skipped'(하나라도 건너뜀). */
-function stateOf(entries, due) {
+/**
+ * 그날이 약을 먹는 날인지. 하루 일찍 먹는 때도 있어, 기록이 있는 날은 먹는 날로 본다.
+ * 며칠마다 먹는 약은 기록할 때까지 오늘도 차례지만, 지난 날은 차례였던 하루만 센다.
+ */
+function isDoseDay(data, medicine, date, today) {
+  const start = startOn(data, medicine, date);
+  if (start === undefined) return false;
+  const { schedule } = medicine;
+  if (schedule.kind === 'daily' || data.doses.some((dose) => dose.medicineId === medicine.id && dose.date === date)) return true;
+  if (schedule.kind === 'weekdays') return schedule.weekdays.includes(weekday(date));
+  const dueDay = intervalDueDay(data, medicine, date, start);
+  return date < today ? date === dueDay : date >= dueDay;
+}
+
+const hiddenIn = (data, medicine) => data.items.some((item) => item.medicineId === medicine.id && isHidden(item, data));
+
+/** 복용 기간이지만 오늘은 먹는 날이 아닌 약과 다음에 먹는 날. 복용 기간 안에 없으면 next가 null이다. */
+export function restingMedicines(data, today) {
+  const later = Array.from({ length: MAX_INTERVAL_DAYS }, (_, index) => addDays(today, index + 1));
+  return data.medicines
+    .filter((medicine) => medicine.slots.length > 0 && startOn(data, medicine, today) !== undefined && !isDoseDay(data, medicine, today, today))
+    .map((medicine) => ({
+      medicine, hidden: hiddenIn(data, medicine), next: later.find((date) => isDoseDay(data, medicine, date, today)) ?? null,
+    }));
+}
+
+/**
+ * 그날 그때의 약. 같은 약을 겹쳐 등록했어도 한 번만 나온다.
+ * expected는 먹을 약인지, off는 복용 기간이지만 먹는 날이 아닌지, dose는 기록이나 null이다.
+ * 먹을 약이 아니어도 기록이 있으면 넣는다.
+ */
+function slotEntries(data, date, slot, today) {
+  return data.medicines.map((medicine) => {
+    const active = medicine.slots.includes(slot) && startOn(data, medicine, date) !== undefined;
+    const expected = active && isDoseDay(data, medicine, date, today);
+    return {
+      medicine,
+      hidden: hiddenIn(data, medicine),
+      expected,
+      off: active && !expected,
+      dose: data.doses.find((dose) => dose.medicineId === medicine.id && dose.date === date && dose.slot === slot) ?? null,
+    };
+  }).filter((entry) => entry.expected || entry.off || entry.dose);
+}
+
+/** 먹는 날인 약이 없으면 'off'. 기록이 하나라도 없으면 때가 되었는지에 따라 'missing'이나 'later', 다 있으면 'taken'이나 'skipped'(하나라도 건너뜀). */
+function stateOf(all, due) {
+  const entries = all.filter((entry) => !entry.off);
+  if (entries.length === 0) return 'off';
   if (entries.some((entry) => !entry.dose)) return due ? 'missing' : 'later';
   return entries.some((entry) => entry.dose.status === 'skipped') ? 'skipped' : 'taken';
 }
@@ -54,7 +100,7 @@ function stateOf(entries, due) {
 export function todayDoses(data, today, time) {
   const due = dueSlots(data.doseTimes, time);
   return SLOTS
-    .map((slot) => ({ slot, entries: slotEntries(data, today, slot).filter((entry) => entry.expected) }))
+    .map((slot) => ({ slot, entries: slotEntries(data, today, slot, today).filter((entry) => entry.expected) }))
     .filter(({ entries }) => entries.length > 0)
     .map(({ slot, entries }) => ({ slot, entries, state: stateOf(entries, due.includes(slot)) }));
 }
@@ -74,14 +120,15 @@ export function weekDoses(data, today, time) {
   const rows = SLOTS.map((slot) => ({
     slot,
     cells: dates.map((date) => {
-      const entries = slotEntries(data, date, slot)
+      const entries = slotEntries(data, date, slot, today)
         .filter(({ medicine }) => date === today || date >= first.get(JSON.stringify([medicine.id, slot])));
       return { date, slot, entries, state: entries.length > 0 ? stateOf(entries, date < today || due.includes(slot)) : null };
     }),
   })).filter(({ cells }) => cells.some(({ state }) => state !== null));
   const counts = { taken: 0, skipped: 0, missing: 0 };
   for (const { date, slot, entries } of rows.flatMap(({ cells }) => cells)) {
-    for (const { dose } of entries) {
+    for (const { dose, off } of entries) {
+      if (off) continue;
       if (dose) counts[dose.status] += 1;
       else if (date < today || due.includes(slot)) counts.missing += 1;
     }

@@ -1,6 +1,8 @@
 // 약 정보: 입력 검사, 추가·수정·삭제와 복사한 글자 나누기.
 
 import { createCatalog } from './catalog.js';
+import { isValidDate } from './dates.js';
+import { MAX_INTERVAL_DAYS } from './items.js';
 
 const catalog = createCatalog({
   list: 'medicines', ref: 'medicineId', label: '약', describeUsage: (items) => `일정 ${items.length}건`,
@@ -24,10 +26,32 @@ export const medicineCatalog = {
   },
 };
 
+// 먹는 간격의 오류는 어느 칸인지(part)와 함께 돌려준다.
+function parseSchedule({ kind, days, anchorDate, weekdays }, today) {
+  const wrong = (part, message) => ({ error: { part, message } });
+  if (kind === 'weekdays') {
+    if (weekdays.length === 0) return wrong('weekdays', '먹는 요일을 하나 이상 골라 주세요.');
+    return { schedule: { kind, weekdays: weekdays.toSorted((a, b) => a - b) } };
+  }
+  if (kind === 'everyNDays') {
+    const number = /^\d{1,3}$/.test(days.trim()) ? Number(days) : 0;
+    if (number < 2 || number > MAX_INTERVAL_DAYS) return wrong('days', `2에서 ${MAX_INTERVAL_DAYS} 사이의 숫자를 입력해 주세요.`);
+    if (anchorDate && !isValidDate(anchorDate)) return wrong('anchorDate', '날짜를 확인해 주세요.');
+    if (anchorDate > today) return wrong('anchorDate', '오늘이나 지난 날짜를 입력해 주세요.');
+    return { schedule: { kind, days: number, anchorDate: anchorDate || null } };
+  }
+  return { schedule: { kind: 'daily' } };
+}
+
 /** 성공: { ok: true, fields }, 실패: { ok: false, errors: { 칸 이름: 쉬운 설명 } } */
-export function parseMedicineForm(values) {
+export function parseMedicineForm(values, today) {
   const name = values.name.trim();
-  if (!name) return { ok: false, errors: { name: '약 이름을 입력해 주세요.' } };
+  const { schedule, error } = parseSchedule(values.schedule, today);
+  const errors = {};
+  if (!name) errors.name = '약 이름을 입력해 주세요.';
+  if (values.schedule.kind !== 'daily' && values.slots.length === 0) errors.slots = '먹는 때를 하나 이상 골라 주세요.';
+  if (error) errors.schedule = error;
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
     ok: true,
     fields: {
@@ -39,6 +63,7 @@ export function parseMedicineForm(values) {
       dosage: values.dosage.trim() || null,
       memo: values.memo,
       slots: values.slots,
+      schedule,
     },
   };
 }

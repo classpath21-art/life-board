@@ -16,7 +16,17 @@ const STATUS_LABEL = {
 
 export const SLOT_LABEL = { morning: '아침', noon: '점심', evening: '저녁', bedtime: '자기 전' };
 
-const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+export const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+/** 요일을 고르거나 나열하는 순서. 월요일부터. */
+export const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+export const SCHEDULE_LABEL = { daily: '매일', everyNDays: '며칠마다', weekdays: '요일마다' };
+
+export function formatSchedule({ kind, days, weekdays }) {
+  if (kind === 'everyNDays') return `${days}일마다`;
+  if (kind === 'weekdays') return `매주 ${WEEKDAY_ORDER.filter((day) => weekdays.includes(day)).map((day) => WEEKDAYS[day]).join('·')}`;
+  return SCHEDULE_LABEL.daily;
+}
 
 export const formatWeekday = (date) => WEEKDAYS[weekday(date)];
 

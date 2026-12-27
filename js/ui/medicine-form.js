@@ -1,10 +1,12 @@
 // 약 정보 입력칸과, 사진에서 복사한 글자로 이름 채우기.
 
+import { todayLocal } from '../rules/dates.js';
 import { parseMedicineForm, pasteLines } from '../rules/medicines.js';
 import { button, h } from './dom.js';
 import { createSlotField } from './dose-times.js';
 import { createEntryForm } from './entry-form.js';
 import { createField, textInput } from './field.js';
+import { createScheduleField } from './schedule.js';
 
 // 붙여넣은 글자는 저장하지 않는다. 고른 줄만 이름 칸에 넣는다.
 function createPaste(nameField) {
@@ -46,6 +48,7 @@ export function createMedicineForm({ doseTimes, ...options }) {
     condition: createField('medicine-condition', '관련 병명 (선택)', textInput()),
     directions: createField('medicine-directions', '복용 방법 (선택)', textInput()),
     slots: createSlotField(doseTimes),
+    schedule: createScheduleField(),
     manufacturer: createField('medicine-manufacturer', '제조사 (선택)', textInput()),
     effects: createField('medicine-effects', '효능·효과 (선택)', h('textarea', { rows: '3' })),
     dosage: createField('medicine-dosage', '용법·용량 (선택)', h('textarea', { rows: '3' })),
@@ -56,5 +59,5 @@ export function createMedicineForm({ doseTimes, ...options }) {
   fields.directions.element.append(h('p', { class: 'hint' }, '처방받은 대로 짧게 적으세요. 예: 식사와 관계없이 1일 1회. 현황판에도 나옵니다.'));
   fields.effects.element.append(h('p', { class: 'hint' }, '약봉투나 복약안내문의 설명을 옮겨 적으세요.'));
   fields.dosage.element.append(h('p', { class: 'hint' }, '안내문의 일반적인 설명입니다. 처방과 다르면 의사나 약사의 안내를 따르세요.'));
-  return createEntryForm({ ...options, fields, parse: parseMedicineForm, addLabel: '약 추가' });
+  return createEntryForm({ ...options, fields, parse: (values) => parseMedicineForm(values, todayLocal()), addLabel: '약 추가' });
 }
