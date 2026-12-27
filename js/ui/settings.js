@@ -1,4 +1,4 @@
-// 설정 화면: 건강, 지출, 화면 밝기, 데이터(백업과 복원, 전체 삭제), 안내.
+// 설정 화면: 관리(병원, 약, 납부 대상), 복용, 화면 밝기, 데이터(백업과 복원, 전체 삭제), 안내.
 
 import { button, h } from './dom.js';
 import { formatFullDate } from './format.js';
@@ -43,14 +43,13 @@ export function createSettings({ load, loadLastBackup, loadTheme, actions }) {
     h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, '설정')),
     h('div', { class: 'settings' },
       status,
-      section('건강',
+      section('관리',
         row('hospital', 'visit', '병원 관리', clinicNote, actions.clinics),
         row('pill', 'medicine', '약 관리', medicineNote, actions.medicines),
+        row('card', 'payment', '납부 대상 관리', payeeNote, actions.payees)),
+      section('복용',
         row('clock', 'noon', '복용 시간 정하기', '아침, 점심, 저녁, 자기 전', actions.doseTimes),
         row('calendar', 'bedtime', '복용 기록 보기', '최근 7일', actions.doses)),
-      section('지출',
-        row('calendar', 'payment', '월별·연별 지출 보기', '납부와 의료비의 합계', actions.payments),
-        row('card', 'payment', '납부 대상 관리', payeeNote, actions.payees)),
       section('화면 밝기', h('div', { class: 'sheet-body' }, theme.element)),
       section('데이터',
         exportButton,

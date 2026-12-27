@@ -62,6 +62,7 @@ export function createPayments({ load, actions }) {
     element.querySelector('.pay-modes [aria-pressed="true"]').focus();
   }
 
+  // 첫 번째는 합계이고 나머지는 그 아래에 보여줄 것이다. 연별도 같다.
   function monthContent(data, month, today) {
     const current = monthOf(today);
     const { groups, visits, paid, left, missing, earlier, earlierTotal } = monthPayments(data.items, month, today);
@@ -141,13 +142,15 @@ export function createPayments({ load, actions }) {
       }, { 'aria-label': name, disabled: target === null });
     };
     const isCurrent = byYear ? year === current.slice(0, 4) : month === current;
+    const [summary, ...details] = byYear ? yearContent(result.data, year, today) : monthContent(result.data, month, today);
     element.replaceChildren(...header,
       h('div', { class: 'month-steps' }, step(-1, [icon('next', 'back'), '이전']), h('h2', { role: 'status' }, formatPeriod(byYear ? year : month)), step(1, ['다음', icon('next')])),
       ...[
         isCurrent ? null : button(byYear ? '올해로' : '이번 달로', () => move(current), { class: 'month-now' }),
-        ...(byYear ? yearContent(result.data, year, today) : monthContent(result.data, month, today)),
-        h('p', { class: 'hint' }, '납부는 납부기한이 있는 달로, 병원비는 다녀온 달로 셉니다.'),
+        summary,
         button('납부 대상 관리', actions.payees, { class: 'month-now' }),
+        ...details,
+        h('p', { class: 'hint' }, '납부는 납부기한이 있는 달로, 병원비는 다녀온 달로 셉니다.'),
       ].filter(Boolean));
   }
 

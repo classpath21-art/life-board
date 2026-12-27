@@ -1,4 +1,4 @@
-// 일정 카드. 현황판과 전체 화면이 함께 쓴다.
+// 일정 카드. 현황판과 일정 목록이 함께 쓴다.
 
 import { findEntry } from '../rules/catalog.js';
 import { classifyDueDate, medicineDaysLeft } from '../rules/dates.js';
@@ -70,7 +70,7 @@ export function boardCard(item, data, today, actions) {
     doneButton(item, name, actions));
 }
 
-/** 전체 화면 카드. 본문을 누르면 수정한다. */
+/** 일정 목록의 카드. 본문을 누르면 수정한다. */
 export function listCard(item, data, today, actions) {
   const name = itemTitle(item, data);
   const extras = subtitles(item, data);

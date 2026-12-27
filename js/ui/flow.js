@@ -9,6 +9,7 @@ import { h, labeled, svg } from './dom.js';
 import { TYPE_LABEL, formatDate, formatFullDate, formatRelative } from './format.js';
 import { kindHeading } from './kind.js';
 import { storageProblem } from './problem.js';
+import { scheduleHeader } from './schedule-tabs.js';
 
 const percent = (value) => `${value}%`;
 const line = (x, className) => svg('line', { x1: percent(x), x2: percent(x), y1: '0', y2: '100%', class: className });
@@ -86,12 +87,10 @@ export function createFlow({ load, actions }) {
 
   function refresh() {
     const today = todayLocal();
-    const header = h('header', { class: 'page-head' },
-      h('h1', { tabindex: '-1' }, '흐름'),
-      h('p', { class: 'today-date' }, `오늘 ${formatFullDate(today)}`));
+    const header = scheduleHeader('flow', actions, h('p', { class: 'today-date' }, `오늘 ${formatFullDate(today)}`));
     const result = load();
     if (!result.ok) {
-      element.replaceChildren(header, storageProblem(result, actions));
+      element.replaceChildren(...header, storageProblem(result, actions));
       return;
     }
     const { medicines, visits, payments, range } = buildFlow(result.data, today);
@@ -101,10 +100,10 @@ export function createFlow({ load, actions }) {
       ['payment', '납부', '●는 납부함, ○는 예정, 빨간 ○는 날짜가 지난 납부입니다.', payments.map((row) => pointRow(row, result.data, range, today, actions))],
     ].filter(([, , , rows]) => rows.length > 0);
     if (sections.length === 0) {
-      element.replaceChildren(header, h('p', { class: 'none' }, '진행 중인 일정이 없습니다.'));
+      element.replaceChildren(...header, h('p', { class: 'none' }, '진행 중인 일정이 없습니다.'));
       return;
     }
-    element.replaceChildren(header,
+    element.replaceChildren(...header,
       h('p', { class: 'hint' }, '줄을 누르면 수정합니다.'),
       h('div', { class: 'flow' },
         svg('svg', { class: 'flow-lines', 'aria-hidden': 'true' },

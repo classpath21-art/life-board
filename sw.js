@@ -67,6 +67,7 @@ const FILES = [
   './js/ui/period.js',
   './js/ui/photo.js',
   './js/ui/problem.js',
+  './js/ui/schedule-tabs.js',
   './js/ui/schedule.js',
   './js/ui/settings.js',
   './js/ui/theme.js',
