@@ -69,7 +69,7 @@ export function createBoard({ load, loadLastBackup, actions }) {
           classifyDueDate(next.dueDate, today) === 'within7') : null,
         group === 'medicines' && notStarted > 0 ? line(`아직 시작하지 않은 약 ${notStarted}건 포함`) : null,
         group === 'payments' ? line(`이번 달 남은 납부액 ${formatMoney(remainingPaymentTotal(items, today))}`) : null,
-        group === 'payments' && laterPayments > 0 ? line(`납부일이 30일보다 뒤인 ${laterPayments}건은 전체에서 볼 수 있습니다.`) : null,
+        group === 'payments' && laterPayments > 0 ? line(`납부기한이 30일보다 뒤인 ${laterPayments}건은 전체에서 볼 수 있습니다.`) : null,
       ];
     }
 
@@ -100,7 +100,8 @@ export function createBoard({ load, loadLastBackup, actions }) {
       ]),
       h('section', { class: 'board-next' },
         h('h2', { class: 'section-title' }, '다가오는 일정'),
-        h('div', { class: 'sheet' }, FOLDS.map((fold) => createFold(fold, groups[fold.group], foldLines(fold), cards(groups[fold.group]))))));
+        h('div', { class: 'sheet' }, FOLDS.map((fold) => createFold(fold, groups[fold.group], foldLines(fold), cards(groups[fold.group]))),
+          button([icon('calendar'), h('span', {}, '월별 납부 보기')], actions.payments, { class: 'sheet-link' }))));
   }
 
   return { element, refresh };

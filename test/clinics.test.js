@@ -43,7 +43,7 @@ test('버전 2 데이터에서 병원 목록을 만들고 일정을 잇는다', 
   ]);
   const { title, ...original } = version2().items[1];
   assert.deepEqual(data.items[1], { ...original, title: '', clinicId: 'clinic-2' });
-  assert.deepEqual(data.items[5], { ...version2().items[5], title: '', payeeId: 'payee-1' });
+  assert.deepEqual(data.items[5], { ...version2().items[5], title: '', payeeId: 'payee-1', skipped: false });
 });
 
 test('버전 2 저장본은 읽을 때마다 같은 결과이고, 백업 파일도 읽는다', () => {

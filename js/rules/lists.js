@@ -5,11 +5,11 @@ import { classifyDueDate } from './dates.js';
 import { itemTitle } from './names.js';
 
 /**
- * 일정의 지금 상태. 'done' 완료, 'check' 날짜가 지나 확인이 필요함, 'today' 오늘,
+ * 일정의 지금 상태. 'done' 완료, 'skipped' 건너뜀(납부만), 'check' 날짜가 지나 확인이 필요함, 'today' 오늘,
  * 'taking' 복용 중(약만), 'planned' 아직 때가 되지 않음.
  */
 export function itemStatus(item, today) {
-  if (item.completedAt !== null) return 'done';
+  if (item.completedAt !== null) return item.skipped ? 'skipped' : 'done';
   if (item.dueDate < today) return 'check';
   if (item.type === 'medicine') return item.startDate <= today ? 'taking' : 'planned';
   return item.dueDate === today ? 'today' : 'planned';
@@ -80,6 +80,7 @@ export function filterItems(data, { state, type, query }, today) {
   const needle = query.trim().normalize('NFC').toLowerCase();
   const stateOf = (item) => {
     const status = itemStatus(item, today);
+    if (status === 'skipped') return 'done';
     return status === 'done' || status === 'check' ? status : 'active';
   };
   return data.items

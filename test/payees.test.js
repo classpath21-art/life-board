@@ -43,7 +43,7 @@ test('버전 9 납부의 이름으로 납부 대상을 만들고 금액, 날짜,
   assert.deepEqual(data.payees, [{ id: 'payee-1', name: '가짜 관리비', ...entry }, { id: 'payee-2', name: '가짜 보험', ...entry }]);
   assert.deepEqual(data.payKinds, emptyData().payKinds);
   const ids = ['payee-1', 'payee-2', 'payee-1'];
-  assert.deepEqual(data.items, before.items.map((item, index) => ({ ...item, title: '', payeeId: ids[index] })));
+  assert.deepEqual(data.items, before.items.map((item, index) => ({ ...item, title: '', payeeId: ids[index], skipped: false })));
   assert.deepEqual(data.items.map((item) => itemTitle(item, data)), ['가짜 관리비', '가짜 보험', '가짜 관리비']);
   assert.deepEqual(upgradeData(version9()), data);
   assert.deepEqual(parseBackup(JSON.stringify(before)).data, data);

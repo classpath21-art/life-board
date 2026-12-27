@@ -16,7 +16,9 @@ function replaceItem(items, changed) {
 function buildNext(item, id) {
   const dueDate = nextDueDate(item.repeat, item.dueDate);
   if (dueDate === null) return null;
-  return { ...item, id, dueDate, repeat: { ...item.repeat }, completedAt: null, nextId: null };
+  const next = { ...item, id, dueDate, repeat: { ...item.repeat }, completedAt: null, nextId: null };
+  // 납부의 메모는 그 한 번에 대한 것이라 이어받지 않는다. 계속 볼 메모는 납부 대상에 적는다.
+  return item.type === 'payment' ? { ...next, memo: '', skipped: false } : next;
 }
 
 function sameValue(a, b) {
@@ -35,22 +37,23 @@ export function isLastPayment(data, item) {
 
 /**
  * 일정을 완료한다. 반복 일정이면 다음 회차를 하나만 만든다.
+ * today는 완료한 날이고, changes는 완료하면서 함께 바꿀 항목이다(납부의 amount와 memo, 건너뛸 때의 skipped).
  * 성공: { ok: true, changed, data }. 이미 완료된 일정이면 changed가 false이고 data는 그대로다.
  * 실패: { ok: false, error: { code: 'not-found' | 'date-range', message } }
  */
-export function completeItem(data, id, { today = todayLocal(), createId = newId } = {}) {
+export function completeItem(data, id, { today = todayLocal(), createId = newId, changes = {} } = {}) {
   const item = data.items.find((candidate) => candidate.id === id);
   if (!item) return failure('not-found', '일정을 찾을 수 없습니다.');
   if (item.completedAt !== null) return { ok: true, changed: false, data };
 
-  const completed = { ...item, completedAt: today };
+  const completed = { ...item, ...changes, completedAt: today };
   // 취소할 때 지우지 않고 남겨 둔 다음 회차가 있으면 새로 만들지 않는다.
   const hasNext = item.nextId !== null && data.items.some((candidate) => candidate.id === item.nextId);
   if (!item.repeat || hasNext || isLastPayment(data, item)) {
     return { ok: true, changed: true, data: { ...data, items: replaceItem(data.items, completed) } };
   }
 
-  const next = buildNext(item, createId());
+  const next = buildNext(completed, createId());
   if (!next) return failure('date-range', '다음 회차의 날짜를 만들 수 없습니다.');
   completed.nextId = next.id;
   return { ok: true, changed: true, data: { ...data, items: [...replaceItem(data.items, completed), next] } };
@@ -76,7 +79,7 @@ export function undoComplete(data, id) {
   }
 
   // 다음 회차를 남기면 연결도 남겨서, 다시 완료해도 중복으로 만들지 않게 한다.
-  const reopened = { ...item, completedAt: null, nextId: notice ? item.nextId : null };
+  const reopened = { ...item, completedAt: null, nextId: notice ? item.nextId : null, ...(item.type === 'payment' && { skipped: false }) };
   const items = replaceItem(data.items, reopened)
     .filter((candidate) => notice || !next || candidate.id !== next.id);
   return { ok: true, changed: true, data: { ...data, items }, notice };

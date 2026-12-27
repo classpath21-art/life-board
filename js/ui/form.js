@@ -10,7 +10,7 @@ import { recentItems } from '../rules/lists.js';
 import { itemTitle } from '../rules/names.js';
 import { button, h } from './dom.js';
 import { createField, dateInput, numberInput, showErrors, timeInput } from './field.js';
-import { DUE_LABEL, REPEAT_LABEL, TYPE_LABEL, formatFullDate } from './format.js';
+import { CYCLE_HINT, CYCLE_LABEL, DUE_LABEL, REPEAT_LABEL, TYPE_LABEL, formatFullDate } from './format.js';
 import { kindIcon } from './kind.js';
 import { medicineInfo } from './medicines.js';
 import { payeeInfo } from './payees.js';
@@ -37,7 +37,7 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
   let type = previous?.type ?? initial?.type ?? '';
 
   const typeRadios = Object.entries(TYPE_LABEL).map(([value, label]) => h('label', { class: 'type-choice' },
-    h('input', { type: 'radio', name: 'type', value, checked: value === type, onchange: () => { type = value; update(); refresh(); fillVisitDate(); } }),
+    h('input', { type: 'radio', name: 'type', value, checked: value === type, onchange: () => { type = value; fields.repeat.control.value = value === 'payment' ? 'monthly' : 'none'; update(); refresh(); fillVisitDate(); } }),
     kindIcon(value), h('span', {}, label)));
   const typeArea = previous
     ? h('p', { class: 'fixed-type' }, `종류: ${TYPE_LABEL[type]}`)
@@ -51,12 +51,17 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
     dueDate: createField('dueDate', '기한', dateInput(), 'calendar'),
     startDate: createField('startDate', '시작일', dateInput(), 'calendar'),
     amount: createField('amount', '금액 (원, 선택)', numberInput(), 'card'),
+    paidDate: createField('paidDate', '낸 날', dateInput(), 'calendar'),
     time: createField('time', '시간 (선택)', timeInput(), 'clock'),
     repeat: createField('repeat', '반복', h('select', {},
       Object.entries(REPEAT_LABEL).map(([value, label]) => h('option', { value }, label))), 'repeat'),
     months: createField('months', '몇 개월마다 반복할까요?', numberInput(), 'repeat'),
     memo: createField('memo', '메모 (선택)', h('textarea', { rows: '3' }), 'note'),
   };
+  const cycleHint = h('p', { class: 'hint' }, CYCLE_HINT);
+  fields.repeat.element.append(cycleHint);
+  // 이미 낸 납부는 낸 날도 고칠 수 있다.
+  const isPaid = previous?.type === 'payment' && previous.completedAt !== null && !previous.skipped;
   const period = createPeriod({ onChange: () => update() });
   const allFields = { ...fields, ...period.fields };
 
@@ -114,7 +119,7 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
     fields.medicineId.element,
     fields.payeeId.element,
     info,
-    ['title', 'dueDate', 'startDate', 'amount', 'time', 'repeat', 'months'].map((name) => fields[name].element),
+    ['title', 'dueDate', 'startDate', 'amount', 'paidDate', 'time', 'repeat', 'months'].map((name) => fields[name].element),
     period.element,
     preview,
     h('label', { class: 'check' }, sensitive, h('span', {}, '현황판에서 이름 숨기기')),
@@ -130,18 +135,19 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
 
   function values() {
     const texts = Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.control.value]));
-    return { ...texts, ...period.values(), type, sensitive: sensitive.checked, timeIncomplete: fields.time.control.validity.badInput };
+    return { ...texts, paidDate: isPaid ? texts.paidDate : undefined, ...period.values(), type, sensitive: sensitive.checked, timeIncomplete: fields.time.control.validity.badInput };
   }
 
   function previewText() {
     // 이름을 아직 쓰지 않았어도 날짜는 미리 보여준다.
-    const parsed = parseForm({ ...values(), title: '-', clinicId: '-', medicineId: '-', payeeId: '-', amount: '', timeIncomplete: false });
+    const parsed = parseForm({ ...values(), title: '-', clinicId: '-', medicineId: '-', payeeId: '-', amount: '', paidDate: undefined, timeIncomplete: false });
     if (type === 'medicine') return medicinePreview(parsed);
     if (fields.repeat.control.value === 'none') return '';
-    if (!parsed.ok) return '날짜와 반복을 넣으면 다음 반복일을 보여 드립니다.';
+    if (!parsed.ok) return type === 'payment' ? '납부기한과 내는 주기를 넣으면 다음 납부기한을 보여 드립니다.' : '날짜와 반복을 넣으면 다음 반복일을 보여 드립니다.';
     const item = buildItem(parsed.fields, previous);
     if (isLastPayment(loadData(), { ...item, payeeId: fields.payeeId.control.value })) return '다음 회차가 납입 만기보다 뒤라서 이번이 마지막 납부입니다.';
     const next = nextDueDate(item.repeat, item.dueDate);
+    if (next && type === 'payment') return `다음 납부기한(예상): ${formatFullDate(next)}`;
     return next ? `다음 반복일: ${formatFullDate(next)}` : '다음 반복일을 만들 수 없습니다. 날짜나 반복을 확인해 주세요.';
   }
 
@@ -150,12 +156,19 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
     if (type === '') return;
     const visible = new Set(TYPE_FIELDS[type]);
     if (visible.has('repeat') && fields.repeat.control.value === 'everyNMonths') visible.add('months');
+    if (isPaid) visible.add('paidDate');
     for (const [name, field] of Object.entries(fields)) field.element.hidden = !visible.has(name);
     period.element.hidden = type !== 'medicine';
     if (moreButton) moreButton.hidden = type !== 'medicine';
     showEntry();
     fields.clinicId.label.textContent = type === 'visit' ? '병원' : '처방 병원 (선택)';
     fields.dueDate.label.textContent = DUE_LABEL[type];
+    const isPayment = type === 'payment';
+    fields.amount.label.textContent = isPaid ? '낸 금액 (원, 선택)' : '금액 (원, 선택)';
+    fields.repeat.label.textContent = isPayment ? '내는 주기' : '반복';
+    fields.repeat.control.options[0].textContent = (isPayment ? CYCLE_LABEL : REPEAT_LABEL).none;
+    fields.months.label.textContent = isPayment ? '몇 개월마다 내나요?' : '몇 개월마다 반복할까요?';
+    cycleHint.hidden = !isPayment;
     const text = previewText();
     if (preview.textContent !== text) preview.textContent = text;
     preview.hidden = text === '';
@@ -239,7 +252,7 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
 
   async function save(store, afterSave = null) {
     formError.hidden = true;
-    const parsed = parseForm(values());
+    const parsed = parseForm(values(), todayLocal());
     showErrors(allFields, parsed.ok ? {} : parsed.errors);
     if (!parsed.ok) return;
     const result = await store(parsed.fields);
@@ -256,6 +269,7 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
   if (previous) {
     fill(previous);
     for (const name of ['dueDate', 'startDate', 'time']) fields[name].control.value = previous[name] ?? '';
+    if (isPaid) fields.paidDate.control.value = previous.completedAt;
   } else {
     period.fill(null);
     fields.clinicId.control.value = initial?.clinicId ?? '';

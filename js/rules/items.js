@@ -3,12 +3,12 @@
 import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'payees', 'payKinds', 'items', 'doseTimes', 'doses'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
 const TYPE_KEYS = {
-  payment: ['payeeId', 'amount', 'repeat'],
+  payment: ['payeeId', 'amount', 'repeat', 'skipped'],
   visit: ['clinicId', 'time', 'repeat'],
   medicine: ['startDate', 'days', 'months', 'clinicId', 'medicineId'],
 };
@@ -169,6 +169,12 @@ function upgradeTo10(data) {
   return { ...data, schemaVersion: 10, payees: entries, payKinds: defaultPayKinds(), items };
 }
 
+// 10 → 11: 납부에 건너뜀(skipped)을 더한다.
+function upgradeTo11(data) {
+  const items = data.items.map((item) => (isObject(item) && item.type === 'payment' ? { skipped: false, ...item } : item));
+  return { ...data, schemaVersion: 11, items };
+}
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -182,6 +188,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 7) upgraded = upgradeTo8(upgraded);
   if (upgraded.schemaVersion === 8) upgraded = upgradeTo9(upgraded);
   if (upgraded.schemaVersion === 9) upgraded = upgradeTo10(upgraded);
+  if (upgraded.schemaVersion === 10) upgraded = upgradeTo11(upgraded);
   return upgraded;
 }
 
@@ -208,6 +215,7 @@ export function createItem(fields, id = newId()) {
   if (item.type === 'payment') {
     item.payeeId ??= null;
     item.amount ??= null;
+    item.skipped ??= false;
   }
   if (item.type === 'visit') {
     item.clinicId ??= null;
@@ -276,6 +284,7 @@ export function validateItem(item) {
   if (item.type === 'payment' && item.amount !== null && !(Number.isSafeInteger(item.amount) && item.amount >= 0)) {
     return '금액은 0 이상의 정수여야 합니다.';
   }
+  if (item.type === 'payment' && (typeof item.skipped !== 'boolean' || (item.skipped && item.completedAt === null))) return '건너뜀이 올바르지 않습니다.';
   if (item.type === 'visit' && !isNonEmptyText(item.clinicId)) return '방문의 병원이 올바르지 않습니다.';
   if (item.type === 'visit' && item.time !== null && !isTime(item.time)) return '시간은 HH:MM 형식이어야 합니다.';
   return validateRepeat(item.repeat, item.dueDate);

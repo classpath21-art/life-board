@@ -50,9 +50,9 @@ function pointChart(row, range, today) {
 }
 
 // 줄 전체가 수정 버튼이다. 그림은 화면 읽기에서 빼고 글자만 읽게 한다.
-function flowRow(title, target, texts, chart, today, actions) {
+function flowRow(title, target, texts, chart, data, today, actions) {
   return h('li', {}, h('button', { type: 'button', class: 'flow-row', onclick: () => actions.edit(target.id) },
-    h('span', { class: 'card-meta' }, h('span', { class: 'flow-title' }, title), statusTag(target, today)),
+    h('span', { class: 'card-meta' }, h('span', { class: 'flow-title' }, title), statusTag(target, data, today)),
     svg('svg', { class: 'flow-chart', 'aria-hidden': 'true' }, chart),
     texts.map((text) => h('span', { class: 'flow-text' }, h('span', {}, text)))));
 }
@@ -67,18 +67,18 @@ function medicineRow(item, data, range, today, actions) {
   if (day === 0) progress = `${item.days}일분 · ${formatRelative(item.startDate, today)} 시작`;
   if (item.dueDate < today) progress = `${item.days}일분 · 소진일 ${formatRelative(item.dueDate, today)}`;
   return flowRow(title, item, [`${formatDate(item.startDate, today)} ~ ${formatDate(item.dueDate, today)}`, progress],
-    medicineChart(item, range, today), today, actions);
+    medicineChart(item, range, today), data, today, actions);
 }
 
-function pointRow(row, range, today, actions) {
+function pointRow(row, data, range, today, actions) {
   const label = row.type === 'visit' ? '방문' : '납부';
   const [next, ...others] = row.pending;
-  const last = row.done.map(pointDate).sort().at(-1);
+  const last = row.done.map((item) => (item.type === 'payment' ? item.completedAt : pointDate(item))).sort().at(-1);
   return flowRow(row.hidden ? `${TYPE_LABEL[row.type]} (이름 숨김)` : row.name, next, [
     labeled(`최근 ${label}`, last ? formatDate(last, today) : '없음'),
     labeled(`${next.dueDate < today ? '확인할' : '다음'} ${label}`,
       `${formatDate(next.dueDate, today)} · ${formatRelative(next.dueDate, today)}${others.length > 0 ? ` 외 ${others.length}건` : ''}`),
-  ], pointChart(row, range, today), today, actions);
+  ], pointChart(row, range, today), data, today, actions);
 }
 
 export function createFlow({ load, actions }) {
@@ -96,9 +96,9 @@ export function createFlow({ load, actions }) {
     }
     const { medicines, visits, payments, range } = buildFlow(result.data, today);
     const sections = [
-      ['visit', '병원 방문', '●는 다녀온 방문, ○는 예정, 빨간 ○는 날짜가 지난 방문입니다.', visits.map((row) => pointRow(row, range, today, actions))],
+      ['visit', '병원 방문', '●는 다녀온 방문, ○는 예정, 빨간 ○는 날짜가 지난 방문입니다.', visits.map((row) => pointRow(row, result.data, range, today, actions))],
       ['medicine', '복용 중인 약', '진한 막대는 지난 기간, 연한 막대는 남은 기간입니다.', medicines.map((item) => medicineRow(item, result.data, range, today, actions))],
-      ['payment', '납부', '●는 납부함, ○는 예정, 빨간 ○는 날짜가 지난 납부입니다.', payments.map((row) => pointRow(row, range, today, actions))],
+      ['payment', '납부', '●는 납부함, ○는 예정, 빨간 ○는 날짜가 지난 납부입니다.', payments.map((row) => pointRow(row, result.data, range, today, actions))],
     ].filter(([, , , rows]) => rows.length > 0);
     if (sections.length === 0) {
       element.replaceChildren(header, h('p', { class: 'none' }, '진행 중인 일정이 없습니다.'));

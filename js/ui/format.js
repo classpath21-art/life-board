@@ -3,8 +3,11 @@
 import { daysBetween, weekday } from '../rules/dates.js';
 
 export const TYPE_LABEL = { payment: '납부', visit: '병원', medicine: '약' };
-export const DUE_LABEL = { payment: '납부일', visit: '방문일', medicine: '소진일' };
+export const DUE_LABEL = { payment: '납부기한', visit: '방문일', medicine: '소진일' };
 export const REPEAT_LABEL = { none: '없음', weekly: '매주', monthly: '매월', yearly: '매년', everyNMonths: 'N개월마다' };
+/** 납부에서는 반복을 내는 주기라고 부른다. 금액과 기한은 달라질 수 있기 때문이다. */
+export const CYCLE_LABEL = { ...REPEAT_LABEL, none: '한 번만' };
+export const CYCLE_HINT = '금액과 기한은 매번 달라도 됩니다. 다음 납부를 예상으로 만들어 두니 고지서를 받으면 고치세요.';
 
 /** 완료 버튼과 완료한 뒤의 상태에 함께 쓴다. */
 export const DONE_LABEL = { payment: '납부 완료', visit: '방문 완료', medicine: '복용 완료' };
@@ -38,6 +41,12 @@ export function formatSchedule({ kind, days, weekdays }) {
 
 export const formatWeekday = (date) => WEEKDAYS[weekday(date)];
 
+/** 'YYYY-MM' */
+export function formatMonth(month) {
+  const [year, number] = month.split('-').map(Number);
+  return `${year}년 ${number}월`;
+}
+
 export function formatFullDate(date) {
   const [year, month, day] = date.split('-').map(Number);
   return `${year}년 ${month}월 ${day}일 (${formatWeekday(date)})`;
@@ -62,7 +71,11 @@ export function formatRelative(date, today) {
   return days < 0 ? `${-days}일 지남` : `${days}일 뒤`;
 }
 
-export function formatStatus(type, status) {
+/** isAuto는 자동이체인 납부인지이다. 앱이 통장을 볼 수 없어 직접 확인해야 한다고 알린다. */
+export function formatStatus(type, status, isAuto = false) {
+  if (status === 'skipped') return '건너뜀';
+  if (isAuto && status === 'today') return '오늘 이체';
+  if (isAuto && status === 'check') return '이체 확인 필요';
   return status === 'done' ? DONE_LABEL[type] : STATUS_LABEL[type][status];
 }
 

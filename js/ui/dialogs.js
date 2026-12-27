@@ -1,13 +1,13 @@
 // 확인 창과, 완료한 뒤 다음 일정을 묻는 창.
 
-import { addDays, todayLocal } from '../rules/dates.js';
+import { addDays, nextDueDate, todayLocal } from '../rules/dates.js';
 import { buildItem } from '../rules/changes.js';
 import { parseForm } from '../rules/form.js';
 import { particle } from '../rules/words.js';
 import { button, h } from './dom.js';
-import { formatFullDate } from './format.js';
+import { formatAmount, formatDate, formatFullDate, formatRelative } from './format.js';
 import { createClinicForm } from './clinic-form.js';
-import { createField, dateInput, showErrors, timeInput } from './field.js';
+import { createField, dateInput, numberInput, showErrors, timeInput } from './field.js';
 import { createMedicineForm } from './medicine-form.js';
 import { createPayKindForm, createPayeeForm } from './payee-form.js';
 import { createPeriod, medicinePreview } from './period.js';
@@ -62,12 +62,67 @@ export function confirmDeleteEntry(label) {
   return confirm(`이 ${particle(label, '을', '를')} 삭제할까요?`, ['삭제한 직후에는 실행 취소로 되돌릴 수 있습니다.'], '삭제');
 }
 
-/** 아직 날짜가 되지 않은 반복 일정을 완료하기 전에 확인한다. isLast는 다음 회차가 없는 마지막 납부인지이다. */
-export function confirmEarly(item, isLast) {
+/** 아직 날짜가 되지 않은 반복 방문을 완료하기 전에 확인한다. */
+export function confirmEarly(item) {
   return confirm('미리 완료할까요?', [
     `${formatFullDate(item.dueDate)} 일정입니다. 아직 날짜가 되지 않았습니다.`,
-    isLast ? '납입 만기가 되어 다음 납부는 만들지 않습니다.' : '완료하면 그다음 일정이 새로 생깁니다.',
+    '완료하면 그다음 일정이 새로 생깁니다.',
   ], '미리 완료', { danger: false });
+}
+
+/**
+ * 납부를 어떻게 할지 묻는다. name은 납부 이름이고 숨긴 납부면 null, last는 지난번 납부나 null, isLast는 납입 만기의 마지막 납부인지이다.
+ * onSave({ amount, memo, paidDate })는 저장 결과를 돌려준다. 답은 'paid', 'skip', 'edit', 그만두면 null이다.
+ */
+export function askPayment({ item, name, last, isLast }, onSave) {
+  const today = todayLocal();
+  const fields = {
+    amount: createField('paid-amount', '낸 금액 (원)', numberInput(), 'card'),
+    paidDate: createField('paid-date', '낸 날', dateInput(), 'calendar'),
+    memo: createField('paid-memo', '이번 납부의 메모 (선택)', h('textarea', { rows: '1', class: 'short' }), 'note'),
+  };
+  fields.amount.control.value = item.amount ?? '';
+  fields.paidDate.control.value = today;
+  fields.memo.control.value = item.memo;
+  fields.amount.element.append(h('p', { class: 'hint' }, last
+    ? `지난번: ${formatAmount(last)} · 기한 ${formatDate(last.dueDate, today)}`
+    : '실제로 낸 금액을 적으세요.'));
+  fields.paidDate.element.append(h('p', { class: 'hint' }, '납부기한과 달라도 됩니다.'));
+  const formError = h('p', { class: 'field-error', role: 'alert', hidden: true });
+  const next = item.repeat && !isLast ? nextDueDate(item.repeat, item.dueDate) : null;
+  let nextText = null;
+  if (isLast) nextText = '납입 만기가 되어 다음 납부는 만들지 않습니다.';
+  else if (next) nextText = `다음 납부는 ${formatDate(next, today)} 기한으로 예상해 둡니다.`;
+
+  return open(name === null ? '납부 확인' : `${name} 납부 확인`, (close) => h('form', {
+    novalidate: true,
+    onsubmit: (event) => {
+      event.preventDefault();
+      formError.hidden = true;
+      const parsed = parseForm({
+        type: 'payment', payeeId: item.payeeId, dueDate: item.dueDate, repeat: 'none', sensitive: item.sensitive,
+        amount: fields.amount.control.value, memo: fields.memo.control.value, paidDate: fields.paidDate.control.value,
+      }, today);
+      showErrors(fields, parsed.ok ? {} : parsed.errors);
+      if (!parsed.ok) return;
+      const result = onSave(parsed.fields);
+      if (result.ok) {
+        close('paid');
+        return;
+      }
+      formError.textContent = `${result.error.message} 입력한 내용은 남아 있습니다.`;
+      formError.hidden = false;
+    },
+  },
+  h('p', {}, `납부기한: ${formatDate(item.dueDate, today)} · ${formatRelative(item.dueDate, today)}`),
+  Object.values(fields).map((field) => field.element),
+  nextText ? h('p', { class: 'hint' }, nextText) : null,
+  formError,
+  h('div', { class: 'form-actions' },
+    h('button', { type: 'submit', class: 'primary wide' }, '납부 완료'),
+    button('이번은 건너뛰기', () => close('skip')),
+    button('금액·기한 고치기', () => close('edit')),
+    button('닫기', () => close(null), { class: 'wide' }))));
 }
 
 /** 다녀왔으면 true, 아직이면 false, 등록을 그만두면 null. */

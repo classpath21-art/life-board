@@ -6,7 +6,7 @@ import { PAY_CATEGORIES } from '../rules/items.js';
 import { button, h } from './dom.js';
 import { createEntryForm } from './entry-form.js';
 import { createChoiceField, createField, dateInput, numberInput, textInput } from './field.js';
-import { CATEGORY_LABEL, METHOD_LABEL, REPEAT_LABEL } from './format.js';
+import { CATEGORY_LABEL, CYCLE_HINT, CYCLE_LABEL, METHOD_LABEL } from './format.js';
 
 // 분류로 묶은 종류. 종류 하나를 고르면 분류도 정해진다.
 function fillKinds(select, payKinds) {
@@ -32,10 +32,10 @@ export function createPayeeForm({ loadData, onAddKind, withPayment = true, previ
     varies: createChoiceField('payee-varies', '금액', [['no', '매번 같음'], ['yes', '매번 다름']], 'card'),
     ...(withPayment ? {
       amount: createField('payee-amount', '다음에 낼 금액 (원, 선택)', numberInput(), 'card'),
-      dueDate: createField('payee-dueDate', next ? '다음 납부일' : '다음 납부일 (선택)', dateInput(), 'calendar'),
-      repeat: createField('payee-repeat', '반복', h('select', {},
-        Object.entries(REPEAT_LABEL).map(([value, label]) => h('option', { value }, label))), 'repeat'),
-      months: createField('payee-months', '몇 개월마다 반복할까요?', numberInput(), 'repeat'),
+      dueDate: createField('payee-dueDate', next ? '다음 납부기한' : '다음 납부기한 (선택)', dateInput(), 'calendar'),
+      repeat: createField('payee-repeat', '내는 주기', h('select', {},
+        Object.entries(CYCLE_LABEL).map(([value, label]) => h('option', { value }, label))), 'repeat'),
+      months: createField('payee-months', '몇 개월마다 내나요?', numberInput(), 'repeat'),
     } : {}),
     endDate: createField('payee-endDate', '납입 만기 (선택)', dateInput(), 'calendar'),
     memo: createField('payee-memo', '메모 (선택)', h('textarea', { rows: '2' }), 'note'),
@@ -71,8 +71,8 @@ export function createPayeeForm({ loadData, onAddKind, withPayment = true, previ
   });
   if (withPayment) {
     fields.repeat.element.append(h('p', { class: 'hint' }, next
-      ? '금액, 납부일, 반복을 고치면 다음 납부부터 바뀝니다. 지난 기록은 그대로입니다.'
-      : '납부일을 넣으면 납부 일정도 함께 등록합니다.'));
+      ? '금액, 기한, 주기를 고치면 다음 납부부터 바뀝니다. 지난 기록은 그대로입니다.'
+      : '납부기한을 넣으면 납부 일정도 함께 등록합니다.'), h('p', { class: 'hint' }, CYCLE_HINT));
     const update = () => { fields.months.element.hidden = fields.repeat.control.value !== 'everyNMonths'; };
     fields.repeat.control.addEventListener('change', update);
     update();
