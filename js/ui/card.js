@@ -4,7 +4,7 @@ import { findEntry } from '../rules/catalog.js';
 import { classifyDueDate, medicineDaysLeft } from '../rules/dates.js';
 import { itemStatus } from '../rules/lists.js';
 import { isHidden, itemTitle } from '../rules/names.js';
-import { button, h } from './dom.js';
+import { button, h, labeled } from './dom.js';
 import {
   DONE_LABEL, DUE_LABEL, TYPE_LABEL, formatDate, formatMoney, formatRelative, formatRepeat, formatStatus, formatTime,
 } from './format.js';
@@ -13,7 +13,7 @@ import { kindIcon } from './kind.js';
 function detailText(item, today) {
   if (item.type === 'payment') return item.amount === null ? '금액 미입력' : formatMoney(item.amount);
   if (item.type === 'visit') return item.time === null ? '시간 미정' : formatTime(item.time);
-  return `남은 약 ${medicineDaysLeft(item, today)}일분`;
+  return labeled('남은 약', `${medicineDaysLeft(item, today)}일분`);
 }
 
 // 제목 아래에 붙는 줄: 방문은 목적, 약은 복용 방법과 처방 병원.
@@ -21,7 +21,7 @@ function subtitles(item, data) {
   if (item.type === 'visit') return item.title ? [item.title] : [];
   const directions = findEntry(data.medicines, item.medicineId)?.directions;
   const clinic = findEntry(data.clinics, item.clinicId);
-  return [directions && `복용 방법 ${directions}`, clinic && `처방 병원 ${clinic.name}`].filter(Boolean);
+  return [directions && labeled('복용 방법', directions), clinic && labeled('처방 병원', clinic.name)].filter(Boolean);
 }
 
 function doneButton(item, name, actions) {
@@ -46,7 +46,7 @@ export function boardCard(item, data, today, actions) {
         statusTag(item, today)),
       h('h3', { class: 'card-title' }, kindIcon(item.type), h('span', {}, name)),
       extras.map((text) => h('p', {}, text)),
-      h('p', {}, `${DUE_LABEL[item.type]} ${formatDate(item.dueDate, today)}`),
+      h('p', {}, labeled(DUE_LABEL[item.type], formatDate(item.dueDate, today))),
       h('p', { class: 'card-detail' }, detailText(item, today))),
     doneButton(item, name, actions));
 }
@@ -65,11 +65,11 @@ export function listCard(item, data, today, actions) {
         item.repeat ? h('span', {}, formatRepeat(item.repeat)) : null,
         isHidden(item, data) ? h('span', {}, '민감') : null),
       h('span', { class: 'card-title' }, kindIcon(item.type), h('span', {}, name)),
-      condition ? h('span', {}, `관련 병명 ${condition}`) : null,
+      condition ? h('span', {}, labeled('관련 병명', condition)) : null,
       extras.map((text) => h('span', {}, text)),
-      h('span', {}, `${DUE_LABEL[item.type]} ${formatDate(item.dueDate, today)}`),
+      h('span', {}, labeled(DUE_LABEL[item.type], formatDate(item.dueDate, today))),
       done
-        ? h('span', {}, `완료 표시한 날 ${formatDate(item.completedAt, today)}`)
+        ? h('span', {}, labeled('완료 표시한 날', formatDate(item.completedAt, today)))
         : h('span', { class: 'card-detail' }, detailText(item, today)),
       item.memo ? h('span', { class: 'card-memo' }, item.memo) : null,
       h('span', { class: 'card-hint' }, '눌러서 수정')),
