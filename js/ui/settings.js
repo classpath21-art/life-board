@@ -1,14 +1,27 @@
-// 설정 화면: 저장 상태, 병원과 약 관리, 백업과 복원, 안내, 전체 삭제.
+// 설정 화면: 건강, 화면 밝기, 데이터(백업과 복원, 전체 삭제), 안내.
 
 import { button, h } from './dom.js';
 import { formatFullDate } from './format.js';
+import { icon, iconBadge } from './icon.js';
 import { storageProblem } from './problem.js';
+import { createThemePicker } from './theme.js';
 
-export function createSettings({ load, loadLastBackup, actions }) {
+function row(iconName, tone, title, note, onclick) {
+  return button([iconBadge(iconName, tone), h('span', { class: 'row-text' }, h('strong', {}, title), h('span', { class: 'row-note' }, note)), icon('next', 'row-mark')],
+    onclick, { class: 'row' });
+}
+
+const section = (title, ...children) => h('section', {}, h('h2', { class: 'section-title' }, title), h('div', { class: 'sheet' }, children));
+
+export function createSettings({ load, loadLastBackup, loadTheme, actions }) {
   const status = h('div');
-  const lastBackup = h('p');
-  const exportButton = button('백업 파일 저장', actions.exportFile, { class: 'primary' });
+  const clinicNote = h('span');
+  const medicineNote = h('span');
+  const lastBackup = h('span');
+  const state = h('p');
+  const exportButton = row('save', 'medicine', '백업 파일 저장', lastBackup, actions.exportFile);
   const fileError = h('p', { class: 'field-error', role: 'alert', hidden: true });
+  const theme = createThemePicker({ loadTheme, onChange: actions.changeTheme });
 
   const picker = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-label': '백업 파일 고르기' });
   picker.addEventListener('change', async () => {
@@ -29,49 +42,35 @@ export function createSettings({ load, loadLastBackup, actions }) {
     h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, '설정')),
     h('div', { class: 'settings' },
       status,
-      h('section', { class: 'panel' },
-        h('h2', {}, '병원 관리'),
-        h('p', {}, '병원 이름, 전화번호, 주소를 한 번만 등록해 두고 방문과 약에서 고릅니다.'),
-        button('병원 관리 열기', actions.clinics)),
-      h('section', { class: 'panel' },
-        h('h2', {}, '약 관리'),
-        h('p', {}, '약 이름, 관련 병명, 복용 방법, 효능·효과 등을 한 번만 적어 두고 약을 등록할 때 고릅니다.'),
-        button('약 관리 열기', actions.medicines)),
-      h('section', { class: 'panel' },
-        h('h2', {}, '복용 시간과 기록'),
-        h('p', {}, '아침, 점심, 저녁, 자기 전의 시간을 정하고 최근 7일의 기록을 봅니다.'),
-        button('복용 시간 정하기', actions.doseTimes),
-        button('복용 기록 보기', actions.doses)),
-      h('section', { class: 'panel' },
-        h('h2', {}, '백업'),
-        lastBackup,
-        h('p', {}, '모든 일정, 완료 이력, 병원과 약 정보, 복용 기록을 파일 하나로 저장합니다. 암호화되지 않은 파일이니 안전한 곳에 보관해 주세요.'),
-        exportButton),
-      h('section', { class: 'panel' },
-        h('h2', {}, '복원'),
-        h('p', {}, '백업 파일의 일정, 병원, 약, 복용 기록으로 전체를 바꿉니다. 지금 내용과 합치지 않습니다.'),
-        button('백업 파일에서 복원', () => picker.click()),
+      section('건강',
+        row('hospital', 'visit', '병원 관리', clinicNote, actions.clinics),
+        row('pill', 'medicine', '약 관리', medicineNote, actions.medicines),
+        row('clock', 'noon', '복용 시간 정하기', '아침, 점심, 저녁, 자기 전', actions.doseTimes),
+        row('calendar', 'bedtime', '복용 기록 보기', '최근 7일', actions.doses)),
+      section('화면 밝기', h('div', { class: 'sheet-body' }, theme.element)),
+      section('데이터',
+        exportButton,
+        row('restore', 'visit', '백업 파일에서 복원', '지금 내용을 파일의 내용으로 모두 바꿉니다', () => picker.click()),
         picker,
-        fileError),
-      h('section', { class: 'panel' },
-        h('h2', {}, '알아 두세요'),
+        fileError,
+        row('trash', 'danger', '전체 삭제', '모든 일정, 병원, 약, 복용 기록을 지웁니다', actions.clearAll)),
+      section('알아 두세요', h('div', { class: 'sheet-body' },
+        state,
         h('p', {}, '일정은 이 기기의 이 브라우저에만 있습니다. 브라우저 데이터를 지우거나 기기를 바꾸면 사라지며, 다른 기기와 맞춰지지 않습니다.'),
-        h('p', {}, '알림은 울리지 않습니다. 앱을 열어 현황판을 직접 확인해 주세요.')),
-      h('section', { class: 'panel' },
-        h('h2', {}, '전체 삭제'),
-        h('p', {}, '모든 일정, 병원, 약, 복용 기록, 직전 저장본을 지웁니다. 내려받은 백업 파일은 지워지지 않습니다.'),
-        button('전체 삭제', actions.clearAll, { class: 'danger' }))));
+        h('p', {}, '백업 파일은 암호화되지 않으니 안전한 곳에 보관해 주세요. 전체 삭제를 해도 내려받은 백업 파일은 지워지지 않습니다.'),
+        h('p', {}, '알림은 울리지 않습니다. 앱을 열어 현황판을 직접 확인해 주세요.')))));
 
   function refresh() {
     const result = load();
     const date = loadLastBackup();
-    status.replaceChildren(result.ok
-      ? h('section', { class: 'panel' },
-        h('h2', {}, '저장 상태'),
-        h('p', {}, `정상 · 일정 ${result.data.items.length}건 · 병원 ${result.data.clinics.length}곳`))
-      : storageProblem(result, actions));
+    status.replaceChildren(...(result.ok ? [] : [storageProblem(result, actions)]));
+    status.hidden = result.ok;
+    clinicNote.textContent = result.ok ? `${result.data.clinics.length}곳 · 전화번호, 주소` : '전화번호, 주소';
+    medicineNote.textContent = result.ok ? `${result.data.medicines.length}종 · 복용 방법, 먹는 때` : '복용 방법, 먹는 때';
+    state.textContent = result.ok ? `저장 상태: 정상 · 일정 ${result.data.items.length}건` : '저장 상태: 확인이 필요합니다.';
     lastBackup.textContent = `마지막 백업: ${date ? formatFullDate(date) : '없음'}`;
     exportButton.disabled = !result.ok;
+    theme.refresh();
   }
 
   return { element, refresh };

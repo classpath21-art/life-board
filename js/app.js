@@ -9,6 +9,7 @@ import { classifyDueDate, timeLocal, todayLocal } from './rules/dates.js';
 import { dueSlots, recordDoses, restoreDoses } from './rules/doses.js';
 import { emptyData } from './rules/items.js';
 import { medicineCatalog } from './rules/medicines.js';
+import { themeAt } from './rules/theme.js';
 import { createStore } from './storage/store.js';
 import { createBoard } from './ui/board.js';
 import { createCatalogScreen } from './ui/catalog.js';
@@ -24,10 +25,12 @@ import { downloadText } from './ui/download.js';
 import { createFlow } from './ui/flow.js';
 import { createForm } from './ui/form.js';
 import { SLOT_LABEL, formatDate } from './ui/format.js';
+import { icon } from './ui/icon.js';
 import { createList } from './ui/list.js';
 import { createMedicineForm } from './ui/medicine-form.js';
 import { createMedicineList } from './ui/medicines.js';
 import { createSettings } from './ui/settings.js';
+import { applyTheme } from './ui/theme.js';
 import { showToast } from './ui/toast.js';
 
 const DAY_CHECK_MS = 15000;
@@ -53,8 +56,8 @@ function change(apply) {
   return saved.ok ? result : saved;
 }
 
-// 날이 바뀌거나 약 먹을 때가 되면 달라진다. 달라지면 화면을 다시 그린다.
-const moment = () => `${todayLocal()} ${dueSlots(doseTimes, timeLocal())}`;
+// 날이 바뀌거나 약 먹을 때나 화면 밝기를 바꿀 때가 되면 달라진다. 달라지면 화면을 다시 그린다.
+const moment = () => `${todayLocal()} ${dueSlots(doseTimes, timeLocal())} ${themeAt(store.loadTheme(), timeLocal())}`;
 
 // 연달아 누르면 바뀐 자리에 온 다른 버튼까지 눌릴 수 있어 막는다.
 function isDoubleTap() {
@@ -66,6 +69,7 @@ function isDoubleTap() {
 function refresh() {
   doseTimes = loadData().doseTimes;
   shownMoment = moment();
+  applyTheme(themeAt(store.loadTheme(), timeLocal()));
   current?.refresh?.();
 }
 
@@ -149,6 +153,11 @@ const actions = {
       else reportFailure(undone);
     });
   },
+  changeTheme(theme) {
+    const result = store.saveTheme(theme);
+    if (result.ok) applyTheme(themeAt(theme, timeLocal()));
+    return result;
+  },
   doses: () => navigate('doses'),
   doseTimes: () => navigate('doseTimes'),
   undoComplete: (id) => undoCompletion(id),
@@ -216,7 +225,7 @@ const actions = {
   },
 };
 
-const context = { load: store.load, loadLastBackup: store.loadLastBackup, actions };
+const context = { load: store.load, loadLastBackup: store.loadLastBackup, loadTheme: store.loadTheme, actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
   clinics: createClinicList(context), medicines: createMedicineList(context), doses: createDoseHistory(context),
@@ -400,7 +409,10 @@ function navigate(name, id = null, replace = false) {
   show(name, id);
 }
 
-for (const element of navButtons) element.addEventListener('click', () => navigate(element.dataset.view));
+for (const element of navButtons) {
+  element.prepend(icon(element.dataset.view));
+  element.addEventListener('click', () => navigate(element.dataset.view));
+}
 window.addEventListener('popstate', (event) => show(event.state?.name ?? 'board', event.state?.id));
 
 // 앱으로 돌아오거나 자정이 지나거나 약 먹을 때가 되면 날짜와 때를 다시 계산한다. 입력 화면은 다시 그리지 않는다.

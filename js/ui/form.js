@@ -10,6 +10,7 @@ import { itemTitle } from '../rules/names.js';
 import { button, h } from './dom.js';
 import { createField, dateInput, numberInput, showErrors, timeInput } from './field.js';
 import { DUE_LABEL, REPEAT_LABEL, TYPE_LABEL, formatFullDate } from './format.js';
+import { kindIcon } from './kind.js';
 import { medicineInfo } from './medicines.js';
 import { createPeriod, medicinePreview } from './period.js';
 
@@ -36,23 +37,23 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
 
   const typeRadios = Object.entries(TYPE_LABEL).map(([value, label]) => h('label', { class: 'type-choice' },
     h('input', { type: 'radio', name: 'type', value, checked: value === type, onchange: () => { type = value; update(); refresh(); fillVisitDate(); } }),
-    h('span', {}, label)));
+    kindIcon(value), h('span', {}, label)));
   const typeArea = previous
     ? h('p', { class: 'fixed-type' }, `종류: ${TYPE_LABEL[type]}`)
     : h('fieldset', { class: 'types' }, h('legend', {}, '종류를 골라 주세요'), h('div', { class: 'type-choices' }, typeRadios));
 
   const fields = {
-    clinicId: createField('clinicId', '병원', h('select')),
-    medicineId: createField('medicineId', '약', h('select')),
-    title: createField('title', '이름', h('input', { type: 'text', autocomplete: 'off' })),
-    dueDate: createField('dueDate', '기한', dateInput()),
-    startDate: createField('startDate', '시작일', dateInput()),
-    amount: createField('amount', '금액 (원, 선택)', numberInput()),
-    time: createField('time', '시간 (선택)', timeInput()),
+    clinicId: createField('clinicId', '병원', h('select'), 'hospital'),
+    medicineId: createField('medicineId', '약', h('select'), 'pill'),
+    title: createField('title', '이름', h('input', { type: 'text', autocomplete: 'off' }), 'note'),
+    dueDate: createField('dueDate', '기한', dateInput(), 'calendar'),
+    startDate: createField('startDate', '시작일', dateInput(), 'calendar'),
+    amount: createField('amount', '금액 (원, 선택)', numberInput(), 'card'),
+    time: createField('time', '시간 (선택)', timeInput(), 'clock'),
     repeat: createField('repeat', '반복', h('select', {},
-      Object.entries(REPEAT_LABEL).map(([value, label]) => h('option', { value }, label)))),
-    months: createField('months', '몇 개월마다 반복할까요?', numberInput()),
-    memo: createField('memo', '메모 (선택)', h('textarea', { rows: '3' })),
+      Object.entries(REPEAT_LABEL).map(([value, label]) => h('option', { value }, label))), 'repeat'),
+    months: createField('months', '몇 개월마다 반복할까요?', numberInput(), 'repeat'),
+    memo: createField('memo', '메모 (선택)', h('textarea', { rows: '3' }), 'note'),
   };
   const period = createPeriod({ onChange: () => update() });
   const allFields = { ...fields, ...period.fields };

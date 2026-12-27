@@ -1,10 +1,13 @@
 // 이름표, 입력칸, 오류를 묶은 칸. 오류는 해당 칸 바로 아래에 보인다.
 
 import { h } from './dom.js';
+import { icon } from './icon.js';
 
-export function createField(id, label, control) {
+/** iconName은 이름표 앞에 붙일 그림이다. 돌려주는 label의 글자는 바꿀 수 있다. */
+export function createField(id, label, control, iconName = null) {
   control.id = id;
-  const labelElement = h('label', { for: id }, label);
+  const labelText = h('span', {}, label);
+  const labelElement = h('label', { for: id }, iconName ? icon(iconName) : null, labelText);
   const error = h('p', { class: 'field-error', id: `${id}-error`, hidden: true });
   control.setAttribute('aria-describedby', error.id);
 
@@ -16,7 +19,7 @@ export function createField(id, label, control) {
   }
   control.addEventListener('input', () => setError(null));
 
-  return { element: h('div', { class: 'field' }, labelElement, control, error), control, label: labelElement, setError };
+  return { element: h('div', { class: 'field' }, labelElement, control, error), control, label: labelText, setError };
 }
 
 export const textInput = (props = {}) => h('input', { type: 'text', autocomplete: 'off', ...props });

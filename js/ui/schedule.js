@@ -5,6 +5,7 @@ import { parseSchedule } from '../rules/medicines.js';
 import { button, h } from './dom.js';
 import { createField, dateInput, numberInput } from './field.js';
 import { SCHEDULE_LABEL, WEEKDAY_ORDER, WEEKDAYS, formatDate } from './format.js';
+import { icon } from './icon.js';
 
 const QUICK_DAYS = [[2, '하루 걸러'], [3, '이틀 걸러'], [7, '주 1회']];
 
@@ -88,7 +89,7 @@ export function createScheduleField(upcoming) {
 
   return {
     element: h('div', { class: 'period', role: 'group', 'aria-label': '먹는 간격', oninput: update },
-      h('p', { class: 'group-label' }, '먹는 간격'),
+      h('p', { class: 'group-label' }, icon('calendar'), h('span', {}, '먹는 간격')),
       h('div', { class: 'choices' }, kindButtons),
       quick,
       Object.values(parts).map((part) => part.element),

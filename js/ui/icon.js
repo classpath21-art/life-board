@@ -1,0 +1,43 @@
+// 선으로 그린 아이콘. 항상 글자 옆에 두고 화면 읽기에서는 뺀다.
+
+import { h, svg } from './dom.js';
+
+const RAYS = 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4';
+const HORIZON = 'M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M4 12l1.5 1M20 12l-1.5 1';
+const RING = 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z';
+
+const PATHS = {
+  board: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
+  flow: 'M4 6h9M8 12h12M4 18h7',
+  list: 'M9 6h11M9 12h11M9 18h11M4 6h.1M4 12h.1M4 18h.1',
+  add: `${RING}M12 8v8M8 12h8`,
+  settings: `M12 8.8a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4z${RAYS}`,
+  morning: `${HORIZON}M12 9V4M9.5 6.5L12 4l2.5 2.5`,
+  noon: `M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z${RAYS}`,
+  evening: `${HORIZON}M12 4v5M9.5 6.5L12 9l2.5-2.5`,
+  bedtime: 'M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z',
+  hospital: 'M5 21V6l7-3 7 3v15zM12 8v6M9 11h6M10 21v-3h4v3',
+  pill: 'M5.3 18.7a4.2 4.2 0 0 1 0-6l7.4-7.4a4.2 4.2 0 0 1 6 6l-7.4 7.4a4.2 4.2 0 0 1-6 0zM9 9l6 6',
+  card: 'M5.5 5h13A2.5 2.5 0 0 1 21 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5v-9A2.5 2.5 0 0 1 5.5 5zM3 10h18M7 15h4',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  clock: `${RING}M12 7v5l3.5 2`,
+  calendar: 'M6.5 5h11A2.5 2.5 0 0 1 20 7.5v10a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-10A2.5 2.5 0 0 1 6.5 5zM4 10h16M8 3v4M16 3v4',
+  repeat: 'M4 11a7 7 0 0 1 12-4l3 3M19 5v5h-5M20 13a7 7 0 0 1-12 4l-3-3M5 19v-5h5',
+  note: 'M6 3h9l4 4v14H6zM9 11h7M9 15h7',
+  save: 'M12 4v11M8 11l4 4 4-4M4 19h16',
+  restore: 'M12 15V4M8 8l4-4 4 4M4 19h16',
+  info: `${RING}M12 11v5M12 8h.1`,
+  trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
+  phone: 'M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM11 18h2',
+  down: 'M5 9l7 7 7-7',
+  next: 'M9 5l7 7-7 7',
+};
+
+export function icon(name, className = '') {
+  return svg('svg', { class: `icon ${className}`.trim(), viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: PATHS[name] }));
+}
+
+/** 옅은 색을 깐 아이콘. tone은 css의 tone- 클래스이고, 없으면 종류 색을 쓴다. */
+export function iconBadge(name, tone = null) {
+  return h('span', { class: `icon-badge${tone ? ` tone-${tone}` : ''}` }, icon(name));
+}

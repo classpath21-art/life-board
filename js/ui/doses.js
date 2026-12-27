@@ -4,7 +4,7 @@ import { timeLocal, todayLocal } from '../rules/dates.js';
 import { restingMedicines, todayDoses, weekDoses } from '../rules/doses.js';
 import { button, h, svg } from './dom.js';
 import { SLOT_LABEL, formatDate, formatTime, formatWeekday } from './format.js';
-import { kindIcon } from './kind.js';
+import { icon, iconBadge } from './icon.js';
 import { storageProblem } from './problem.js';
 
 const nameOf = ({ medicine, hidden }) => (hidden ? '약 (이름 숨김)' : medicine.name);
@@ -49,8 +49,27 @@ function summaryLine(state, entries) {
   const times = entries.map(({ dose }) => dose.time).filter(Boolean).sort();
   return h('span', { class: 'fold-line' }, [
     skipped > 0 ? `기록 마침 · 먹음 ${entries.length - skipped} · 건너뜀 ${skipped}` : `✓ ${entries.length}종 모두 먹음`,
-    times.length > 0 ? ` · ${formatTime(times.at(-1))}` : '',
-  ].join(''));
+    times.length > 0 ? [' · ', h('span', { class: 'keep' }, formatTime(times.at(-1)))] : null,
+  ]);
+}
+
+// 오늘 얼마나 기록했는지와 다음에 할 일. 원의 둘레를 100으로 보고 기록한 만큼 칠한다.
+function hero(slots, all, doseTimes) {
+  const done = all.filter(({ dose }) => dose).length;
+  const next = slots.find(({ state }) => state === 'missing') ?? slots.find(({ state }) => state === 'later');
+  let title = `오늘 먹을 약 ${all.length - done}개 남았어요`;
+  if (all.length === 0) title = '오늘 먹을 약이 없어요';
+  else if (done === all.length) title = '오늘 약을 모두 기록했어요';
+  const circle = (className, extra = {}) => svg('circle', { class: className, cx: '32', cy: '32', r: '27', pathLength: '100', ...extra });
+  return h('div', { class: 'hero' },
+    all.length > 0 ? svg('svg', { class: 'ring', viewBox: '0 0 64 64', role: 'img', 'aria-label': `${all.length}개 중 ${done}개 기록함` },
+      circle('ring-all'),
+      done > 0 ? circle('ring-done', { 'stroke-dasharray': `${(done / all.length) * 100} 100` }) : null,
+      svg('text', { x: '32', y: '38' }, `${done}/${all.length}`)) : iconBadge('check', 'medicine'),
+    h('div', {}, h('h2', {}, title), next
+      ? h('p', { class: next.state === 'missing' ? 'soon' : null }, `${next.state === 'missing' ? '지금 기록할 시간' : '다음'}: `,
+        h('span', { class: 'keep' }, `${SLOT_LABEL[next.slot]} ${formatTime(doseTimes[next.slot])}`))
+      : null));
 }
 
 /** 현황판의 오늘 복용. 기록할 때가 된 것만 펼쳐 둔다. 복용 기간인 약이 없으면 null을 돌려준다. */
@@ -73,27 +92,29 @@ export function createTodayDoses(actions) {
     const missed = weekDoses(data, today, time).rows
       .flatMap(({ cells }) => cells.at(-2).entries).filter(({ dose, off }) => !dose && !off).length;
     return h('section', { class: 'doses kind-medicine', 'aria-label': '오늘 복용' },
-      h('h2', {}, all.length > 0 ? `오늘 복용 ${all.filter(({ dose }) => dose).length} / ${all.length}` : '오늘 먹을 약 없음'),
-      slots.map(({ slot, entries, state }) => {
-        const body = h('div', { class: 'dose-body', id: `dose-${slot}` }, doseRows(today, slot, entries, actions));
-        const toggle = h('button', { type: 'button', class: 'fold-button', 'aria-controls': body.id, onclick: () => {
-          toggled.set(slot, body.hidden);
-          setOpen(body.hidden);
-        } },
-        kindIcon('medicine'),
-        h('span', { class: 'fold-title' }, `${SLOT_LABEL[slot]} ${formatTime(data.doseTimes[slot])}`),
-        svg('svg', { class: 'fold-mark', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M5 9l7 7 7-7' })),
-        summaryLine(state, entries));
-        const setOpen = (open) => {
-          toggle.setAttribute('aria-expanded', String(open));
-          body.hidden = !open;
-        };
-        setOpen(toggled.get(slot) ?? state === 'missing');
-        return h('section', { class: 'fold' }, h('h3', {}, toggle), body);
-      }),
+      hero(slots, all, data.doseTimes),
       resting.length > 0 ? h('ul', { class: 'resting', 'aria-label': '오늘 먹는 날이 아닌 약' }, resting.map((entry) => h('li', {},
         nameOf(entry), h('span', { class: 'hint' }, entry.next ? ` · 다음 ${formatDate(entry.next, today)}` : ' · 남은 기간에 예정 없음')))) : null,
-      button(missed > 0 ? `복용 기록 보기 · 어제 기록 없음 ${missed}건` : '복용 기록 보기', actions.doses, { class: 'dose-all' }));
+      h('div', { class: 'sheet' },
+        slots.map(({ slot, entries, state }) => {
+          const body = h('div', { class: 'fold-body', id: `dose-${slot}` }, doseRows(today, slot, entries, actions));
+          const toggle = h('button', { type: 'button', class: 'fold-button', 'aria-controls': body.id, onclick: () => {
+            toggled.set(slot, body.hidden);
+            setOpen(body.hidden);
+          } },
+          iconBadge(slot, slot),
+          h('span', { class: 'fold-text' },
+            h('span', { class: 'fold-title' }, `${SLOT_LABEL[slot]} ${formatTime(data.doseTimes[slot])}`),
+            summaryLine(state, entries)),
+          icon('down', 'fold-mark'));
+          const setOpen = (open) => {
+            toggle.setAttribute('aria-expanded', String(open));
+            body.hidden = !open;
+          };
+          setOpen(toggled.get(slot) ?? state === 'missing');
+          return h('section', { class: 'fold' }, h('h3', {}, toggle), body);
+        }),
+        button([icon('calendar'), h('span', {}, missed > 0 ? `복용 기록 보기 · 어제 기록 없음 ${missed}건` : '복용 기록 보기')], actions.doses, { class: 'sheet-link' })));
   };
 }
 
@@ -136,13 +157,13 @@ export function createDoseHistory({ load, actions }) {
       });
     };
     content.replaceChildren(
-      h('table', { class: 'dose-table' },
+      h('div', { class: 'panel' }, h('table', { class: 'dose-table' },
         h('thead', {}, h('tr', {}, h('td', {}), dates.map((date) => h('th', { scope: 'col', class: date === today ? 'dose-today' : null },
           h('span', {}, formatWeekday(date)), h('span', {}, String(Number(date.slice(8)))))))),
-        h('tbody', {}, rows.map((row) => h('tr', {}, h('th', { scope: 'row' }, SLOT_LABEL[row.slot]),
+        h('tbody', {}, rows.map((row) => h('tr', {}, h('th', { scope: 'row' }, icon(row.slot, `tone-${row.slot}`), h('span', {}, SLOT_LABEL[row.slot])),
           row.cells.map((cell) => h('td', {}, cell.state === null ? null : cellButton(cell))))))),
       h('p', { class: 'hint dose-legend' }, Object.values(MARK).map(([mark, text]) => h('span', {}, `${mark || '빈칸'} ${text}`))),
-      h('p', {}, `먹음 ${counts.taken} · 건너뜀 ${counts.skipped} · 기록 없음 ${counts.missing}`),
+      h('p', {}, `먹음 ${counts.taken} · 건너뜀 ${counts.skipped} · 기록 없음 ${counts.missing}`)),
       h('section', { class: 'panel dose-detail' },
         h('h2', {}, `${formatDate(current.date, today)} ${SLOT_LABEL[current.slot]}`),
         doseRows(current.date, current.slot, current.entries, actions)));

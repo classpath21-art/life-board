@@ -3,6 +3,7 @@
 import { createCatalogList } from './catalog.js';
 import { button, h, labeled } from './dom.js';
 import { SLOT_LABEL, formatSchedule } from './format.js';
+import { kindBadge } from './kind.js';
 
 const DETAILS = [['effects', '효능·효과'], ['dosage', '용법·용량'], ['manufacturer', '제조사'], ['memo', '메모']];
 
@@ -23,7 +24,7 @@ export function medicineInfo(medicine) {
 
 function medicineCard(medicine, items, today, actions) {
   return [
-    h('h2', {}, medicine.name),
+    h('h2', { class: 'entry-title' }, kindBadge('medicine'), h('span', {}, medicine.name)),
     ...medicineInfo(medicine),
     h('p', {}, labeled('일정', `${items.filter((item) => item.medicineId === medicine.id).length}건`)),
     h('div', { class: 'entry-actions' },

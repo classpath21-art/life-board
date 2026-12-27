@@ -3,10 +3,12 @@
 
 import { isValidDate } from '../rules/dates.js';
 import { SCHEMA_VERSION, emptyData, upgradeData, validateData } from '../rules/items.js';
+import { DEFAULT_THEME, themeProblem } from '../rules/theme.js';
 
 export const DATA_KEY = 'lifeboard:data';
 export const BACKUP_KEY = 'lifeboard:backup';
 export const LAST_BACKUP_KEY = 'lifeboard:last-backup';
+export const THEME_KEY = 'lifeboard:theme';
 
 // localStorage는 접근만 해도 오류가 날 수 있어 실제로 쓸 때 접근한다.
 const browserBackend = {
@@ -124,7 +126,7 @@ export function createStore(backend = browserBackend) {
     }
   }
 
-  /** 직전 저장본과 마지막 백업일까지 모두 지운다. 손상된 데이터도 지운다. */
+  /** 직전 저장본과 마지막 백업일까지 모두 지운다. 손상된 데이터도 지운다. 화면 밝기는 남긴다. */
   function clearAll() {
     try {
       // 중간에 실패해도 지금 저장본이 남도록 마지막에 지운다.
@@ -154,5 +156,26 @@ export function createStore(backend = browserBackend) {
     }
   }
 
-  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup };
+  /** 화면 밝기 설정. 없거나 잘못되었으면 기본값이다. */
+  function loadTheme() {
+    try {
+      const theme = JSON.parse(backend.getItem(THEME_KEY));
+      return themeProblem(theme) ? DEFAULT_THEME : theme;
+    } catch {
+      return DEFAULT_THEME;
+    }
+  }
+
+  function saveTheme(theme) {
+    const problem = themeProblem(theme);
+    if (problem) return failure('invalid', problem);
+    try {
+      backend.setItem(THEME_KEY, JSON.stringify(theme));
+      return { ok: true };
+    } catch {
+      return failure('write-failed', '화면 밝기를 저장하지 못했습니다.');
+    }
+  }
+
+  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme };
 }
