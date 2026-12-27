@@ -8,7 +8,7 @@ import { button, h, labeled } from './dom.js';
 import {
   DONE_LABEL, DUE_LABEL, TYPE_LABEL, formatDate, formatMoney, formatRelative, formatRepeat, formatStatus, formatTime,
 } from './format.js';
-import { kindIcon } from './kind.js';
+import { kindBadge } from './kind.js';
 
 function detailText(item, today) {
   if (item.type === 'payment') return item.amount === null ? '금액 미입력' : formatMoney(item.amount);
@@ -44,7 +44,7 @@ export function boardCard(item, data, today, actions) {
       h('p', { class: 'card-meta' },
         h('span', { class: 'badge' }, formatRelative(item.dueDate, today)),
         statusTag(item, today)),
-      h('h3', { class: 'card-title' }, kindIcon(item.type), h('span', {}, name)),
+      h('h3', { class: 'card-title' }, kindBadge(item.type), h('span', {}, name)),
       extras.map((text) => h('p', {}, text)),
       h('p', {}, labeled(DUE_LABEL[item.type], formatDate(item.dueDate, today))),
       h('p', { class: 'card-detail' }, detailText(item, today))),
@@ -64,7 +64,7 @@ export function listCard(item, data, today, actions) {
         statusTag(item, today),
         item.repeat ? h('span', {}, formatRepeat(item.repeat)) : null,
         isHidden(item, data) ? h('span', {}, '민감') : null),
-      h('span', { class: 'card-title' }, kindIcon(item.type), h('span', {}, name)),
+      h('span', { class: 'card-title' }, kindBadge(item.type), h('span', {}, name)),
       condition ? h('span', {}, labeled('관련 병명', condition)) : null,
       extras.map((text) => h('span', {}, text)),
       h('span', {}, labeled(DUE_LABEL[item.type], formatDate(item.dueDate, today))),

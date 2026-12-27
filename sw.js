@@ -28,6 +28,7 @@ const FILES = [
   './js/rules/lists.js',
   './js/rules/medicines.js',
   './js/rules/names.js',
+  './js/rules/theme.js',
   './js/storage/store.js',
   './js/ui/board.js',
   './js/ui/card.js',
@@ -44,6 +45,7 @@ const FILES = [
   './js/ui/flow.js',
   './js/ui/form.js',
   './js/ui/format.js',
+  './js/ui/icon.js',
   './js/ui/kind.js',
   './js/ui/list.js',
   './js/ui/medicine-form.js',
@@ -52,6 +54,7 @@ const FILES = [
   './js/ui/problem.js',
   './js/ui/schedule.js',
   './js/ui/settings.js',
+  './js/ui/theme.js',
   './js/ui/toast.js',
 ];
 

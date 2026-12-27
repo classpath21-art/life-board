@@ -5,6 +5,7 @@ import { createCatalogList } from './catalog.js';
 import { button, h, labeled } from './dom.js';
 import { formatDate } from './format.js';
 import { showToast } from './toast.js';
+import { kindBadge } from './kind.js';
 
 async function copyAddress(address) {
   try {
@@ -19,7 +20,7 @@ function clinicCard(clinic, items, today, actions) {
   const { visits, medicines } = countUsage(items.filter((item) => item.clinicId === clinic.id));
   const lastVisit = latestVisitDate(items, clinic.id, today);
   return [
-    h('h2', {}, clinic.name),
+    h('h2', { class: 'entry-title' }, kindBadge('visit'), h('span', {}, clinic.name)),
     clinic.sensitive ? h('p', {}, '현황판에서 이름 숨김') : null,
     h('p', {}, labeled('전화', clinic.phone ?? '없음')),
     h('p', {}, labeled('주소', clinic.address ?? '없음')),

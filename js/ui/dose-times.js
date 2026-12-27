@@ -5,10 +5,11 @@ import { SLOTS } from '../rules/items.js';
 import { button, h } from './dom.js';
 import { createField, showErrors, timeInput } from './field.js';
 import { SLOT_LABEL, formatTime } from './format.js';
+import { icon, iconBadge } from './icon.js';
 
 /** onSave(doseTimes)는 저장 결과를 돌려준다. */
 export function createDoseTimesScreen({ doseTimes, onSave, onCancel }) {
-  const fields = Object.fromEntries(SLOTS.map((slot) => [slot, createField(`time-${slot}`, SLOT_LABEL[slot], timeInput())]));
+  const fields = Object.fromEntries(SLOTS.map((slot) => [slot, createField(`time-${slot}`, SLOT_LABEL[slot], timeInput(), slot)]));
   for (const slot of SLOTS) fields[slot].control.value = doseTimes[slot];
   const formError = h('p', { class: 'field-error', role: 'alert', hidden: true });
 
@@ -49,9 +50,9 @@ export function createSlotField(doseTimes) {
   }
   return {
     element: h('fieldset', { class: 'types', 'aria-describedby': error.id, onchange: () => setError(null) },
-      h('legend', {}, '먹는 때 (선택)'),
-      h('div', { class: 'slot-choices' }, SLOTS.map((slot, index) => h('label', { class: 'type-choice' },
-        inputs[index], h('span', {}, SLOT_LABEL[slot], h('span', { class: 'slot-time' }, formatTime(doseTimes[slot])))))),
+      h('legend', {}, icon('clock'), h('span', {}, '먹는 때 (선택)')),
+      h('div', { class: 'slot-choices' }, SLOTS.map((slot, index) => h('label', { class: 'type-choice slot-choice' },
+        inputs[index], iconBadge(slot, slot), h('span', {}, SLOT_LABEL[slot], h('span', { class: 'slot-time' }, formatTime(doseTimes[slot]))), icon('check', 'choice-mark')))),
       error,
       h('p', { class: 'hint' }, '고르면 현황판의 오늘 복용에 나옵니다. 필요할 때만 먹는 약은 고르지 마세요.')),
     control: {

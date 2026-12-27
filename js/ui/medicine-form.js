@@ -45,15 +45,15 @@ function createPaste(nameField) {
 /** data는 저장된 데이터다. 먹는 때의 시간과 다음 먹는 날을 보여줄 때만 쓴다. */
 export function createMedicineForm({ data, ...options }) {
   const fields = {
-    name: createField('medicine-name', '약 이름', textInput()),
-    condition: createField('medicine-condition', '관련 병명 (선택)', textInput()),
-    directions: createField('medicine-directions', '복용 방법 (선택)', textInput()),
+    name: createField('medicine-name', '약 이름', textInput(), 'pill'),
+    condition: createField('medicine-condition', '관련 병명 (선택)', textInput(), 'note'),
+    directions: createField('medicine-directions', '복용 방법 (선택)', textInput(), 'info'),
     slots: createSlotField(data.doseTimes),
     schedule: createScheduleField((schedule, today) => upcomingDoseDays(data, options.previous?.id ?? null, schedule, today)),
-    manufacturer: createField('medicine-manufacturer', '제조사 (선택)', textInput()),
-    effects: createField('medicine-effects', '효능·효과 (선택)', h('textarea', { rows: '3' })),
-    dosage: createField('medicine-dosage', '용법·용량 (선택)', h('textarea', { rows: '3' })),
-    memo: createField('medicine-memo', '메모 (선택)', h('textarea', { rows: '2' })),
+    manufacturer: createField('medicine-manufacturer', '제조사 (선택)', textInput(), 'note'),
+    effects: createField('medicine-effects', '효능·효과 (선택)', h('textarea', { rows: '3' }), 'note'),
+    dosage: createField('medicine-dosage', '용법·용량 (선택)', h('textarea', { rows: '3' }), 'note'),
+    memo: createField('medicine-memo', '메모 (선택)', h('textarea', { rows: '2' }), 'note'),
   };
   fields.name.element.append(...createPaste(fields.name));
   fields.condition.element.append(h('p', { class: 'hint' }, '현황판과 흐름에는 나오지 않습니다.'));

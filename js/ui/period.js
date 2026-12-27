@@ -4,6 +4,7 @@ import { buildItem } from '../rules/changes.js';
 import { button, h } from './dom.js';
 import { createField, numberInput } from './field.js';
 import { formatFullDate } from './format.js';
+import { icon } from './icon.js';
 
 const UNITS = {
   days: { label: '일수', field: 'days', suffix: '일', quick: [30, 60, 90] },
@@ -34,7 +35,7 @@ export function createPeriod({ idPrefix = '', onChange }) {
   }
 
   const element = h('div', { class: 'period', role: 'group', 'aria-label': '처방 기간' },
-    h('p', { class: 'group-label' }, '처방 기간 입력 방법'),
+    h('p', { class: 'group-label' }, icon('calendar'), h('span', {}, '처방 기간 입력 방법')),
     h('div', { class: 'choices' }, unitButtons),
     fields.days.element,
     fields.periodMonths.element,
