@@ -1,4 +1,4 @@
-// 전체 화면: 확인 필요, 예정·복용 중, 완료 이력과 종류별 보기, 이름 검색.
+// 일정 목록 화면: 확인 필요, 예정·복용 중, 완료 이력과 종류별 보기, 이름 검색.
 
 import { todayLocal } from '../rules/dates.js';
 import { filterItems } from '../rules/lists.js';
@@ -7,6 +7,7 @@ import { button, h } from './dom.js';
 import { TYPE_LABEL } from './format.js';
 import { KIND_ORDER, kindHeading, kindIcon } from './kind.js';
 import { storageProblem } from './problem.js';
+import { scheduleHeader } from './schedule-tabs.js';
 
 const KIND_TITLE = { visit: '병원 방문', medicine: '약', payment: '납부' };
 
@@ -37,7 +38,7 @@ export function createList({ load, actions }) {
     oninput: () => { filter.query = search.value; refresh(); },
   });
   const element = h('div', { class: 'narrow' },
-    h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, '전체')),
+    scheduleHeader('list', actions),
     stateChoices.element,
     choices('종류', 'type', [['all', '모두'], ...KIND_ORDER.map((type) => [type, [kindIcon(type), h('span', {}, TYPE_LABEL[type])]])]).element,
     h('div', { class: 'field' }, h('label', { for: 'search' }, '이름, 병원, 납부 기관 검색'), search),

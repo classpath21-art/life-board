@@ -129,7 +129,7 @@ async function afterComplete(data, id, original) {
   let message = '완료했습니다.';
   if (added) message = '완료하고 다음 일정을 등록했습니다.';
   else if (next) message = `완료했습니다. 다음 일정은 ${formatDate(next.dueDate, todayLocal())}입니다.`;
-  if (hasCosts) message += ' 병원비는 월별 지출에서 볼 수 있습니다.';
+  if (hasCosts) message += ' 병원비는 지출에서 볼 수 있습니다.';
   afterChange(message, () => undoCompletion(id, added, original));
 }
 
@@ -209,6 +209,8 @@ const actions = {
     editFrom = ['flow', 'payments'].find((name) => current === views[name]) ?? 'list';
     navigate('edit', id);
   },
+  // 목록과 흐름은 같은 메뉴라 뒤로 가기에 쌓지 않는다.
+  schedule: (view) => navigate(view, null, true),
   add: () => navigate('add'),
   board: () => navigate('board'),
   settings: () => navigate('settings'),
@@ -332,7 +334,7 @@ function createAddForm(initial = null) {
           return result;
         }
         showToast(item.type === 'payment' && classifyDueDate(item.dueDate, todayLocal()) === 'later'
-          ? '등록했습니다. 30일보다 뒤의 납부는 월별 지출과 전체에서 볼 수 있습니다.'
+          ? '등록했습니다. 30일보다 뒤의 납부는 지출과 일정에서 볼 수 있습니다.'
           : '등록했습니다.');
       }
       return result;
@@ -473,9 +475,12 @@ function createDoseTimesEditor() {
   });
 }
 
+// 메뉴 이름과 다른 그림을 쓰는 메뉴.
+const NAV_ICON = { list: 'calendar', payments: 'wallet' };
+
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
-  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'board', payments: 'board', payCategory: 'board',
+  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'board', flow: 'list', payCategory: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };
 
@@ -510,8 +515,10 @@ function navigate(name, id = null, replace = false) {
 }
 
 for (const element of navButtons) {
-  element.prepend(icon(element.dataset.view));
-  element.addEventListener('click', () => navigate(element.dataset.view));
+  const { view } = element.dataset;
+  element.prepend(icon(NAV_ICON[view] ?? view));
+  // 지출은 메뉴에서 열 때마다 이번 달부터 보여준다.
+  element.addEventListener('click', () => (view === 'payments' ? actions.payments() : navigate(view)));
 }
 window.addEventListener('popstate', (event) => show(event.state?.name ?? 'board', event.state?.id));
 

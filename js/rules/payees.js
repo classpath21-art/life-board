@@ -68,7 +68,7 @@ export function parsePayeeForm(values, hasNext = false) {
       Object.assign(errors, parsed.errors);
     }
   } else if (hasNext) {
-    errors.dueDate = '다음 납부기한을 골라 주세요. 더 내지 않으면 전체에서 그 납부를 삭제해 주세요.';
+    errors.dueDate = '다음 납부기한을 골라 주세요. 더 내지 않으면 일정에서 그 납부를 삭제해 주세요.';
   } else if (values.amount?.trim()) {
     errors.dueDate = '금액을 넣으려면 다음 납부기한도 골라 주세요.';
   }

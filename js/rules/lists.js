@@ -1,4 +1,4 @@
-// 현황판과 전체 화면에 보일 일정을 고르고 순서를 정한다.
+// 현황판과 일정 목록에 보일 일정을 고르고 순서를 정한다.
 
 import { findEntry } from './catalog.js';
 import { classifyDueDate } from './dates.js';
@@ -73,7 +73,7 @@ export function recentItems(items, type, limit = 5) {
 }
 
 /**
- * 전체 화면의 목록. state는 'check' 확인 필요(기한이 지남), 'active' 예정·복용 중(오늘 포함), 'done' 완료 이력.
+ * 일정 화면의 목록. state는 'check' 확인 필요(기한이 지남), 'active' 예정·복용 중(오늘 포함), 'done' 완료 이력.
  * 완료 이력은 최근에 완료한 순서, 나머지는 급한 순서. type이 'all'이면 모든 종류. 이름과 병원, 납부 기관에서 찾는다.
  */
 export function filterItems(data, { state, type, query }, today) {
