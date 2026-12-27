@@ -405,6 +405,26 @@ dialog .field-error { margin-bottom: 0; }
 .choice-mark { position: absolute; top: 0.25rem; right: 0.25rem; display: none; stroke-width: 3; }
 .slot-choice:has(:checked) .choice-mark { display: block; }
 
+/* 약의 모양과 색. 실제 약의 색이라 밝기와 관계없이 같다. */
+.look { width: 1.875rem; height: 1.875rem; stroke: #4a4f4c; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+.look-color { fill: var(--look); }
+.look-white { fill: #ffffff; --look: #ffffff; }
+.look-line { fill: none; }
+.look-yellow { --look: #f7cf4d; }
+.look-orange { --look: #f08a35; }
+.look-red { --look: #d2473d; }
+.look-pink { --look: #f2a0bd; }
+.look-green { --look: #5fae72; }
+.look-blue { --look: #5a9bdc; }
+.look-brown { --look: #9c6b45; }
+.look-badge { background: light-dark(#e3e8e5, #cfd6d2); }
+.shape-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin-top: 0.5rem; }
+.color-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin-top: 0.5rem; }
+.look-choice { flex-direction: column; justify-content: center; gap: 0.25rem; padding: 1.125rem 0.25rem 0.5rem; text-align: center; }
+.look-choice .choice-mark { top: 0.125rem; right: 0.125rem; width: 1.125rem; height: 1.125rem; }
+.look-spot { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 0.8125rem; background: light-dark(#e3e8e5, #cfd6d2); color: #4a4f4c; }
+.dose-medicine { display: flex; align-items: flex-start; gap: 0.75rem; }
+
 .paste { margin-top: 0.75rem; }
 .paste-lines { display: grid; gap: 0.5rem; }
 .paste-lines button { text-align: start; overflow-wrap: anywhere; }

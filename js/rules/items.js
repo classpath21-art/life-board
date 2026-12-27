@@ -2,7 +2,7 @@
 
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
 const TYPE_KEYS = {
@@ -20,7 +20,11 @@ const REPEAT_KEYS = {
 const CLINIC_KEYS = ['id', 'name', 'phone', 'address', 'memo', 'sensitive'];
 // 비어 있으면 null인 약의 글자 항목: 병명, 복용 방법, 제조사, 효능·효과, 용법·용량.
 const MEDICINE_TEXTS = ['condition', 'directions', 'manufacturer', 'effects', 'dosage'];
-const MEDICINE_KEYS = ['id', 'name', ...MEDICINE_TEXTS, 'memo', 'slots', 'schedule'];
+const MEDICINE_KEYS = ['id', 'name', ...MEDICINE_TEXTS, 'memo', 'slots', 'schedule', 'look'];
+
+/** 약의 모양과 색. 화면에 보이는 순서다. */
+export const MEDICINE_SHAPES = ['tablet', 'capsule', 'oval', 'liquid', 'drops'];
+export const MEDICINE_COLORS = ['white', 'yellow', 'orange', 'red', 'pink', 'green', 'blue', 'brown'];
 
 /** 약을 먹는 때. 하루의 순서다. */
 export const SLOTS = ['morning', 'noon', 'evening', 'bedtime'];
@@ -113,6 +117,14 @@ function upgradeTo7(data) {
   return { ...data, schemaVersion: 7, medicines };
 }
 
+// 7 → 8: 약에 모양과 색(look)을 더한다. 고르지 않은 것으로 둔다.
+function upgradeTo8(data) {
+  const medicines = Array.isArray(data.medicines)
+    ? data.medicines.map((medicine) => (isObject(medicine) ? { look: null, ...medicine } : medicine))
+    : data.medicines;
+  return { ...data, schemaVersion: 8, medicines };
+}
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -123,6 +135,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 4) upgraded = upgradeTo5(upgraded);
   if (upgraded.schemaVersion === 5) upgraded = upgradeTo6(upgraded);
   if (upgraded.schemaVersion === 6) upgraded = upgradeTo7(upgraded);
+  if (upgraded.schemaVersion === 7) upgraded = upgradeTo8(upgraded);
   return upgraded;
 }
 
@@ -242,6 +255,11 @@ function isSchedule(schedule) {
   return true;
 }
 
+function isLook(look) {
+  return isObject(look) && hasExactKeys(look, ['shape', 'color'])
+    && MEDICINE_SHAPES.includes(look.shape) && MEDICINE_COLORS.includes(look.color);
+}
+
 function validateMedicine(medicine) {
   if (!isObject(medicine) || !hasExactKeys(medicine, MEDICINE_KEYS)) return '약 항목이 빠졌거나 더 있습니다.';
   if (!isNonEmptyText(medicine.id)) return '약 id가 올바르지 않습니다.';
@@ -253,6 +271,7 @@ function validateMedicine(medicine) {
     return '약을 먹는 때가 올바르지 않습니다.';
   }
   if (!isSchedule(medicine.schedule)) return '약을 먹는 간격이 올바르지 않습니다.';
+  if (medicine.look !== null && !isLook(medicine.look)) return '약의 모양이나 색이 올바르지 않습니다.';
   return null;
 }
 

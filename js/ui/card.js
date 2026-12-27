@@ -9,6 +9,7 @@ import {
   DONE_LABEL, DUE_LABEL, TYPE_LABEL, formatDate, formatMoney, formatRelative, formatRepeat, formatStatus, formatTime,
 } from './format.js';
 import { kindBadge } from './kind.js';
+import { medicineBadge } from './look.js';
 
 function detailText(item, today) {
   if (item.type === 'payment') return item.amount === null ? '금액 미입력' : formatMoney(item.amount);
@@ -22,6 +23,12 @@ function subtitles(item, data) {
   const directions = findEntry(data.medicines, item.medicineId)?.directions;
   const clinic = findEntry(data.clinics, item.clinicId);
   return [directions && labeled('복용 방법', directions), clinic && labeled('처방 병원', clinic.name)].filter(Boolean);
+}
+
+// 이름을 숨긴 약은 모양과 색도 숨긴다.
+function badgeOf(item, data, hidden = false) {
+  if (item.type !== 'medicine') return kindBadge(item.type);
+  return medicineBadge(hidden ? null : findEntry(data.medicines, item.medicineId));
 }
 
 function doneButton(item, name, actions) {
@@ -44,7 +51,7 @@ export function boardCard(item, data, today, actions) {
       h('p', { class: 'card-meta' },
         h('span', { class: 'badge' }, formatRelative(item.dueDate, today)),
         statusTag(item, today)),
-      h('h3', { class: 'card-title' }, kindBadge(item.type), h('span', {}, name)),
+      h('h3', { class: 'card-title' }, badgeOf(item, data, hidden), h('span', {}, name)),
       extras.map((text) => h('p', {}, text)),
       h('p', {}, labeled(DUE_LABEL[item.type], formatDate(item.dueDate, today))),
       h('p', { class: 'card-detail' }, detailText(item, today))),
@@ -64,7 +71,7 @@ export function listCard(item, data, today, actions) {
         statusTag(item, today),
         item.repeat ? h('span', {}, formatRepeat(item.repeat)) : null,
         isHidden(item, data) ? h('span', {}, '민감') : null),
-      h('span', { class: 'card-title' }, kindBadge(item.type), h('span', {}, name)),
+      h('span', { class: 'card-title' }, badgeOf(item, data), h('span', {}, name)),
       condition ? h('span', {}, labeled('관련 병명', condition)) : null,
       extras.map((text) => h('span', {}, text)),
       h('span', {}, labeled(DUE_LABEL[item.type], formatDate(item.dueDate, today))),

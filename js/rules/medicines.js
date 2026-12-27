@@ -64,6 +64,7 @@ export function parseMedicineForm(values, today) {
       memo: values.memo,
       slots: values.slots,
       schedule,
+      look: values.look,
     },
   };
 }
