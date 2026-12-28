@@ -8,7 +8,7 @@ import { button, h, labeled, svg } from './dom.js';
 import { HOLIDAY_RULE_LABEL, PENSION_KIND_LABEL, formatDate, formatFullDate, formatGuarantee, formatMoney, formatMonth, formatPensionCycle } from './format.js';
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
-import { bar, formatPeriod, seriesClass, yearChart, yearSection } from './paystats.js';
+import { bar, formatPeriod, seriesClass, yearChart, yearSection, withYear } from './paystats.js';
 import { storageProblem } from './problem.js';
 
 const monthOf = (date) => date.slice(0, 7);
@@ -115,9 +115,14 @@ export function createPensions({ load, actions }) {
   // 첫 번째와 두 번째는 합계와 해마다이고, 나머지는 연금 관리 버튼 아래에 보여줄 것이다.
   function yearContent(data, year, today) {
     const { months, parts, rows, paid, left, missing, count } = yearDeposits(data, year, today);
-    const totals = yearTotals(data, today);
+    const totals = withYear(yearTotals(data, today), year);
     const max = Math.max(...totals.map((entry) => entry.paid), 1);
     function yearRow(entry) {
+      if (entry.empty) {
+        return h('div', { class: 'sheet-body year-shown' },
+          h('span', { class: 'pay-line' }, h('strong', {}, `${Number(year)}년`), h('strong', { class: 'pay-amount' }, count > 0 ? '아직 받은 것 없음' : '기록 없음')),
+          stackBar([], max), h('span', { class: 'row-note' }, '지금 보는 해'));
+      }
       const range = entry.until > 0 && entry.until < 12 ? ` ${entry.until === 1 ? '1월' : `1~${entry.until}월`}` : '';
       const text = [
         h('span', { class: 'pay-line' }, h('strong', {}, `${Number(entry.year)}년`), h('strong', { class: 'pay-amount' }, formatMoney(entry.paid))),
@@ -128,7 +133,7 @@ export function createPensions({ load, actions }) {
         () => openAt(`${entry.year}-${(shown ?? monthOf(todayLocal())).slice(5)}`, 'year'), { class: 'row' });
     }
     return [
-      count === 0 ? h('p', { class: 'none' }, '이 해에 받는 연금이 없습니다.') : h('section', { class: 'sheet pay-year', 'aria-label': '합계' },
+      count === 0 ? h('p', { class: 'none' }, year <= today.slice(0, 4) ? '이 해의 입금 기록이 없습니다. 받은 것이 있으면 연금 관리의 지난 입금 넣기로 넣으세요.' : '이 해에 받는 연금이 없습니다.') : h('section', { class: 'sheet pay-year', 'aria-label': '합계' },
         h('p', {}, year === today.slice(0, 4) ? '올해 받은 연금' : '받은 연금'),
         h('p', { class: 'pay-total' }, formatMoney(paid)),
         left > 0 ? h('p', {}, `입금 예정 ${formatMoney(left)}`) : null,
@@ -136,7 +141,7 @@ export function createPensions({ load, actions }) {
         paid + left > 0 ? h('div', {}, yearChart(months, {
           split: { months, parts: parts.map((part) => ({ ...part, name: pensionTitle(part) })) }, words: { paid: '받은 금액', left: '입금 예정' },
         })) : null),
-      totals.length > 0 ? yearSection(totals, year, yearView, yearRow).element : null,
+      yearSection(totals, year, yearView, yearRow).element,
       rows.length > 0 ? pensionRows(rows, paid, ({ pension }) => PENSION_KIND_LABEL[pension.kind]) : null,
     ];
   }

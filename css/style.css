@@ -191,6 +191,7 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .all-clear { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1.25rem; padding: 0.875rem 1rem; border-radius: var(--round); background: var(--soft); color: var(--accent); font-weight: 600; }
 .cards + .none { margin-top: 0.5rem; }
 .none { color: var(--muted); }
+.none + .group { margin-top: 1.25rem; }
 .welcome { display: grid; gap: 1rem; margin-bottom: 1.5rem; }
 .help { padding-block: 0; }
 .help summary { padding-block: 0.875rem; color: var(--text); }
@@ -535,7 +536,7 @@ summary { padding-block: 0.75rem; min-height: 3rem; color: var(--accent); font-w
 .pay-legend span::before { content: ""; width: 0.875rem; height: 0.875rem; border: 2px solid var(--payment); border-radius: 0.25rem; }
 .pay-legend .key-paid::before { background: var(--payment); }
 .pay-legend .key-empty::before { flex: none; border-color: var(--muted); }
-.row .pay-bar-all { fill: var(--line); }
+.row .pay-bar-all, .year-shown .pay-bar-all { fill: var(--line); }
 .pay-entries { margin: 0; padding: 0; list-style: none; }
 .pay-entries li { padding-block: 0.375rem; }
 .pay-hero > div { flex: 1; min-width: 0; }

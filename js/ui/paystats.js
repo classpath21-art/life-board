@@ -237,6 +237,10 @@ export function rankSection(data, period, today, view, { onOpen, onFill, onMode 
 
 const YEARS_SHORT = 3; // 처음에 보여주는 해의 수
 
+/** 보는 해가 목록에 없으면 empty를 붙여 제자리에 넣는다. 해를 옮기면 목록에서도 그 해가 보이게 한다. */
+export const withYear = (entries, year) => (entries.some((entry) => entry.year === year) ? entries
+  : [...entries, { year, paid: 0, empty: true }].sort((a, b) => (a.year < b.year ? 1 : -1)));
+
 /**
  * 해마다의 목록. entries는 가까운 해부터이고, 처음에는 보는 해(year)를 넣어 이어진 셋만 보여준다. rowOf(entry)는 해 하나의 줄이다.
  * view는 { all }이고 화면을 다시 그려도 남는다. draw는 줄을 다시 그린다.

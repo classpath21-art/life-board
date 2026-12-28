@@ -57,6 +57,13 @@ export default async function check(open) {
   const [now, other] = [await placeOf(years.locator('.year-shown > .pay-bar')), await placeOf(years.locator('button .pay-bar').first())];
   assert.ok(Math.abs(now.width - other.width) < 1, `막대의 너비가 다릅니다: ${now.width}, ${other.width}`);
 
+  // 기록이 없는 해로 옮겨도 목록에 그 해가 나온다.
+  await button('이전 해').click();
+  await button('이전 해').click();
+  await app.has('2024년 기록 없음 지금 보는 해', years);
+  await app.look('4-empty');
+  await button('올해로').click();
+
   await openRank('관리비');
   assert.equal(await app.title(), '관리비');
   await app.has('한 달 평균');
