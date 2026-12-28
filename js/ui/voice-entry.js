@@ -60,9 +60,9 @@ export function createVoiceEntry({ loadData, onToggle, onFill }) {
   const examples = h('p', { class: 'hint' }, `예: ${EXAMPLES.map((example) => `"${example}"`).join(', ')}`);
   const status = h('p', { class: 'hint', role: 'status' });
   const results = h('div', { class: 'voice-results' });
+  const guide = h('p', {}, '키보드의 ', h('strong', {}, '마이크'), '를 누르고 말하세요. 삼성 휴대폰은 화면 맨 아래 왼쪽에 있습니다.');
   const area = h('div', { class: 'paste', id: 'voice-area', hidden: true },
-    h('p', {}, '키보드의 ', h('strong', {}, '마이크'), '를 누르고 말하세요. 삼성 휴대폰은 화면 맨 아래 왼쪽에 있습니다.'),
-    text.element,
+    guide, text.element,
     examples, status, results);
   let picked = null; // 직접 고른 종류. 다시 말해도 그대로 둔다.
 
@@ -78,8 +78,11 @@ export function createVoiceEntry({ loadData, onToggle, onFill }) {
   function update() {
     const said = text.control.value.trim();
     if (said === '') picked = null;
-    // 말한 뒤에는 결과가 키보드에 덜 가리게 예를 치운다.
-    examples.hidden = said !== '';
+    // 말한 뒤에는 결과가 키보드에 덜 가리게 안내를 치우고 말한 칸을 화면 위로 올린다.
+    const hasStarted = said !== '' && !guide.hidden;
+    for (const element of [guide, examples]) element.hidden = said !== '';
+    area.classList.toggle('has-text', said !== '');
+    if (hasStarted) requestAnimationFrame(() => text.element.scrollIntoView({ block: 'start' }));
     const data = loadData();
     const speech = readSpeech(said, data, todayLocal());
     const type = picked ?? speech.type;
@@ -94,7 +97,7 @@ export function createVoiceEntry({ loadData, onToggle, onFill }) {
       return;
     }
     const { values, found, missing, notes } = describe(speech, type, data);
-    status.textContent = '이렇게 알아들었습니다. 틀리면 위의 글자를 고치거나 다시 말하세요.';
+    status.textContent = '키보드를 내리면 결과가 보입니다.';
     results.replaceChildren(typeChoices(type),
       h('ul', { class: 'panel voice-found' },
         found.map(([label, value]) => h('li', {}, labeled(label, value))),

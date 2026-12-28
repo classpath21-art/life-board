@@ -1,7 +1,7 @@
 // 화면 전환과 동작 연결. 규칙과 저장소를 화면에 이어 준다.
 
 import { backupFileName, checkBackupSize, parseBackup, serializeBackup } from './rules/backup.js';
-import { addItem, addVisited, buildItem, removeItem, restoreItem, saveVisitCosts, undoCompleteAndAdded, updateItem } from './rules/changes.js';
+import { addItem, addVisited, buildItem, findPending, mergeFields, removeItem, restoreItem, saveVisitCosts, undoCompleteAndAdded, updateItem } from './rules/changes.js';
 import { findEntry } from './rules/catalog.js';
 import { clinicCatalog, visitDate } from './rules/clinics.js';
 import { completeItem, isLastPayment } from './rules/completion.js';
@@ -21,7 +21,7 @@ import { createCatalogScreen } from './ui/catalog.js';
 import { createClinicForm } from './ui/clinic-form.js';
 import { createClinicList } from './ui/clinics.js';
 import {
-  askFollowUp, askMedicine, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisitCosts, askVisited, confirmBackup, confirmClear, confirmDelete,
+  askExisting, askFollowUp, askMedicine, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisitCosts, askVisited, confirmBackup, confirmClear, confirmDelete,
   confirmDeleteEntry, confirmEarly, confirmRestore, showPhoto,
 } from './ui/dialogs.js';
 import { createDoseTimesScreen } from './ui/dose-times.js';
@@ -307,6 +307,17 @@ const onAddMedicine = () => askNewMedicine(loadData(), (fields) => change((data)
 const onAddKind = () => askNewPayKind((fields) => change((data) => payKindCatalog.add(data, fields)));
 const onAddPayee = () => askNewPayee({ loadData, onAddKind }, (fields) => change((data) => payeeCatalog.add(data, fields)));
 
+// 새로 등록하지 않고 이미 있는 일정을 고친다.
+function fixExisting(existing, fields) {
+  const result = change((data) => updateItem(data, existing.id, fields));
+  if (result.ok) {
+    addForm = null;
+    navigate('board');
+    showToast(`이미 있던 ${particle(existing.type === 'visit' ? '방문' : '납부', '을', '를')} 고쳤습니다.`);
+  }
+  return result;
+}
+
 function createAddForm(initial = null) {
   return createForm({
     initial,
@@ -322,6 +333,14 @@ function createAddForm(initial = null) {
     },
     async onSave(fields) {
       const item = buildItem(fields);
+      const data = loadData();
+      const existing = findPending(data, item, todayLocal());
+      if (existing) {
+        const merged = mergeFields(existing, item);
+        const answer = await askExisting(existing, merged, itemTitle(existing, data));
+        if (answer === null) return null;
+        if (answer === 'fix') return fixExisting(existing, merged);
+      }
       // 다녀온 뒤에 등록하는 방문은 바로 완료로 넣는다.
       const visited = item.type === 'visit' && item.dueDate <= todayLocal() ? await askVisited(item) : false;
       if (visited === null) return null;

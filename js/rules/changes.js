@@ -1,6 +1,7 @@
 // 일정 등록, 수정, 삭제. 받은 데이터는 바꾸지 않고 새 데이터를 돌려준다.
 
 import { completeItem, undoComplete } from './completion.js';
+import { daysBetween } from './dates.js';
 import { createItem } from './items.js';
 
 const notFound = () => ({ ok: false, error: { code: 'not-found', message: '일정을 찾을 수 없습니다.' } });
@@ -34,6 +35,41 @@ export function buildItem({ paidDate = null, ...fields }, previous = null) {
 
 export function addItem(data, item) {
   return { ok: true, data: { ...data, items: [...data.items, item] } };
+}
+
+/**
+ * 새로 등록하려는 방문이나 납부와 겹칠 수 있는, 같은 병원이나 납부 대상의 미완료 일정. 날짜가 가장 가까운 것이고 없으면 null이다.
+ * 오늘이나 지난 방문은 다녀온 기록일 수 있어 날짜가 같을 때만 겹친 것으로 본다.
+ */
+export function findPending(data, item, today) {
+  const key = { visit: 'clinicId', payment: 'payeeId' }[item.type];
+  if (!key || item[key] === null) return null;
+  const distance = ({ dueDate }) => Math.abs(daysBetween(item.dueDate, dueDate));
+  return data.items
+    .filter((other) => other.type === item.type && other[key] === item[key] && other.completedAt === null)
+    .filter((other) => item.type === 'payment' || item.dueDate > today || other.dueDate === item.dueDate)
+    .toSorted((a, b) => distance(a) - distance(b))[0] ?? null;
+}
+
+/**
+ * 등록하려던 내용을 이미 있는 일정에 옮길 때의 입력값. 적은 것만 바꾸고 비운 칸은 원래 값을 지킨다.
+ * 납부의 내는 주기는 처음 값이 늘 매월이라 바꾸려던 것인지 알 수 없으므로 원래 것을 지킨다.
+ */
+export function mergeFields(existing, item) {
+  const { type, dueDate } = item;
+  const repeat = type === 'visit' && item.repeat ? item.repeat : existing.repeat;
+  const { anchorDate, ...rule } = repeat ?? {};
+  const isNewMemo = item.memo !== '' && item.memo !== existing.memo;
+  return {
+    type, dueDate,
+    title: item.title || existing.title,
+    sensitive: existing.sensitive || item.sensitive,
+    memo: isNewMemo ? [existing.memo, item.memo].filter(Boolean).join('\n') : existing.memo,
+    repeat: repeat ? rule : null,
+    ...(type === 'visit'
+      ? { clinicId: existing.clinicId, time: item.time ?? existing.time }
+      : { payeeId: existing.payeeId, amount: item.amount ?? existing.amount }),
+  };
 }
 
 /** 이미 다녀온 방문을 등록한다. 방문일에 완료한 것으로 하고, 반복이면 다음 회차도 만든다. */
