@@ -1,0 +1,94 @@
+// 설정 목록에서 들어가는 화면: 화면 밝기, 말로 등록, 백업과 복원, 알아 두세요.
+
+import { button, h } from './dom.js';
+import { formatFullDate } from './format.js';
+import { icon, iconBadge } from './icon.js';
+import { storageProblem } from './problem.js';
+import { createThemePicker } from './theme.js';
+import { createVoiceSetting } from './voice-setting.js';
+
+/** 설정의 한 줄. 누르면 화면을 열거나 바로 실행한다. */
+export function row(iconName, tone, title, note, onclick) {
+  return button([iconBadge(iconName, tone), h('span', { class: 'row-text' }, h('strong', {}, title), h('span', { class: 'row-note' }, note)), icon('next', 'row-mark')],
+    onclick, { class: 'row' });
+}
+
+const page = (title, actions, ...children) => h('div', { class: 'narrow' },
+  h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, title)),
+  h('div', { class: 'settings' }, children),
+  h('div', { class: 'form-actions' }, button('설정으로', actions.settings)));
+
+const sheet = (...children) => h('div', { class: 'sheet' }, h('div', { class: 'sheet-body' }, children));
+
+export function createThemePage({ loadTheme, actions }) {
+  const theme = createThemePicker({ loadTheme, onChange: actions.changeTheme });
+  return { element: page('화면 밝기', actions, sheet(theme.element)), refresh: theme.refresh };
+}
+
+export function createVoicePage({ loadDirectVoice, actions }) {
+  const voice = createVoiceSetting({ loadDirectVoice, onChange: actions.changeDirectVoice });
+  return {
+    element: page('말로 등록', actions, h('section', {}, h('h2', { class: 'section-title' }, '음성 인식 방법'), sheet(voice.element))),
+    refresh: voice.refresh,
+  };
+}
+
+export function createBackupPage({ load, loadLastBackup, actions }) {
+  const status = h('div');
+  const lastBackup = h('span');
+  const exportButton = row('save', 'medicine', '백업 파일 저장', lastBackup, actions.exportFile);
+  const fileError = h('p', { class: 'field-error', role: 'alert', hidden: true });
+  const picker = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-label': '백업 파일 고르기' });
+  picker.addEventListener('change', async () => {
+    const [file] = picker.files;
+    if (!file) return;
+    showFileError(null);
+    const result = await actions.importFile(file);
+    picker.value = ''; // 같은 파일을 다시 골라도 알 수 있게 비운다.
+    if (!result.ok) showFileError(`${result.error.message} 기존 일정은 그대로입니다.`);
+  });
+
+  function showFileError(message) {
+    fileError.textContent = message ?? '';
+    fileError.hidden = !message;
+  }
+
+  function refresh() {
+    const result = load();
+    const date = loadLastBackup();
+    status.replaceChildren(...(result.ok ? [] : [storageProblem(result, actions)]));
+    status.hidden = result.ok;
+    lastBackup.textContent = `마지막 백업: ${date ? formatFullDate(date) : '없음'}`;
+    exportButton.disabled = !result.ok;
+  }
+
+  return {
+    element: page('백업과 복원', actions,
+      status,
+      h('div', { class: 'sheet' },
+        exportButton,
+        row('restore', 'visit', '백업 파일에서 복원', '지금 내용을 파일의 내용으로 모두 바꿉니다', () => picker.click()),
+        picker,
+        fileError),
+      // 잘못 누르지 않게 맨 아래에 따로 둔다.
+      h('section', {}, h('h2', { class: 'section-title' }, '모두 지우기'), h('div', { class: 'sheet' },
+        row('trash', 'danger', '전체 삭제', '모든 일정, 병원, 약, 납부 대상, 복용 기록을 지웁니다', actions.clearAll)))),
+    refresh,
+  };
+}
+
+export function createAboutPage({ load, actions }) {
+  const state = h('p');
+  function refresh() {
+    const result = load();
+    state.textContent = result.ok ? `저장 상태: 정상 · 일정 ${result.data.items.length}건` : '저장 상태: 확인이 필요합니다.';
+  }
+  return {
+    element: page('알아 두세요', actions, sheet(
+      state,
+      h('p', {}, '일정은 이 기기의 이 브라우저에만 있습니다. 브라우저 데이터를 지우거나 기기를 바꾸면 사라지며, 다른 기기와 맞춰지지 않습니다.'),
+      h('p', {}, '백업 파일은 암호화되지 않으니 안전한 곳에 보관해 주세요. 전체 삭제를 해도 내려받은 백업 파일은 지워지지 않습니다.'),
+      h('p', {}, '알림은 울리지 않습니다. 앱을 열어 현황판을 직접 확인해 주세요.'))),
+    refresh,
+  };
+}

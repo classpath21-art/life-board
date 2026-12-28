@@ -41,6 +41,7 @@ import { createPayCategory } from './ui/paystats.js';
 import { createPayments } from './ui/payments.js';
 import { cancelListening } from './ui/listen.js';
 import { createSettings } from './ui/settings.js';
+import { createAboutPage, createBackupPage, createThemePage, createVoicePage } from './ui/settings-pages.js';
 import { applyTheme } from './ui/theme.js';
 import { showToast } from './ui/toast.js';
 
@@ -220,6 +221,10 @@ const actions = {
   add: () => navigate('add'),
   board: () => navigate('board'),
   settings: () => navigate('settings'),
+  theme: () => navigate('theme'),
+  voice: () => navigate('voice'),
+  backup: () => navigate('backup'),
+  about: () => navigate('about'),
   payCategory: (period, category) => navigate('payCategory', { period, category }),
   payments() {
     views.payments.reset();
@@ -294,6 +299,7 @@ const actions = {
 const context = { load: store.load, loadLastBackup: store.loadLastBackup, loadTheme: store.loadTheme, loadDirectVoice: store.loadDirectVoice, actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
+  theme: createThemePage(context), voice: createVoicePage(context), backup: createBackupPage(context), about: createAboutPage(context),
   clinics: createClinicList(context), medicines: createMedicineList(context), doses: createDoseHistory(context),
   payees: createPayeeList(context), payKinds: createPayKindList(context), payments: createPayments(context),
 };
@@ -506,6 +512,7 @@ const NAV_ICON = { list: 'calendar', payments: 'wallet' };
 
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
+  theme: 'settings', voice: 'settings', backup: 'settings', about: 'settings',
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'board', flow: 'list', payCategory: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };

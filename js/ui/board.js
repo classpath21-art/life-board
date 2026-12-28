@@ -79,7 +79,7 @@ export function createBoard({ load, loadLastBackup, actions }) {
         h('p', {}, icon('save'), h('span', {}, lastBackup === null
           ? '아직 백업한 적이 없습니다. 브라우저 데이터를 지우면 일정도 사라집니다.'
           : `백업한 지 ${BACKUP_REMIND_DAYS}일이 넘었습니다. 마지막 백업: ${formatFullDate(lastBackup)}`)),
-        button('설정에서 백업하기', actions.settings))
+        button('백업하기', actions.backup))
       : null;
 
     // 지난 일정과 오늘 일정은 가장 위에 항상 펼쳐 둔다.
