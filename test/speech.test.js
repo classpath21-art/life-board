@@ -1,0 +1,136 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readSpeech } from '../js/rules/speech.js';
+
+// 2026-12-28은 월요일이다.
+const today = '2026-12-28';
+const data = {
+  clinics: [{ id: 'a', name: '예시의원' }, { id: 'b', name: '가짜 정형외과의원' }, { id: 'c', name: '샘플치과' }, { id: 'd', name: '예시삼일한의원' }],
+  payees: [{ id: 'p', name: '예시 관리비', kindId: 'care' }, { id: 'q', name: '예시도시가스', kindId: 'gas' }, { id: 'r', name: '가짜 보험', kindId: null }, { id: 's', name: '샘플 보험', kindId: null }],
+  payKinds: [{ id: 'care', name: '관리비' }, { id: 'gas', name: '가스비' }],
+};
+const read = (text, day = today) => readSpeech(text, data, day);
+const date = (text, day) => read(text, day).date;
+const time = (text) => read(text).time;
+const amount = (text) => read(text).amount;
+const repeat = (text) => read(text).repeat;
+
+test('방문을 한 문장으로 말하면 병원, 날짜, 시간, 반복을 찾는다', () => {
+  assert.deepEqual(read('다음 주 화요일 오후 2시 30분 예시의원 두 달에 한번'), {
+    type: 'visit', isMedicine: false, clinic: { id: 'a', isMany: false }, payee: { id: null, isMany: false },
+    date: '2027-01-05', weekdayDiffers: false, time: '14:30', timeGuessed: false, amount: null, repeat: { kind: 'everyNMonths', months: 2 },
+  });
+});
+
+test('납부를 한 문장으로 말하면 납부 대상, 금액, 납부기한을 찾는다', () => {
+  const result = read('관리비 31만 2500원 30일까지');
+  assert.deepEqual([result.type, result.payee.id, result.amount, result.date, result.time], ['payment', 'p', 312500, '2026-12-30', null]);
+});
+
+test('숫자와 한글로 온 날짜를 읽고, 연도와 달이 없으면 다가오는 날로 본다', () => {
+  for (const text of ['1월 15일', '일월 십오일', '일월십오일 오전 열 시', '2027년 1월 15일', '내년 1월 15일']) assert.equal(date(text), '2027-01-15', text);
+  assert.equal(date('유월 육일'), '2027-06-06');
+  assert.equal(date('시월 이십일일'), '2027-10-21');
+  assert.equal(date('십이월 삼십일일'), '2026-12-31');
+  assert.equal(date('28일까지'), '2026-12-28');
+  assert.equal(date('27일까지'), '2027-01-27');
+  assert.equal(date('이십칠일까지'), '2027-01-27');
+  assert.equal(date('31일', '2027-02-10'), '2027-03-31');
+  assert.equal(date('2월 29일'), '2028-02-29');
+  assert.equal(date('다음 달 5일'), '2027-01-05');
+  assert.equal(date('이번 달 말일까지'), '2026-12-31');
+  assert.equal(date('다음 달 말일'), '2027-01-31');
+  assert.equal(date('2월 30일'), null);
+  assert.equal(date('다음 달 31일', '2027-01-15'), null);
+  assert.equal(date('다음 주에 예시의원'), null);
+  assert.deepEqual([date('5일 화요일'), read('5일 수요일').weekdayDiffers], ['2027-01-05', true]);
+});
+
+test('요일과 며칠 뒤를 읽고 한 주는 월요일부터 센다', () => {
+  assert.equal(date('화요일'), '2026-12-29');
+  assert.equal(date('월요일'), '2026-12-28');
+  assert.equal(date('이번 주 일요일'), '2027-01-03');
+  assert.equal(date('다음 주 일요일'), '2027-01-10');
+  assert.equal(date('다음 주 월요일', '2027-01-03'), '2027-01-04');
+  assert.equal(date('다다음 주 금요일'), '2027-01-15');
+  assert.equal(date('내일'), '2026-12-29');
+  assert.equal(date('내일모레'), '2026-12-30');
+  assert.equal(date('3일 뒤'), '2026-12-31');
+  assert.equal(date('일주일 뒤'), '2027-01-04');
+  assert.equal(date('한 달 뒤'), '2027-01-28');
+});
+
+test('다녀왔다고 하면 지난날로 본다', () => {
+  assert.equal(date('12월 19일 예시의원 다녀왔어'), '2026-12-19');
+  assert.equal(date('어제 예시의원 다녀왔어'), '2026-12-27');
+  assert.equal(date('금요일에 예시의원 다녀왔어'), '2026-12-25');
+  assert.equal(date('지난주 금요일'), '2026-12-25');
+});
+
+test('날짜와 요일이 서로 다르면 알린다', () => {
+  assert.equal(read('1월 5일 화요일').weekdayDiffers, false);
+  assert.deepEqual([read('1월 5일 수요일').date, read('1월 5일 수요일').weekdayDiffers], ['2027-01-05', true]);
+});
+
+test('시간을 읽고 오전과 오후를 말하지 않은 1~6시는 오후로 짐작한다', () => {
+  assert.equal(time('오후 두 시 삼십 분'), '14:30');
+  assert.equal(time('오후 두시 반'), '14:30');
+  assert.equal(time('오전 10시'), '10:00');
+  assert.equal(time('오전 열한 시 오 분'), '11:05');
+  assert.equal(time('낮 12시'), '12:00');
+  assert.equal(time('오전 12시'), '00:00');
+  assert.equal(time('저녁 7시'), '19:00');
+  assert.equal(time('14시 20분'), '14:20');
+  assert.equal(time('오후 2:05'), '14:05');
+  assert.deepEqual([time('3시'), read('3시').timeGuessed], ['15:00', true]);
+  assert.deepEqual([time('9시'), read('9시').timeGuessed], ['09:00', false]);
+  assert.equal(time('예시의원'), null);
+  assert.equal(time('두 시간 걸림'), null);
+  assert.equal(time('25시'), null);
+});
+
+test('만 단위가 섞인 금액을 읽고 날짜와 섞지 않는다', () => {
+  for (const text of ['31만 2500원', '31만2,500원', '삼십일만 이천오백 원', '312,500원', '312500원', '31만 2천 5백원', '관리비 31만 2500']) assert.equal(amount(text), 312500, text);
+  assert.equal(amount('만 원'), 10000);
+  assert.equal(amount('오만원'), 50000);
+  assert.deepEqual([date('30일 3만원'), amount('30일 3만원')], ['2026-12-30', 30000]);
+  assert.deepEqual([date('이만 원 삼십일까지'), amount('이만 원 삼십일까지')], ['2026-12-30', 20000]);
+  assert.equal(amount('1월 5일 2시 예시의원'), null);
+  assert.equal(amount('전화 1234'), null);
+});
+
+test('반복을 읽고 앱에 없는 반복은 알린다', () => {
+  assert.deepEqual(repeat('두 달에 한 번'), { kind: 'everyNMonths', months: 2 });
+  assert.deepEqual(repeat('3개월마다'), { kind: 'everyNMonths', months: 3 });
+  assert.deepEqual(repeat('한 달에 한 번'), { kind: 'monthly' });
+  assert.deepEqual([repeat('매월 25일'), date('매월 25일')], [{ kind: 'monthly' }, '2027-01-25']);
+  assert.deepEqual([repeat('매주 목요일'), date('매주 목요일')], [{ kind: 'weekly' }, '2026-12-31']);
+  assert.deepEqual([repeat('목요일마다'), date('목요일마다')], [{ kind: 'weekly' }, '2026-12-31']);
+  assert.deepEqual(repeat('일 년에 한 번'), { kind: 'yearly' });
+  assert.deepEqual(repeat('2주마다'), { kind: 'unsupported' });
+  assert.equal(repeat('두 달 뒤'), null);
+});
+
+test('등록해 둔 이름을 띄어쓰기와 관계없이 찾고, 일부만 말해도 하나뿐이면 고른다', () => {
+  const clinic = (text) => read(text).clinic;
+  assert.equal(clinic('가짜정형외과 의원 예약').id, 'b');
+  assert.equal(clinic('정형외과에 예약').id, 'b');
+  assert.equal(clinic('샘플 치과').id, 'c');
+  assert.equal(clinic('없는병원 예약').id, null);
+  assert.equal(read('도시가스 3만원').payee.id, 'q');
+  assert.equal(read('가스비 3만원').payee.id, 'q');
+  assert.deepEqual(read('보험 3만원').payee, { id: null, isMany: true });
+});
+
+test('이름에 든 숫자를 날짜로 읽지 않는다', () => {
+  assert.deepEqual([read('예시삼일한의원 예약').clinic.id, date('예시삼일한의원 예약')], ['d', null]);
+});
+
+test('종류를 알 수 없으면 비우고, 약은 약이라고 알린다', () => {
+  assert.equal(read('내일 오후 2시').type, null);
+  assert.equal(read('없는병원 내일').type, 'visit');
+  assert.equal(read('재산세 5만원').type, 'payment');
+  assert.equal(read('혈압약 처방').isMedicine, true);
+  assert.equal(read('내일 예약').isMedicine, false);
+  assert.deepEqual([read('').type, read('').date], [null, null]);
+});
