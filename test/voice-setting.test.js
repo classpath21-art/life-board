@@ -10,7 +10,7 @@ function memory() {
   return { saved, store: createStore({ getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value), removeItem: (key) => saved.delete(key) }) };
 }
 
-test('한 번 눌러 말하기는 처음에 꺼져 있고, 켠 값만 켜진 것으로 본다', () => {
+test('구글 음성 인식은 처음에 꺼져 있고, 고른 값만 켜진 것으로 본다', () => {
   const { saved, store } = memory();
   assert.equal(store.loadDirectVoice(), false);
   assert.equal(store.saveDirectVoice(true).ok, true);

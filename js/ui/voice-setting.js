@@ -1,11 +1,11 @@
-// 설정의 한 번 눌러 말하기. 처음에는 꺼져 있고, 켤 때 목소리가 밖으로 간다는 것을 알리고 동의를 받는다.
+// 설정의 말로 등록에 쓸 음성 인식 방법. 처음에는 키보드 마이크이고, 구글을 고르면 목소리가 전송된다고 알리고 동의를 받는다.
 
 import { button, h } from './dom.js';
 import { canListen } from './listen.js';
 
-/** onChange(켤지)는 저장 결과를, 켜기를 그만두면 null을 돌려준다. */
+/** onChange(구글을 쓸지)는 저장 결과를, 고르기를 그만두면 null을 돌려준다. */
 export function createVoiceSetting({ loadDirectVoice, onChange }) {
-  const choices = [[false, '꺼짐'], [true, '켜짐']].map(([value, label]) => [value, button(label, () => save(value))]);
+  const choices = [[false, '키보드 마이크'], [true, '구글 음성 인식']].map(([value, label]) => [value, button(label, () => save(value))]);
   const note = h('p', { class: 'hint' });
   const error = h('p', { class: 'field-error', role: 'alert', hidden: true });
 
@@ -23,13 +23,13 @@ export function createVoiceSetting({ loadDirectVoice, onChange }) {
       element.setAttribute('aria-pressed', String(value === isOn));
       element.disabled = value && !canListen();
     }
-    if (!canListen()) note.textContent = '이 브라우저에서는 쓸 수 없습니다. 말로 등록은 키보드의 마이크로 합니다.';
-    else if (isOn) note.textContent = '말로 등록을 누르면 바로 듣습니다. 듣는 동안의 목소리는 음성 인식 서버(크롬은 구글)로 전송됩니다.';
-    else note.textContent = '말로 등록은 키보드의 마이크로 합니다. 켜면 한 번만 눌러 말할 수 있지만 목소리가 밖으로 전송됩니다.';
+    if (!canListen()) note.textContent = '이 브라우저에서는 구글 음성 인식을 쓸 수 없습니다. 말로 등록을 누른 뒤 키보드의 마이크를 누릅니다.';
+    else if (isOn) note.textContent = '말로 등록을 누르면 바로 듣습니다. 듣는 동안의 목소리가 구글 서버로 전송됩니다.';
+    else note.textContent = '말로 등록을 누른 뒤 키보드의 마이크를 한 번 더 누릅니다. 이 앱은 목소리를 보내지 않습니다.';
   }
 
   return {
-    element: h('div', {}, h('div', { class: 'choices theme-choices', role: 'group', 'aria-label': '한 번 눌러 말하기' }, choices.map(([, element]) => element)), note, error),
+    element: h('div', {}, h('div', { class: 'choices theme-choices', role: 'group', 'aria-label': '말로 등록의 음성 인식 방법' }, choices.map(([, element]) => element)), note, error),
     refresh,
   };
 }

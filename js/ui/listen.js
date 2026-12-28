@@ -1,5 +1,5 @@
-// 한 번 눌러 말하기. 마이크를 쓰고 목소리를 밖으로 보내는 유일한 파일이다.
-// 브라우저의 음성 인식을 쓰므로 목소리는 브라우저 회사의 서버(크롬은 구글)로 간다. 설정에서 동의하고 켰을 때만 부른다.
+// 말로 등록의 구글 음성 인식. 마이크를 쓰고 목소리를 밖으로 보내는 유일한 파일이다.
+// 브라우저의 음성 인식을 쓰므로 목소리는 브라우저 회사의 서버(크롬은 구글)로 간다. 설정에서 동의하고 골랐을 때만 부른다.
 
 const Recognition = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition;
 
@@ -23,47 +23,77 @@ export function cancelListening() {
 }
 
 /**
- * 한 문장을 듣는다. 말이 끝나면 저절로 멈춘다. onText(글자)는 듣는 동안 여러 번 부른다.
+ * 한 문장을 듣는다. 말이 끝나면 저절로 멈춘다. 얼마나 기다릴지는 브라우저가 정하므로, 말이 없으면 저절로 한 번 더 듣는다.
+ * onListening()은 마이크 허락을 받고 실제로 듣기 시작할 때마다, onRetry()는 한 번 더 듣기 전에, onText(글자)는 듣는 동안 여러 번 부른다.
  * onEnd(problem)는 끝나면 한 번 부른다. 잘 끝났거나 그만두었으면 problem이 null이다.
  * 돌려주는 함수를 부르면 그때까지 들은 말로 마친다.
  */
-export function listen({ onText, onEnd }) {
+export function listen({ onListening, onRetry, onText, onEnd }) {
   cancelListening();
-  const recognition = new Recognition();
-  Object.assign(recognition, { lang: 'ko-KR', continuous: false, interimResults: true, maxAlternatives: 1 });
+  let recognition = null;
   let heard = '';
-  let problem = null;
+  let isListening = false;
+  let isStopped = false;
+  let hasRetried = false;
   let isDone = false;
   const current = {
     cancel() {
-      finish();
+      finish(null);
       recognition.abort();
     },
   };
 
-  function finish() {
+  function finish(problem) {
     if (isDone) return;
     isDone = true;
     if (session === current) session = null;
     onEnd(problem);
   }
 
-  recognition.onresult = (event) => {
-    if (isDone) return;
-    heard = [...event.results].map((result) => result[0].transcript.trim()).filter(Boolean).join(' ');
-    onText(heard);
-  };
-  recognition.onerror = (event) => { if (event.error !== 'aborted') problem = PROBLEMS[event.error] ?? UNKNOWN_PROBLEM; };
-  recognition.onend = () => {
-    if (heard === '') problem ??= PROBLEMS['no-speech'];
-    finish();
-  };
-  session = current;
-  try {
-    recognition.start();
-  } catch {
-    problem = UNKNOWN_PROBLEM;
-    finish();
+  function begin() {
+    let error = null;
+    isListening = false;
+    recognition = new Recognition();
+    Object.assign(recognition, { lang: 'ko-KR', continuous: false, interimResults: true, maxAlternatives: 1 });
+    recognition.onstart = () => {
+      if (isDone) return;
+      isListening = true;
+      onListening();
+    };
+    recognition.onresult = (event) => {
+      if (isDone) return;
+      heard = [...event.results].map((result) => result[0].transcript.trim()).filter(Boolean).join(' ');
+      onText(heard);
+    };
+    recognition.onerror = (event) => { error = event.error; };
+    recognition.onend = () => {
+      if (isDone) return;
+      const isSilent = heard === '' && (error === null || error === 'no-speech');
+      if (isSilent && isListening && !isStopped && !hasRetried) {
+        hasRetried = true;
+        onRetry();
+        begin();
+        return;
+      }
+      if (isSilent) finish(PROBLEMS['no-speech']);
+      else finish(error === null || error === 'no-speech' ? null : PROBLEMS[error] ?? UNKNOWN_PROBLEM);
+    };
+    try {
+      recognition.start();
+    } catch {
+      finish(UNKNOWN_PROBLEM);
+    }
   }
-  return () => recognition.stop();
+
+  session = current;
+  begin();
+  return () => {
+    // 아직 듣기 전이면 들은 말이 없으므로 바로 그만둔다.
+    if (!isListening) {
+      current.cancel();
+      return;
+    }
+    isStopped = true;
+    recognition.stop();
+  };
 }

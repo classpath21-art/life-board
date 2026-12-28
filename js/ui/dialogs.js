@@ -243,13 +243,13 @@ export const askNewPayKind = (onSave) => askNew('납부 종류', createPayKindFo
 /** context는 createPayeeForm에 넘길 { loadData, onAddKind }다. */
 export const askNewPayee = (context, onSave) => askNew('납부 대상', (options) => createPayeeForm({ ...options, ...context, withPayment: false }), onSave);
 
-/** 목소리가 밖으로 가므로 켜기 전에 동의를 받는다. */
+/** 목소리가 구글 서버로 가므로 쓰기 전에 동의를 받는다. */
 export function confirmDirectVoice() {
-  return confirm('한 번 눌러 말하기를 켤까요?', [
-    '켜면 말한 목소리가 음성 인식 서버(크롬은 구글)로 전송됩니다. 말한 병원 이름과 금액, 주위의 말소리도 들어갈 수 있습니다.',
+  return confirm('구글 음성 인식을 사용할까요?', [
+    '말한 목소리가 구글 서버로 전송됩니다. 말한 병원 이름과 금액, 주위의 말소리도 들어갈 수 있습니다. 크롬이 아닌 브라우저는 다른 회사의 서버로 보낼 수 있습니다.',
     '말로 등록을 누르고 듣는 동안에만 보냅니다. 저장된 일정, 약, 메모는 보내지 않습니다. 보낸 목소리를 얼마나 보관하는지는 이 앱이 정할 수 없습니다.',
-    '처음 말할 때 마이크 사용을 허락할지 묻습니다. 언제든 여기에서 끌 수 있습니다.',
-  ], '동의하고 켜기', { danger: false });
+    '처음 말할 때 크롬이 마이크 사용을 묻습니다. "이번에만 허용"을 고르면 앱을 닫을 때까지 다시 묻지 않을 수 있습니다. 언제든 여기에서 키보드 마이크로 바꿀 수 있습니다.',
+  ], '동의하고 사용', { danger: false });
 }
 
 export function confirmBackup() {

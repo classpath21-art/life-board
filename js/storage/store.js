@@ -127,7 +127,7 @@ export function createStore(backend = browserBackend) {
     }
   }
 
-  /** 직전 저장본과 마지막 백업일까지 모두 지운다. 손상된 데이터도 지운다. 한 번 눌러 말하기의 동의도 지우고 화면 밝기는 남긴다. */
+  /** 직전 저장본과 마지막 백업일까지 모두 지운다. 손상된 데이터도 지운다. 구글 음성 인식의 동의도 지우고 화면 밝기는 남긴다. */
   function clearAll() {
     try {
       // 중간에 실패해도 지금 저장본이 남도록 마지막에 지운다.
@@ -178,7 +178,7 @@ export function createStore(backend = browserBackend) {
     }
   }
 
-  /** 한 번 눌러 말하기에 동의하고 켰는지. 없거나 읽을 수 없으면 꺼진 것이다. */
+  /** 구글 음성 인식에 동의하고 골랐는지. 없거나 읽을 수 없으면 고르지 않은 것이다. */
   function loadDirectVoice() {
     try {
       return backend.getItem(DIRECT_VOICE_KEY) === 'on';
@@ -193,7 +193,7 @@ export function createStore(backend = browserBackend) {
       else backend.removeItem(DIRECT_VOICE_KEY);
       return { ok: true };
     } catch {
-      return failure('write-failed', '한 번 눌러 말하기 설정을 저장하지 못했습니다.');
+      return failure('write-failed', '음성 인식 방법을 저장하지 못했습니다.');
     }
   }
 

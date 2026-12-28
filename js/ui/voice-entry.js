@@ -1,4 +1,4 @@
-// 말로 등록. 음성을 글자로 바꾸는 일은 휴대폰 키보드의 마이크가 한다. 설정에서 한 번 눌러 말하기를 켰으면 listen.js로 바로 듣는다. 앱은 글자에서 값을 찾아 칸에 넣기만 하고, 글자는 저장하지 않는다.
+// 말로 등록. 음성을 글자로 바꾸는 일은 휴대폰 키보드의 마이크가 한다. 설정에서 구글 음성 인식을 골랐으면 listen.js로 바로 듣는다. 앱은 글자에서 값을 찾아 칸에 넣기만 하고, 글자는 저장하지 않는다.
 
 import { findEntry } from '../rules/catalog.js';
 import { todayLocal } from '../rules/dates.js';
@@ -58,6 +58,7 @@ function describe(speech, type, data) {
 /** onToggle(열렸는지)은 열거나 닫을 때 부른다. onFill({ type, values, missing, notes })은 찾은 값을 등록 칸에 넣는다. */
 export function createVoiceEntry({ loadData, loadDirectVoice, onToggle, onFill }) {
   const text = createField('voice-text', '여기에 말하세요', h('textarea', { rows: '3', autocomplete: 'off' }));
+  const textLabel = text.element.querySelector('label');
   const examples = h('p', { class: 'hint' }, `예: ${EXAMPLES.map((example) => `"${example}"`).join(', ')}`);
   const status = h('p', { class: 'hint', role: 'status' });
   const results = h('div', { class: 'voice-results' });
@@ -83,7 +84,7 @@ export function createVoiceEntry({ loadData, loadDirectVoice, onToggle, onFill }
 
   // 바로 듣는다. 듣는 동안에는 글자만 보여주고 끝난 뒤에 값을 찾는다.
   function start() {
-    // 연 뒤에 설정에서 껐으면 듣지 않는다.
+    // 연 뒤에 설정에서 바꿨으면 듣지 않는다.
     if (!loadDirectVoice()) {
       useKeyboard();
       return;
@@ -92,11 +93,19 @@ export function createVoiceEntry({ loadData, loadDirectVoice, onToggle, onFill }
     text.control.value = '';
     update();
     guide.hidden = true;
-    listening.textContent = '듣고 있습니다. 말하세요. 목소리는 음성 인식 서버(크롬은 구글)로 전송됩니다.';
+    listening.textContent = '마이크를 준비하고 있습니다. 허용할지 물으면 골라 주세요.';
     listenLabel.textContent = '그만 듣기';
     direct.classList.add('is-listening');
     let isEnded = false;
+    let isRetry = false;
     const finish = listen({
+      onListening() {
+        listening.textContent = `${isRetry ? '들린 말이 없어 한 번 더 듣습니다. ' : ''}지금 말하세요. 몇 초 동안 말이 없으면 저절로 멈춥니다. 목소리는 구글 서버로 전송됩니다.`;
+      },
+      onRetry() {
+        isRetry = true;
+        listening.textContent = '들린 말이 없어 한 번 더 듣습니다. 잠시만 기다려 주세요.';
+      },
       onText: (heard) => { text.control.value = heard; },
       onEnd(problem) {
         isEnded = true;
@@ -113,6 +122,7 @@ export function createVoiceEntry({ loadData, loadDirectVoice, onToggle, onFill }
 
   function useKeyboard() {
     direct.hidden = true;
+    textLabel.textContent = '여기에 말하세요';
     guide.hidden = text.control.value.trim() !== '';
     text.control.focus();
   }
@@ -146,6 +156,7 @@ export function createVoiceEntry({ loadData, loadDirectVoice, onToggle, onFill }
         found.map(([label, value]) => h('li', {}, labeled(label, value))),
         [...Object.values(missing), ...notes].map((message) => h('li', { class: 'voice-check' }, `확인: ${message}`))),
       button('칸에 넣기', () => {
+        text.control.blur(); // 열려 있던 키보드를 닫는다.
         toggle(false);
         onFill({ type, values, missing, notes });
       }, { class: 'primary wide', disabled: found.length === 0 }));
@@ -168,7 +179,10 @@ export function createVoiceEntry({ loadData, loadDirectVoice, onToggle, onFill }
     if (shown) {
       direct.hidden = !(loadDirectVoice() && canListen());
       if (direct.hidden) useKeyboard();
-      else start();
+      else {
+        textLabel.textContent = '알아들은 말';
+        start();
+      }
       return;
     }
     if (stop) cancelListening();

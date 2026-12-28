@@ -1,4 +1,4 @@
-// 설정 화면: 관리(병원, 약, 납부 대상), 복용, 화면 밝기, 한 번 눌러 말하기, 데이터(백업과 복원, 전체 삭제), 안내.
+// 설정 화면: 관리(병원, 약, 납부 대상), 복용, 화면 밝기, 음성 인식 방법, 데이터(백업과 복원, 전체 삭제), 안내.
 
 import { button, h } from './dom.js';
 import { formatFullDate } from './format.js';
@@ -53,7 +53,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadDirectVoic
         row('clock', 'noon', '복용 시간 정하기', '아침, 점심, 저녁, 자기 전', actions.doseTimes),
         row('calendar', 'bedtime', '복용 기록 보기', '최근 7일', actions.doses)),
       section('화면 밝기', h('div', { class: 'sheet-body' }, theme.element)),
-      section('한 번 눌러 말하기', h('div', { class: 'sheet-body' }, voice.element)),
+      section('말로 등록: 음성 인식 방법', h('div', { class: 'sheet-body' }, voice.element)),
       section('데이터',
         exportButton,
         row('restore', 'visit', '백업 파일에서 복원', '지금 내용을 파일의 내용으로 모두 바꿉니다', () => picker.click()),
