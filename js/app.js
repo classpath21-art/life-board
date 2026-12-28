@@ -203,7 +203,7 @@ const actions = {
     if (result.ok) applyTheme(themeAt(theme, timeLocal()));
     return result;
   },
-  /** 켤 때는 동의를 받는다. 그만두면 null을 돌려준다. */
+  /** 구글 음성 인식을 고를 때는 동의를 받는다. 그만두면 null을 돌려준다. */
   async changeDirectVoice(isOn) {
     if (isOn && !await confirmDirectVoice()) return null;
     return store.saveDirectVoice(isOn);
