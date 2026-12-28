@@ -529,6 +529,21 @@ summary { padding-block: 0.75rem; min-height: 3rem; color: var(--accent); font-w
 .pay-chart.is-split.has-picked g:not(.picked) { opacity: 0.55; }
 .series-name { display: flex; flex: 1 1 60%; align-items: baseline; gap: 0.5rem; }
 .series-name::before { content: ""; flex: none; width: 0.875rem; height: 0.875rem; border-radius: 0.25rem; background: var(--series); }
+.pay-chart-detail.is-brief .pay-line + .pay-line { display: none; }
+/* 비교. 앞의 막대는 흐리게, 지금 막대는 그대로 위아래로 놓는다. */
+.month-compare .choices { margin: 0.5rem 0 0; background: var(--bg); }
+.month-compare { margin-bottom: 0.5rem; }
+.pairs { display: grid; gap: 0.75rem; margin-top: 0.75rem; }
+.pair-line { display: grid; grid-template-columns: 3.75rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; }
+.pair-line > span { white-space: nowrap; }
+.pair-amount { min-width: 6.25rem; text-align: right; }
+.pair-bar { display: block; width: 100%; height: 0.75rem; }
+.pair-bar.is-before { opacity: 0.5; }
+.year-shown { display: grid; }
+.sheet .year-shown > * { margin: 0; }
+.sheet .year-shown > .year-compare { margin-top: 0.5rem; }
+.year-compare p { margin: 0; }
+.year-toggle { margin-block: 0.75rem 0; }
 .pay-chart-detail strong { color: var(--text); }
 .pay-chart-detail .pay-line { flex-wrap: nowrap; }
 .pay-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 0.75rem; }

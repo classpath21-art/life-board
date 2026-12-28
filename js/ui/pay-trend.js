@@ -5,6 +5,7 @@ import { todayLocal } from '../rules/dates.js';
 import { kindTrend } from '../rules/paystats.js';
 import { button, h } from './dom.js';
 import { formatMoney, formatMonth } from './format.js';
+import { monthBelow } from './pay-compare.js';
 import { createFolds, formatRange, yearChart } from './paystats.js';
 import { storageProblem } from './problem.js';
 
@@ -27,9 +28,10 @@ function yearChangeFact({ month, before, state, change }, today) {
 export function createPayTrend({ load, actions }, { period, kindId }) {
   const element = h('div', { class: 'narrow' });
   const { payeeFold } = createFolds();
+  const compareView = { mode: 'none' };
 
   function content(data, today) {
-    const { months, total, left, missing, average, averageMonths, most, least, yearChange, payees } = kindTrend(data, kindId, period, today);
+    const { months, total, left, missing, average, averageMonths, most, least, yearChange, split, payees } = kindTrend(data, kindId, period, today);
     if (payees.length === 0) return [h('p', { class: 'none' }, '이 12개월의 납부가 없습니다.')];
     const facts = [
       average !== null ? fact(`한 달 평균 (${averageMonths}개월 기준)`, strong(formatMoney(average))) : null,
@@ -44,7 +46,7 @@ export function createPayTrend({ load, actions }, { period, kindId }) {
         h('p', { class: 'pay-total' }, formatMoney(total)),
         left > 0 ? h('p', {}, `납부할 금액 ${formatMoney(left)} 포함`) : null,
         missing > 0 ? h('p', {}, `금액을 적지 않은 납부 ${missing}건은 넣지 않았습니다.`) : null,
-        yearChart(months),
+        yearChart(months, { below: monthBelow(split, today, compareView, { named: false, onFill: actions.payees }) }),
         h('p', { class: 'pay-legend' }, h('span', { class: 'key-paid' }, '지출 금액'), left > 0 ? h('span', { class: 'key-left' }, '납부할 금액') : null)),
       facts.length > 0 ? h('section', { class: 'group' },
         h('h2', { class: 'section-title' }, '한눈에'),

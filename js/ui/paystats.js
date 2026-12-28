@@ -28,7 +28,13 @@ export function partName({ key, category, kind, hidden, others = 0 }) {
 }
 
 // 큰 순서로 다섯째부터는 그래프에서 하나로 모으므로 모두 같은 색이다.
-const seriesClass = (index) => `series-${Math.min(index, 4)}`;
+export const seriesClass = (index) => `series-${Math.min(index, 4)}`;
+
+/** 기록이 없는 것과 금액을 적지 않은 것을 0원과 나누어 쓴다. */
+export function amountText({ paid, left, count, missing }, none) {
+  if (count === 0) return none;
+  return missing > 0 && paid + left === 0 ? '금액 미입력' : formatMoney(paid + left);
+}
 
 /** part가 all에서 차지하는 만큼 채운 가로 막대. series는 그래프의 몫과 같은 색을 쓸 때의 차례다. */
 export function bar(part, all, series = null) {
@@ -46,8 +52,9 @@ export function bar(part, all, series = null) {
  *
  * split은 { parts, months }로, 막대를 몫마다 다른 색으로 쌓고 고른 달의 몫을 이름과 금액으로도 쓴다. 이 글이 색의 이름표다.
  * picked는 처음에 고를 달의 차례, onPick은 달을 고를 때마다 부른다.
+ * below는 { element, show(index, detail) }로, 고른 달의 아래에 놓고 달을 고를 때마다 부른다.
  */
-export function yearChart(months, { split = null, picked: start = null, onPick = () => {} } = {}) {
+export function yearChart(months, { split = null, picked: start = null, onPick = () => {}, below = null } = {}) {
   const max = Math.max(...months.map(({ paid, left }) => paid + left), 1);
   const monthNumber = (index) => Number(months[index].month.slice(5));
   const isOneYear = months[0].month.slice(0, 4) === months[11].month.slice(0, 4);
@@ -88,12 +95,6 @@ export function yearChart(months, { split = null, picked: start = null, onPick =
     value.textContent = formatMoney(paid + left);
   }
 
-  // 기록이 없는 것과 금액을 적지 않은 것을 0원과 나누어 쓴다.
-  function amountText({ paid, left, count, missing }, none) {
-    if (count === 0) return none;
-    return missing > 0 && paid + left === 0 ? '금액 미입력' : formatMoney(paid + left);
-  }
-
   function partLine(part, { paid, left, count, missing }, slot) {
     let note = '';
     if (left > 0) note = paid > 0 ? ` (납부할 금액 ${formatMoney(left)} 포함)` : ' (납부할 금액)';
@@ -104,6 +105,7 @@ export function yearChart(months, { split = null, picked: start = null, onPick =
     if (index === picked) return;
     picked = index;
     onPick(index);
+    below?.show(index, detail);
     showValue(index);
     [columns, names].forEach((group) => group.forEach((element, at) => element.classList.toggle('picked', at === index)));
     chart.classList.add('has-picked');
@@ -138,7 +140,7 @@ export function yearChart(months, { split = null, picked: start = null, onPick =
   const lastPaid = months.findLastIndex(({ paid }) => paid > 0);
   pick(start ?? (lastPaid >= 0 ? lastPaid : Math.max(months.findIndex(({ left }) => left > 0), 0)));
   const hasLeft = split !== null && months.some(({ left }) => left > 0);
-  return [chart, detail,
+  return [chart, detail, below?.element ?? null,
     hasLeft ? h('p', { class: 'pay-legend' }, h('span', { class: 'key-empty' }, '속이 빈 막대는 납부할 금액')) : null,
     h('p', { class: 'hint' }, '다른 막대를 누르면 그 달의 금액이 나옵니다.')];
 }

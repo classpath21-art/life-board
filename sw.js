@@ -69,6 +69,7 @@ const FILES = [
   './js/ui/payments.js',
   './js/ui/paystats.js',
   './js/ui/pay-category.js',
+  './js/ui/pay-compare.js',
   './js/ui/pay-trend.js',
   './js/ui/period.js',
   './js/ui/photo.js',

@@ -6,13 +6,14 @@ import { addMonths, todayLocal } from '../rules/dates.js';
 import { hasCost, visitCost } from '../rules/medical.js';
 import { isHidden, itemTitle } from '../rules/names.js';
 import { monthOf, monthPayments } from '../rules/payments.js';
-import { yearPayments, yearSplit, yearTotals } from '../rules/paystats.js';
+import { yearCompare, yearPayments, yearSplit, yearTotals } from '../rules/paystats.js';
 import { statusTag } from './card.js';
 import { button, h } from './dom.js';
 import { METHOD_LABEL, formatAmount, formatDate, formatMoney, formatRelative, formatVisitCost } from './format.js';
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
-import { bar, formatPeriod, rankSection, yearChart } from './paystats.js';
+import { changeLine, monthBelow, pairBars } from './pay-compare.js';
+import { amountText, bar, formatPeriod, rankSection, yearChart } from './paystats.js';
 import { storageProblem } from './problem.js';
 
 const GROUPS = [['check', '확인 필요'], ['planned', '납부 예정'], ['done', '납부 완료'], ['skipped', '건너뜀']];
@@ -56,6 +57,8 @@ export function createPayments({ load, actions }) {
   let shown = null; // 보고 있는 달. null이면 이번 달이고, 달이 바뀌면 따라간다. 연별은 이 달의 해를 보여준다.
   let byYear = false;
   let rankView = { by: 'kind', all: false };
+  let compareView = { mode: 'none' };
+  let yearOpen = false;
   const element = h('div', { class: 'narrow' });
 
   function move(month) {
@@ -102,26 +105,53 @@ export function createPayments({ load, actions }) {
     else actions.payCategory(period, category);
   }
 
-  // 해마다의 합계. 기록한 달 수가 달라 늘고 준 것은 알리지 않는다. 견줄 해가 없으면 보여주지 않는다.
-  function yearList(data, year) {
-    const years = yearTotals(data.items);
-    if (years.length < 2) return null;
-    const max = Math.max(...years.map(({ paid }) => paid));
-    return h('section', { class: 'group' },
+  // 보는 해를 지난해와 견준 부분. 지난해 기록이 있으면 몫마다의 막대를 펼친다.
+  function yearComparison(data, year, today, redraw) {
+    const result = yearCompare(data, year, today, rankView.by);
+    if (!result) return [];
+    const { until, now, old, state, rows } = result;
+    const name = `${Number(result.before)}년`;
+    const range = until === 1 ? '1월' : `1~${until}월`;
+    if (state === 'none') return [changeLine(result, name)];
+    const toggle = button(yearOpen ? '접기' : `${rankView.by === 'kind' ? '종류' : '분류'}마다 비교`, () => {
+      yearOpen = !yearOpen;
+      redraw();
+    }, { class: 'month-now year-toggle', 'aria-expanded': String(yearOpen) });
+    const line = (label, sum, note = '') => h('p', { class: 'pay-line' }, h('span', {}, `${until < 12 ? `${label} ${range}` : label}${note}`), h('span', { class: 'pay-amount' }, amountText(sum, '없음')));
+    return [
+      // 위의 지출 금액과 다르면 비교에 쓴 금액도 적어 차이가 맞아 보이게 한다.
+      until < 12 || now.left > 0 ? line(`${Number(year)}년`, now, now.left > 0 ? ' (납부할 금액 포함)' : '') : null,
+      line(name, old),
+      changeLine(result, name),
+      toggle,
+      yearOpen ? pairBars(rows, [name, `${Number(year)}년`]) : null,
+    ];
+  }
+
+  // 해마다의 합계. 보는 해는 지난해와 견주고, 다른 해를 누르면 그 해로 간다.
+  function yearList(data, year, today, redraw) {
+    const totals = yearTotals(data.items);
+    // 보는 해에 아직 낸 것이 없어도 견줄 수 있게 넣는다.
+    const years = totals.some((entry) => entry.year === year) ? totals
+      : [...totals, { year, paid: 0, paidMonths: 0, average: 0 }].sort((a, b) => (a.year < b.year ? 1 : -1));
+    const max = Math.max(...years.map(({ paid }) => paid), 1);
+    return [
       h('h2', { class: 'section-title' }, '해마다'),
       h('div', { class: 'sheet' }, years.map((entry) => {
-        const isShown = entry.year === year;
-        const text = h('span', { class: 'row-text' },
+        const text = [
           h('span', { class: 'pay-line' }, h('strong', {}, `${Number(entry.year)}년`), h('strong', { class: 'pay-amount' }, formatMoney(entry.paid))),
           bar(entry.paid, max),
-          h('span', { class: 'row-note' }, `월평균 ${formatMoney(entry.average)} · 지출한 ${entry.paidMonths}개월`),
-          isShown ? h('span', { class: 'row-note' }, '지금 보는 해') : null);
-        return isShown ? h('div', { class: 'row' }, text) : button([text, icon('next', 'row-mark')], () => {
+          h('span', { class: 'row-note' }, entry.paidMonths > 0 ? `월평균 ${formatMoney(entry.average)} · 지출한 ${entry.paidMonths}개월` : '아직 낸 것이 없음')];
+        if (entry.year === year) return h('div', { class: 'sheet-body year-shown' }, text, h('span', { class: 'row-note' }, '지금 보는 해'), h('div', { class: 'year-compare' }, yearComparison(data, year, today, redraw)));
+        const change = yearCompare(data, entry.year, today, rankView.by);
+        return button([
+          h('span', { class: 'row-text' }, text, change && change.state !== 'none' ? changeLine(change, `${Number(change.before)}년`, 'span') : null),
+          icon('next', 'row-mark')], () => {
           move(`${entry.year}-${(shown ?? monthOf(todayLocal())).slice(5)}`);
           window.scrollTo(0, 0);
           element.querySelector('h1').focus({ preventScroll: true });
         }, { class: 'row' });
-      })));
+      }))];
   }
 
   function yearContent(data, year, today) {
@@ -133,9 +163,15 @@ export function createPayments({ load, actions }) {
     let picked = null;
     function drawChart() {
       const split = yearSplit(data, year, today, rankView.by);
-      chart.replaceChildren(...yearChart(split.months, { split, picked, onPick: (index) => { picked = index; } }).filter(Boolean));
+      chart.replaceChildren(...yearChart(split.months, { split, picked, onPick: (index) => { picked = index; }, below: monthBelow(split, today, compareView, { onFill: actions.payees }) }).filter(Boolean));
     }
     if (filled.length > 0) drawChart();
+    const yearGroup = h('section', { class: 'group', 'aria-label': '해마다' });
+    const drawYears = () => yearGroup.replaceChildren(...yearList(data, year, today, () => {
+      drawYears();
+      yearGroup.querySelector('.year-toggle').focus();
+    }));
+    drawYears();
     return [
       h('section', { class: 'sheet pay-year', 'aria-label': '합계' },
         h('p', {}, year === today.slice(0, 4) ? '올해 지출 금액' : '지출 금액'),
@@ -144,7 +180,7 @@ export function createPayments({ load, actions }) {
         left > 0 ? h('p', {}, `납부할 금액 ${formatMoney(left)}`) : null,
         missingNote(missing),
         filled.length > 0 ? chart : null),
-      rankSection(data, year, today, rankView, { onOpen: (rank) => openRank(year, rank), onFill: actions.payees, onMode: drawChart }),
+      rankSection(data, year, today, rankView, { onOpen: (rank) => openRank(year, rank), onFill: actions.payees, onMode: () => { drawChart(); drawYears(); } }),
       filled.length > 0 ? h('section', { class: 'group' },
         h('h2', { class: 'section-title' }, '달마다'),
         h('div', { class: 'sheet' }, filled.map((month) => button([
@@ -157,7 +193,7 @@ export function createPayments({ load, actions }) {
           window.scrollTo(0, 0);
           element.querySelector('h1').focus({ preventScroll: true });
         }, { class: 'row' })))) : null,
-      yearList(data, year),
+      yearGroup,
     ];
   }
 
@@ -197,5 +233,5 @@ export function createPayments({ load, actions }) {
       ].filter(Boolean));
   }
 
-  return { element, refresh, reset() { shown = null; byYear = false; rankView = { by: 'kind', all: false }; } };
+  return { element, refresh, reset() { shown = null; byYear = false; rankView = { by: 'kind', all: false }; compareView = { mode: 'none' }; yearOpen = false; } };
 }
