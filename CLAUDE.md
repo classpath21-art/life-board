@@ -26,7 +26,7 @@ Node 22 이상. 설치할 것은 없다. PR을 만들기 전에 모두 통과해
 - `js/rules/pastpayments.js` 지난 납부 한꺼번에 넣기
 - `js/rules/bill.js` 고지서 글자에서 금액과 납부기한 찾기
 - `js/rules/speech.js` 말한 글자에서 종류, 병원, 납부 대상, 날짜, 시간, 금액, 반복 찾기
-- `js/rules/paystats.js` 연별 합계, 분류·종류·납부 대상별 지출 금액, 종류 하나의 12개월, 해마다의 합계
+- `js/rules/paystats.js` 연별 합계, 종류·분류별 금액이 큰 순서와 달마다의 몫, 종류 하나와 분류 하나의 12개월, 해마다의 합계
 - `js/rules/words.js` 낱말 뒤의 조사
 - `js/rules/names.js` 일정에 보일 이름과 이름 숨기기
 - `js/rules/form.js` 입력칸 검사와 오류 설명
@@ -36,7 +36,7 @@ Node 22 이상. 설치할 것은 없다. PR을 만들기 전에 모두 통과해
 - `js/rules/backup.js` 백업 파일 검사, 백업 안내 기준
 - `js/storage/store.js` 저장, 읽기, 복구. 저장 방식을 아는 유일한 파일
 - `js/app.js` 화면 전환, 동작 연결
-- `js/ui/` 화면. `board` 현황판, `flow` 일정의 흐름(SVG 그래프), `list` 일정의 목록, `schedule-tabs` 두 화면의 제목과 바꾸는 버튼, `icon` 모든 아이콘, `kind` 종류별 색과 아이콘, `theme` 화면 밝기 적용과 고르기, `form` 등록·수정, `backup-folder` 고른 폴더에 백업 저장, `bill-paste` 고지서 글자로 채우기, `voice-entry` 말로 등록, `listen` 말로 등록의 구글 음성 인식(목소리를 밖으로 보내는 유일한 파일), `voice-setting` 음성 인식 방법 고르기, `row` 그림과 제목이 있는 한 줄 버튼, `help` 사용 방법(기능을 바꾸면 답도 고친다), `settings` 설정 목록, `settings-pages` 화면 밝기·말로 등록·백업과 복원·알아 두세요 화면, `dialogs` 확인·다음 일정 창, `period` 약 처방 기간 입력, `catalog`·`entry-form` 병원·약·납부 대상 관리의 공통 틀, `payees`·`payee-form` 납부 대상과 종류 관리, `past-payments` 지난 납부 넣기, `payments` 월별·연별 지출, `paystats` 지출 그래프와 분류별 합계, `pay-trend` 종류 하나의 12개월, `clinics`·`clinic-form` 병원 관리, `medicines`·`medicine-form` 약 관리, `doses` 오늘 복용과 복용 기록, `look` 약 모양과 색의 그림과 고르기, `photo` 약 사진 줄이기·그리기·고르기, `dose-times` 복용 시간과 먹는 때 고르기, `schedule` 먹는 간격 고르기
+- `js/ui/` 화면. `board` 현황판, `flow` 일정의 흐름(SVG 그래프), `list` 일정의 목록, `schedule-tabs` 두 화면의 제목과 바꾸는 버튼, `icon` 모든 아이콘, `kind` 종류별 색과 아이콘, `theme` 화면 밝기 적용과 고르기, `form` 등록·수정, `backup-folder` 고른 폴더에 백업 저장, `bill-paste` 고지서 글자로 채우기, `voice-entry` 말로 등록, `listen` 말로 등록의 구글 음성 인식(목소리를 밖으로 보내는 유일한 파일), `voice-setting` 음성 인식 방법 고르기, `row` 그림과 제목이 있는 한 줄 버튼, `help` 사용 방법(기능을 바꾸면 답도 고친다), `settings` 설정 목록, `settings-pages` 화면 밝기·말로 등록·백업과 복원·알아 두세요 화면, `dialogs` 확인·다음 일정 창, `period` 약 처방 기간 입력, `catalog`·`entry-form` 병원·약·납부 대상 관리의 공통 틀, `payees`·`payee-form` 납부 대상과 종류 관리, `past-payments` 지난 납부 넣기, `payments` 월별·연별 지출, `paystats` 지출 그래프와 금액이 큰 순서, `pay-category` 분류 하나의 12개월, `pay-trend` 종류 하나의 12개월, `clinics`·`clinic-form` 병원 관리, `medicines`·`medicine-form` 약 관리, `doses` 오늘 복용과 복용 기록, `look` 약 모양과 색의 그림과 고르기, `photo` 약 사진 줄이기·그리기·고르기, `dose-times` 복용 시간과 먹는 때 고르기, `schedule` 먹는 간격 고르기
 - `index.html`, `css/style.css`
 - `manifest.webmanifest`, `icons/` 홈 화면 추가. PNG는 `icon.svg`를 그대로 옮긴 것이다.
 - `sw.js` 오프라인 실행. 앱 파일을 더하거나 지우면 `FILES` 목록도 고친다(시험이 확인한다).

@@ -5,14 +5,8 @@ import { todayLocal } from '../rules/dates.js';
 import { kindTrend } from '../rules/paystats.js';
 import { button, h } from './dom.js';
 import { formatMoney, formatMonth } from './format.js';
-import { createFolds, yearChart } from './paystats.js';
+import { createFolds, formatRange, yearChart } from './paystats.js';
 import { storageProblem } from './problem.js';
-
-// 한 해 안이면 해를 한 번만 쓴다.
-function formatRange(first, last) {
-  const end = first.slice(0, 4) === last.slice(0, 4) ? `${Number(last.slice(5))}월` : formatMonth(last);
-  return `${formatMonth(first)} ~ ${end}`;
-}
 
 const fact = (label, value) => h('p', { class: 'pay-line' }, h('span', {}, label), value);
 const strong = (text, name = '') => h('strong', { class: `pay-amount ${name}` }, text);
@@ -78,7 +72,7 @@ export function createPayTrend({ load, actions }, { period, kindId }) {
       return;
     }
     const { months } = kindTrend(result.data, kindId, period, today);
-    element.replaceChildren(header(kind.name), h('p', { class: 'pay-period' }, formatRange(months[0].month, months[11].month)), back, ...content(result.data, today));
+    element.replaceChildren(header(kind.name), h('p', { class: 'pay-period' }, formatRange(months)), back, ...content(result.data, today));
   }
 
   return { element, refresh };

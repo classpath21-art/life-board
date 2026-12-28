@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createItem, emptyData, validateData } from '../js/rules/items.js';
-import { kindTrend, paidByCategory, rankSpending, yearPayments, yearTotals } from '../js/rules/paystats.js';
+import { categoryTrend, kindTrend, rankSpending, yearPayments, yearSplit, yearTotals } from '../js/rules/paystats.js';
 import { parseForm } from '../js/rules/form.js';
 import { groupDigits } from '../js/ui/format.js';
 
@@ -30,26 +30,41 @@ test('한 해의 지출 금액과 납부할 금액을 납부기한의 달로 나
   assert.deepEqual([yearPayments([], '2027').average, yearPayments([], '2027').count], [0, 0]);
 });
 
-test('지출 금액을 분류, 종류, 납부 대상으로 묶어 많이 낸 순서로 보여준다', () => {
-  const groups = paidByCategory(data, '2027');
-  assert.deepEqual(groups.map(({ category, total }) => [category, total]), [['insurance', 5000], ['housing', 1420], [null, 7]]);
-  assert.equal(groups.reduce((sum, { total }) => sum + total, 0), yearPayments(data.items, '2027').paid);
-  const housing = groups[1].kinds;
-  assert.deepEqual(housing.map(({ kind, hidden, total }) => [kind?.name ?? null, hidden, total]), [['가스비', false, 1300], [null, true, 70], ['관리비', false, 50]]);
-  assert.deepEqual(housing[0].payees.map(({ payee: { id }, total, items }) => [id, total, items.map((item) => item.id)]), [['b', 1000, ['3']], ['a', 300, ['2', '1']]]);
-  assert.deepEqual([groups[2].kinds[0].kind, groups[2].kinds[0].hidden], [null, false]);
+test('분류 하나의 12개월을 종류로 나누고 순위와 합계를 맞춘다', () => {
+  const housing = categoryTrend(data, 'housing', '2027', '2028-02-01');
+  assert.deepEqual(housing.kinds.map(({ kind, hidden, total, left }) => [kind?.name ?? null, hidden, total, left]), [['가스비', false, 1300, 0], ['관리비', false, 110, 60], [null, true, 70, 0]]);
+  assert.deepEqual([housing.total, housing.left, housing.missing, housing.payees, housing.medical], [1480, 60, 1, [], null]);
+  assert.equal(housing.total, rankSpending(data, '2027', '2028-02-01', 'category').find(({ category }) => category === 'housing').total);
+  assert.deepEqual(housing.months[0].parts.map(({ paid }) => paid), [1100, 50, 30]);
+  assert.deepEqual(housing.months[2].parts.map(({ paid, left }) => [paid, left]), [[200, 0], [0, 60], [0, 0]]);
+  assert.deepEqual([housing.months[4].count, housing.months[4].missing, housing.months[4].paid], [1, 1, 0]);
+  // 이름을 숨긴 납부는 종류와 대상을 알려주지 않는다.
+  assert.deepEqual([housing.hidden.payee, housing.hidden.items.map((item) => item.id)], [null, ['12', '7']]);
+  assert.deepEqual(housing.parts.map(({ kind }) => kind?.name ?? null), ['가스비', '관리비', null]);
+  const none = categoryTrend(data, null, '2027', '2028-02-01');
+  assert.deepEqual([none.total, none.payees.map(({ payee: { id } }) => id), none.hidden], [7, ['e'], null]);
+  assert.deepEqual(categoryTrend(data, 'tax', '2027', '2028-02-01').parts, []);
+  const back = categoryTrend(data, 'housing', '2027-01', '2028-02-01');
+  assert.deepEqual([back.months[0].month, back.months[10].paid + back.months[10].left, back.months[11].month, back.total], ['2026-02', 9, '2027-01', 1189]);
 });
 
-test('이름을 숨긴 납부는 종류와 대상을 알려주지 않는다', () => {
-  const [hidden] = paidByCategory(data, '2027').find(({ category }) => category === 'housing').kinds.filter((kind) => kind.hidden);
-  assert.equal(hidden.payees.length, 1);
-  assert.equal(hidden.payees[0].payee, null);
-  assert.deepEqual(hidden.payees[0].items.map((item) => item.id), ['12', '7']);
-});
-
-test('한 달만도 묶는다', () => {
-  assert.deepEqual(paidByCategory(data, '2027-01').map(({ category, total }) => [category, total]), [['housing', 1180]]);
-  assert.deepEqual(paidByCategory(data, '2027-09'), []);
+test('한 해의 막대를 순위의 차례로 나누고 다섯째부터 하나로 모은다', () => {
+  const today = '2028-02-01';
+  for (const by of ['kind', 'category']) {
+    const split = yearSplit(data, '2027', today, by);
+    assert.deepEqual(split.parts.map(({ key }) => key), rankSpending(data, '2027', today, by).slice(0, 5).map(({ key }) => key));
+    const year = yearPayments(data.items, '2027');
+    assert.deepEqual(split.months.map(({ month, paid, left }) => ({ month, paid, left })), year.months);
+    for (const { paid, left, parts } of split.months) {
+      assert.deepEqual([parts.reduce((sum, part) => sum + part.paid, 0), parts.reduce((sum, part) => sum + part.left, 0)], [paid, left]);
+    }
+  }
+  assert.deepEqual(yearSplit(data, '2027', today, 'kind').parts.map(({ others }) => others), [0, 0, 0, 0, 0]);
+  const kinds = Array.from({ length: 6 }, (_, index) => ({ id: `k${index}`, category: 'other', name: `가짜 종류 ${index}` }));
+  const many = { ...emptyData(), payKinds: kinds, payees: kinds.map(({ id }) => payee(id, id)), items: kinds.map(({ id }, index) => pay(id, id, '2027-01-05', 60 - index)) };
+  const split = yearSplit(many, '2027', today, 'kind');
+  assert.deepEqual(split.parts.map(({ others }) => others), [0, 0, 0, 0, 2]);
+  assert.deepEqual(split.months[0].parts.map(({ paid }) => paid), [60, 59, 58, 57, 111]);
 });
 
 test('금액에 천 단위 쉼표를 넣고 그대로 저장할 수 있다', () => {
