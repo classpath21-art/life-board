@@ -3,14 +3,17 @@
 import { todayLocal } from '../rules/dates.js';
 import { particle } from '../rules/words.js';
 import { button, h } from './dom.js';
+import { createFoldState, foldLine, foldText } from './fold.js';
 import { storageProblem } from './problem.js';
 
 /**
- * list는 저장 데이터의 목록 이름, card(entry, items, today, actions)는 카드의 내용, onAdd는 새로 추가하는 화면 열기다.
- * 묶어서 보여줄 목록은 card 대신 render(data, today)로 전체를 그린다. links는 추가 버튼 옆의 [글자, 동작]이다.
+ * list는 저장 데이터의 목록 이름, onAdd는 새로 추가하는 화면 열기다. links는 추가 버튼 옆의 [글자, 동작]이다.
+ * card(entry, data, today, actions)는 접힌 줄의 { badge, line }과 펼쳤을 때의 body를 돌려준다. 접힌 줄에는 가장 자주 보는 것 하나만 쓴다.
+ * 묶어서 보여줄 목록은 render(data, today, sheet)로 전체를 그린다. sheet(entries, level)는 접는 줄을 담은 카드를 만든다.
  */
-export function createCatalogList({ load, actions, list, label, card, render = null, onAdd, links = [['전체로', actions.settings]] }) {
+export function createCatalogList({ load, actions, list, label, card = null, render = null, onAdd, links = [['전체로', actions.settings]] }) {
   const results = h('div');
+  const { fold } = createFoldState();
   const element = h('div', { class: 'narrow' },
     h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, `${label} 관리`)),
     h('div', { class: 'form-actions' },
@@ -29,13 +32,12 @@ export function createCatalogList({ load, actions, list, label, card, render = n
       return;
     }
     const today = todayLocal();
-    if (render) {
-      results.replaceChildren(...render(result.data, today).filter(Boolean));
-      return;
-    }
-    const entries = result.data[list].toSorted((a, b) => a.name.localeCompare(b.name, 'ko'));
-    results.replaceChildren(h('ul', { class: 'entries' },
-      entries.map((entry) => h('li', { class: 'panel' }, card(entry, result.data.items, today, actions)))));
+    const sheet = (entries, level = 'h2') => h('div', { class: 'sheet' },
+      entries.toSorted((a, b) => a.name.localeCompare(b.name, 'ko')).map((entry) => {
+        const { badge, line, body } = card(entry, result.data, today, actions);
+        return fold(entry.id, [badge, foldText(entry.name, foldLine(line))], h('div', { class: 'fold-box entry-box' }, body), { level });
+      }));
+    results.replaceChildren(...(render ? render(result.data, today, sheet).filter(Boolean) : [sheet(result.data[list])]));
   }
 
   return { element, refresh };

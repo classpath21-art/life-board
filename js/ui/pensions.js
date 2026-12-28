@@ -5,7 +5,7 @@ import { guaranteePeriod, monthDeposits, nextPendingMonth, payDate, remainingCou
 import { createCatalogList } from './catalog.js';
 import { changeMark, changeText, depositAmount, depositTag, movedText, pensionTitle, portion } from './deposit.js';
 import { button, h, labeled } from './dom.js';
-import { HOLIDAY_RULE_LABEL, PENSION_KIND_LABEL, formatDate, formatFullDate, formatGuarantee, formatMoney, formatMonth, formatPensionCycle } from './format.js';
+import { HOLIDAY_RULE_LABEL, PENSION_KIND_LABEL, formatDate, formatFullDate, formatGuarantee, formatMoney, formatMonth, formatPensionCycle, formatShortDate } from './format.js';
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
 import { bar, formatPeriod, seriesClass, stackBar, yearChart, yearRow, yearSection, withYear } from './paystats.js';
@@ -179,8 +179,8 @@ function pensionCard(pension, data, today, actions) {
   const guarantee = guaranteePeriod(pension, today);
   const line = (label, value) => (value ? h('p', {}, labeled(label, value)) : null);
   const holiday = pension.holidayRule === 'same' ? '쉬는 날에도 그대로' : `쉬는 날이면 ${HOLIDAY_RULE_LABEL[pension.holidayRule]}`;
-  return h('li', { class: 'panel' },
-    h('h3', { class: 'entry-title' }, kindBadge('pension'), h('span', {}, pension.name)),
+  const nextDate = next ? payDate(pension, next).date : null;
+  return { badge: kindBadge('pension'), line: nextDate ? labeled('다음 입금', formatShortDate(nextDate, today)) : '모두 받음', body: [
     pension.sensitive ? h('p', {}, '현황판에서 이름 숨김') : null,
     line('종류', PENSION_KIND_LABEL[pension.kind]),
     line('주는 곳', pension.company),
@@ -190,21 +190,20 @@ function pensionCard(pension, data, today, actions) {
     line('받는 기간', pension.endMonth === null ? '종신(평생)' : `${formatMonth(pension.endMonth)}까지 · ${remainingCount(data, pension)}번 남음`),
     line('보증 기간', guarantee && `${pension.guaranteeYears}년 · ${formatGuarantee(guarantee)}`),
     pension.coverage ? h('p', { class: 'coverage' }, labeled('보장 내용', pension.coverage)) : null,
-    line('다음 입금', next ? formatDate(payDate(pension, next).date, today) : '모두 받음'),
+    line('다음 입금', nextDate ? formatDate(nextDate, today) : '모두 받음'),
     line('예상 입금액', pension.amount === null ? '미입력' : formatMoney(pension.amount)),
     line('받는 은행', pension.bank),
     pension.memo ? h('p', { class: 'card-memo' }, pension.memo) : null,
     h('div', { class: 'entry-actions' },
       pension.phone ? h('a', { class: 'link-button', href: `tel:${pension.phone.replace(/[^\d+]/g, '')}`, 'aria-label': `${pension.name} 전화` }, '전화') : null,
       button('수정', () => actions.editPension(pension.id), { 'aria-label': `${pension.name} 수정` }),
-      button('지난 입금 넣기', () => actions.pastDeposits(pension.id), { 'aria-label': `${pension.name} 지난 입금 넣기` })));
+      button('지난 입금 넣기', () => actions.pastDeposits(pension.id), { 'aria-label': `${pension.name} 지난 입금 넣기` })),
+  ] };
 }
 
 export function createPensionList(context) {
   const { actions } = context;
   return createCatalogList({
-    ...context, list: 'pensions', label: '연금', onAdd: actions.addPension, links: [['연금 보기', actions.pensions], ['전체로', actions.settings]],
-    render: (data, today) => [h('ul', { class: 'entries' },
-      data.pensions.toSorted((a, b) => a.name.localeCompare(b.name, 'ko')).map((pension) => pensionCard(pension, data, today, actions)))],
+    ...context, list: 'pensions', label: '연금', card: pensionCard, onAdd: actions.addPension, links: [['연금 보기', actions.pensions], ['전체로', actions.settings]],
   });
 }

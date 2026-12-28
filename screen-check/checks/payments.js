@@ -28,6 +28,13 @@ export default async function check(open) {
   await button('연별').click();
   await app.has('관리비 2,706,000원', ranks);
   await app.look('2-year');
+  // 달마다는 접혀 있고 누르면 펼쳐진다.
+  const months = button(/^달마다/);
+  assert.equal(await months.getAttribute('aria-expanded'), 'false');
+  await months.click();
+  await app.look('2-months');
+  await months.click();
+  await page.evaluate(() => window.scrollTo(0, 0));
   assert.deepEqual(await colorsIn(ranks.locator('.row', { hasText: '휴대폰' })), phone);
   const care = await colorsIn(ranks.locator('.row', { hasText: '관리비' }));
   assert.deepEqual(await colorsIn(years.locator('button', { hasText: '2025년' })), care);

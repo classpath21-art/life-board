@@ -10,6 +10,8 @@ export default async function check(open) {
   await app.menu('전체');
   await button(/^납부 대상 관리/).click();
   await app.look('1-payees');
+  await button(/^예시 가스비/).click();
+  await app.look('1-open');
   await button('예시 가스비 지난 납부 넣기').click();
   await button(/2025년|이전/).first().click();
   await app.has('2025년');

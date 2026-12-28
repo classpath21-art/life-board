@@ -3,6 +3,7 @@
 import { previousPayment } from '../rules/payments.js';
 import { barParts, rankSpending, seriesOf } from '../rules/paystats.js';
 import { button, h, svg } from './dom.js';
+import { createFoldState } from './fold.js';
 import { CATEGORY_LABEL, formatAmount, formatDate, formatMoney, formatMonth } from './format.js';
 import { icon } from './icon.js';
 
@@ -295,28 +296,16 @@ function changeText(items, latest) {
 
 /** 누르면 낸 것을 하나씩 펼치는 줄. 화면을 다시 그려도 펼친 것이 남도록 화면마다 한 번 만든다. */
 export function createFolds() {
-  const opened = new Set();
+  const { fold } = createFoldState();
 
   // 이름과 합계를 보여주고, 누르면 낸 것을 하나씩 펼친다. entries는 [날짜 글, 금액 글]이다.
-  function entryFold(key, { name, total, note, hint = null, entries }) {
-    const body = h('div', { class: 'fold-body', id: `paid-${key}` },
-      hint ? h('p', { class: 'hint' }, hint) : null,
-      h('ul', { class: 'pay-entries' }, entries.map(([date, amount]) => h('li', { class: 'pay-line' },
-        h('span', {}, date), h('strong', { class: 'pay-amount' }, amount)))));
-    const toggle = h('button', { type: 'button', class: 'fold-button', 'aria-controls': body.id, onclick: () => setOpen(!opened.has(key)) },
-      h('span', { class: 'row-text' },
-        h('span', { class: 'pay-line' }, h('strong', {}, name), h('strong', { class: 'pay-amount' }, formatMoney(total))),
-        h('span', { class: 'row-note' }, note)),
-      icon('down', 'fold-mark'));
-    function setOpen(open) {
-      if (open) opened.add(key);
-      else opened.delete(key);
-      toggle.setAttribute('aria-expanded', String(open));
-      body.hidden = !open;
-    }
-    setOpen(opened.has(key));
-    return h('div', {}, toggle, body);
-  }
+  const entryFold = (key, { name, total, note, hint = null, entries }) => fold(key,
+    h('span', { class: 'row-text' },
+      h('span', { class: 'pay-line' }, h('strong', {}, name), h('strong', { class: 'pay-amount' }, formatMoney(total))),
+      h('span', { class: 'row-note' }, note)),
+    [hint ? h('p', { class: 'hint' }, hint) : null,
+      h('ul', { class: 'pay-entries fold-box' }, entries.map(([date, amount]) => h('li', { class: 'pay-line' },
+        h('span', {}, date), h('strong', { class: 'pay-amount' }, amount))))]);
 
   function payeeFold({ payee, total, items }, data, today) {
     const latest = items.find((item) => item.completedAt !== null);

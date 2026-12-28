@@ -75,7 +75,7 @@ export function boardCard(item, data, today, actions, { inFold = false } = {}) {
     doneButton(item, name, actions));
 }
 
-/** 일정 목록의 카드. 본문을 누르면 수정한다. */
+/** 일정 목록의 카드. 본문을 누르면 수정한다. 종류의 그림은 묶음의 제목에 있으므로 약의 그림만 넣는다. */
 export function listCard(item, data, today, actions) {
   const name = itemTitle(item, data);
   const extras = subtitles(item, data);
@@ -89,11 +89,11 @@ export function listCard(item, data, today, actions) {
         statusTag(item, data, today),
         item.repeat ? h('span', {}, formatRepeat(item.repeat)) : null,
         isHidden(item, data) ? h('span', {}, '민감') : null),
-      h('span', { class: 'card-title' }, badgeOf(item, data), h('span', {}, name)),
+      h('span', { class: 'card-title' }, item.type === 'medicine' ? badgeOf(item, data) : null, h('span', {}, name)),
       condition ? h('span', {}, labeled('관련 병명', condition)) : null,
       kind ? h('span', {}, labeled('종류', `${CATEGORY_LABEL[kind.category]} › ${kind.name}`)) : null,
       extras.map((text) => h('span', {}, text)),
-      h('span', {}, labeled(DUE_LABEL[item.type], formatDate(item.dueDate, today))),
+      h('span', {}, labeled(DUE_LABEL[item.type], h('span', { class: 'keep' }, formatDate(item.dueDate, today)))),
       done
         ? [h('span', {}, labeled(doneDateLabel(item), formatDate(item.completedAt, today))),
           item.type === 'payment' && !item.skipped ? h('span', { class: 'card-detail' }, detailText(item, data, today)) : null,
