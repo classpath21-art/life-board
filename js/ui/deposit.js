@@ -29,8 +29,10 @@ export function movedText({ base, date }, today) {
   return `기본 지급일 ${formatDate(base, today)}이 쉬는 날이라 ${date < base ? '앞당겨집니다' : '미뤄집니다'}`;
 }
 
+export const changeText = ({ state, change }) => `${CHANGE_MARK[state]} ${formatMoney(change)}`;
+
 /** 받는 돈이라 늘고 주는 것에 빨강과 파랑을 쓰지 않는다. */
-export const changeMark = ({ state, change }) => h('strong', { class: 'pay-amount' }, `${CHANGE_MARK[state]} ${formatMoney(change)}`);
+export const changeMark = (entry) => h('strong', { class: 'pay-amount' }, changeText(entry));
 
 /** 입금을 적을 연금을 고르는 창. 고르면 { pensionId, month }, 새로 추가하려면 'add', 그만두면 null이다. */
 export function askPension(data) {

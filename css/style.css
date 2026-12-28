@@ -553,6 +553,15 @@ summary { padding-block: 0.75rem; min-height: 3rem; color: var(--accent); font-w
 .pay-chart.is-split.has-picked g:not(.picked) { opacity: 0.55; }
 .series-name { display: flex; flex: 1 1 60%; align-items: baseline; gap: 0.5rem; }
 .series-name::before { content: ""; flex: none; width: 0.875rem; height: 0.875rem; border-radius: 0.25rem; background: var(--series); }
+/* 연금은 첫 색을 종류 색인 노랑으로 시작한다. */
+.pensions .series-0 { --series: var(--series-3); }
+.pensions .series-1 { --series: var(--series-0); }
+.pensions .series-2 { --series: var(--series-1); }
+.pensions .series-3 { --series: var(--series-2); }
+.pension-line { flex-wrap: nowrap; }
+.pension-line .series-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pension-line .pay-amount { flex: none; }
+.coverage { white-space: pre-wrap; overflow-wrap: anywhere; }
 .pay-chart-detail.is-brief .pay-line + .pay-line { display: none; }
 /* 비교. 앞의 막대는 흐리게, 지금 막대는 그대로 위아래로 놓는다. */
 .month-compare .choices { margin: 0.5rem 0 0; background: var(--bg); }
