@@ -24,11 +24,15 @@ export function bar(part, all) {
 }
 
 /**
- * 1월부터 12월까지의 막대. 처음에는 마지막으로 낸 달(낸 달이 없으면 가장 먼저 낼 달)을 고르고, 막대를 누르거나 옆으로 밀면 그 달의 금액을 쓴다.
+ * 열두 달의 막대. 해가 걸치면 고른 달을 해와 함께 쓴다. months에 count가 있으면 기록이 없는 달과 금액을 적지 않은 달을 0원과 나누어 알린다.
+ *
+ * 처음에는 마지막으로 낸 달(낸 달이 없으면 가장 먼저 낼 달)을 고르고, 막대를 누르거나 옆으로 밀면 그 달의 금액을 쓴다.
  * 좁은 막대만 누르지 않아도 되도록 그 달의 세로 칸 전체를 누를 수 있다. 달마다의 금액은 아래 목록에도 글자로 있다.
  */
 export function yearChart(months) {
   const max = Math.max(...months.map(({ paid, left }) => paid + left), 1);
+  const monthNumber = (index) => Number(months[index].month.slice(5));
+  const isOneYear = months[0].month.slice(0, 4) === months[11].month.slice(0, 4);
   const base = PLOT.top + PLOT.height;
   const columns = months.map(({ paid, left }, index) => {
     const paidHeight = (paid / max) * PLOT.height;
@@ -39,7 +43,7 @@ export function yearChart(months) {
       paid > 0 ? svg('rect', { ...shape, y: PLOT.height - paidHeight, height: paidHeight + 6, class: 'pay-bar-paid' }) : null,
       left > 0 ? svg('rect', { ...shape, y: PLOT.height - paidHeight - leftHeight + 1, height: Math.max(leftHeight - 3, 2), class: 'pay-bar-left' }) : null);
   });
-  const names = months.map((_, index) => svg('text', { x: `${(index * 100) / 12 + 4.15}%`, y: base + 20, 'text-anchor': 'middle' }, String(index + 1)));
+  const names = months.map((_, index) => svg('text', { x: `${(index * 100) / 12 + 4.15}%`, y: base + 20, 'text-anchor': 'middle' }, String(monthNumber(index))));
   const value = svg('text', { class: 'pay-chart-value' });
   const detail = h('p', { class: 'pay-chart-detail', role: 'status' });
   let picked = null;
@@ -61,9 +65,15 @@ export function yearChart(months) {
     showValue(index);
     [columns, names].forEach((group) => group.forEach((element, at) => element.classList.toggle('picked', at === index)));
     chart.classList.add('has-picked');
-    const { paid, left } = months[index];
+    const { month, paid, left, count, missing } = months[index];
+    const name = isOneYear ? `${monthNumber(index)}월` : formatMonth(month);
+    if (count === 0 || (missing > 0 && paid + left === 0)) {
+      value.textContent = '';
+      detail.textContent = `${name} · ${count === 0 ? '기록 없음' : '금액을 적지 않음'}`;
+      return;
+    }
     const parts = [paid > 0 || left === 0 ? `지출 금액 ${formatMoney(paid)}` : null, left > 0 ? `납부할 금액 ${formatMoney(left)}` : null];
-    detail.textContent = `${index + 1}월 · ${parts.filter(Boolean).join(' · ')}`;
+    detail.textContent = `${name} · ${parts.filter(Boolean).join(' · ')}`;
   }
 
   const chart = svg('svg', { class: 'pay-chart', height: base + 28, 'aria-hidden': 'true' },
@@ -104,7 +114,7 @@ function beforeName(period, today) {
 }
 
 /**
- * 금액이 큰 순서. 종류별과 분류별을 바꿔 보고, 누르면 onOpen(category)로 분류 안을 연다.
+ * 금액이 큰 순서. 종류별과 분류별을 바꿔 보고, 누르면 onOpen(rank)를 부른다.
  * 연별에 견줄 기록이 모자라면 onFill로 가는 버튼을 둔다.
  * view는 { by, all }이고 화면을 다시 그려도 남는다.
  */
@@ -140,7 +150,7 @@ export function rankSection(data, period, today, view, onOpen, onFill) {
             rank.left > 0 ? h('span', { class: 'row-note' }, `${leftName} ${formatMoney(rank.left)} 포함`) : null,
             rank.change ? h('span', { class: 'row-note' }, rankChange(rank.change, before)) : null)];
         // 숨긴 납부는 어느 분류인지 알리지 않으므로 열 곳이 없다.
-        return rank.hidden ? h('div', { class: 'row' }, content) : button([...content, icon('next', 'row-mark')], () => onOpen(rank.category), { class: 'row' });
+        return rank.hidden ? h('div', { class: 'row' }, content) : button([...content, icon('next', 'row-mark')], () => onOpen(rank), { class: 'row' });
       })),
       ...(ranks.length > RANK_SHORT ? [button(view.all ? '5개만 보기' : `모두 보기 (${ranks.length}개)`, () => {
         view.all = !view.all;
@@ -163,9 +173,8 @@ function changeText(items, latest) {
   return `가장 최근 금액은 그 앞에 낸 것보다 ${formatMoney(Math.abs(change))} ${change > 0 ? '많습니다' : '적습니다'}.`;
 }
 
-/** 분류 하나의 안. 종류마다 납부 대상을 보여주고, 대상을 누르면 낸 것을 하나씩 펼친다. category가 null이면 종류를 고르지 않은 납부이고, 'medical'이면 병원별 의료비다. */
-export function createPayCategory({ load, actions }, { period, category }) {
-  const element = h('div', { class: 'narrow' });
+/** 누르면 낸 것을 하나씩 펼치는 줄. 화면을 다시 그려도 펼친 것이 남도록 화면마다 한 번 만든다. */
+export function createFolds() {
   const opened = new Set();
 
   // 이름과 합계를 보여주고, 누르면 낸 것을 하나씩 펼친다. entries는 [날짜 글, 금액 글]이다.
@@ -189,13 +198,25 @@ export function createPayCategory({ load, actions }, { period, category }) {
     return h('div', {}, toggle, body);
   }
 
-  const payeeFold = ({ payee, total, items }, data, today) => entryFold(payee?.id ?? 'hidden', {
-    name: payee?.name ?? '납부 (이름 숨김)',
-    total,
-    note: [payee?.organization, `${items.length}번`].filter(Boolean).join(' · '),
-    hint: payee ? changeText(data.items, items[0]) : null,
-    entries: items.map((item) => [`기한 ${formatDate(item.dueDate, today)}`, formatAmount(item, payee)]),
-  });
+  function payeeFold({ payee, total, items }, data, today) {
+    const latest = items.find((item) => item.completedAt !== null);
+    const unpaid = items.filter((item) => item.completedAt === null).length;
+    return entryFold(payee?.id ?? 'hidden', {
+      name: payee?.name ?? '납부 (이름 숨김)',
+      total,
+      note: [payee?.organization, unpaid > 0 ? `${items.length}번 (아직 안 낸 것 ${unpaid}번)` : `${items.length}번`].filter(Boolean).join(' · '),
+      hint: payee && latest ? changeText(data.items, latest) : null,
+      entries: items.map((item) => [`기한 ${formatDate(item.dueDate, today)}${item.completedAt === null ? ' · 아직 안 냄' : ''}`, formatAmount(item, payee)]),
+    });
+  }
+
+  return { entryFold, payeeFold };
+}
+
+/** 분류 하나의 안. 종류마다 납부 대상을 보여주고, 대상을 누르면 낸 것을 하나씩 펼친다. category가 null이면 종류를 고르지 않은 납부이고, 'medical'이면 병원별 의료비다. */
+export function createPayCategory({ load, actions }, { period, category }) {
+  const element = h('div', { class: 'narrow' });
+  const { entryFold, payeeFold } = createFolds();
 
   const clinicFold = ({ clinic, total, visits }, today) => entryFold(clinic?.id ?? 'hidden', {
     name: clinic?.name ?? '병원 (이름 숨김)',

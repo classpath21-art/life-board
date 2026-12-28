@@ -480,6 +480,8 @@ summary { padding-block: 0.75rem; min-height: 3rem; color: var(--accent); font-w
 .month-steps button { display: flex; align-items: center; justify-content: center; gap: 0.25rem; padding-inline: 0.75rem; }
 .month-steps .back { transform: rotate(180deg); }
 /* 지출이 늘면 살펴볼 것이라 빨강, 줄면 파랑. 같으면 기본색이다. */
+.pay-facts > p { padding-block: 0.625rem; }
+.pay-facts > p > span:first-child { color: var(--muted); }
 .change-more { color: var(--change-more); }
 .change-less { color: var(--change-less); }
 .rank-more, .rank-fill { width: 100%; margin-top: 0.75rem; }

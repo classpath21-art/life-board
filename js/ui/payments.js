@@ -6,7 +6,7 @@ import { addMonths, todayLocal } from '../rules/dates.js';
 import { hasCost, visitCost } from '../rules/medical.js';
 import { isHidden, itemTitle } from '../rules/names.js';
 import { monthOf, monthPayments } from '../rules/payments.js';
-import { yearPayments } from '../rules/paystats.js';
+import { yearPayments, yearTotals } from '../rules/paystats.js';
 import { statusTag } from './card.js';
 import { button, h } from './dom.js';
 import { METHOD_LABEL, formatAmount, formatDate, formatMoney, formatRelative, formatVisitCost } from './format.js';
@@ -86,7 +86,7 @@ export function createPayments({ load, actions }) {
       month === current && earlier.length > 0 ? h('section', { class: 'group' },
         h('h2', { class: 'section-title overdue' }, `앞선 달에 내지 않은 납부 ${earlier.length}건`),
         h('p', { class: 'hint group-note' }, `모두 ${formatMoney(earlierTotal)}. 위의 합계에는 없고, 현황판의 남은 납부액에는 들어 있습니다.`), rows(earlier)) : null,
-      rankSection(data, month, today, rankView, (category) => actions.payCategory(month, category), actions.payees),
+      rankSection(data, month, today, rankView, (rank) => openRank(month, rank), actions.payees),
       ...sections,
       visits.length > 0 ? h('section', { class: 'group' },
         h('h2', { class: 'section-title' }, `다녀온 병원 ${visits.length}건`),
@@ -94,6 +94,34 @@ export function createPayments({ load, actions }) {
       sections.length + visits.length === 0 ? h('p', { class: 'none' }, '이 달의 지출이 없습니다.') : null,
       month > current ? h('p', { class: 'hint' }, '계속 내는 납부는 앞의 납부를 완료하거나 건너뛰면 다음 것이 나옵니다.') : null,
     ];
+  }
+
+  // 종류를 고른 납부는 종류 하나의 12개월을, 나머지는 분류 안을 연다.
+  function openRank(period, { kind, category }) {
+    if (kind) actions.payTrend(period, kind.id);
+    else actions.payCategory(period, category);
+  }
+
+  // 해마다의 합계. 기록한 달 수가 달라 늘고 준 것은 알리지 않는다. 견줄 해가 없으면 보여주지 않는다.
+  function yearList(data, year) {
+    const years = yearTotals(data.items);
+    if (years.length < 2) return null;
+    const max = Math.max(...years.map(({ paid }) => paid));
+    return h('section', { class: 'group' },
+      h('h2', { class: 'section-title' }, '해마다'),
+      h('div', { class: 'sheet' }, years.map((entry) => {
+        const isShown = entry.year === year;
+        const text = h('span', { class: 'row-text' },
+          h('span', { class: 'pay-line' }, h('strong', {}, `${Number(entry.year)}년`), h('strong', { class: 'pay-amount' }, formatMoney(entry.paid))),
+          bar(entry.paid, max),
+          h('span', { class: 'row-note' }, `월평균 ${formatMoney(entry.average)} · 지출한 ${entry.paidMonths}개월`),
+          isShown ? h('span', { class: 'row-note' }, '지금 보는 해') : null);
+        return isShown ? h('div', { class: 'row' }, text) : button([text, icon('next', 'row-mark')], () => {
+          move(`${entry.year}-${(shown ?? monthOf(todayLocal())).slice(5)}`);
+          window.scrollTo(0, 0);
+          element.querySelector('h1').focus({ preventScroll: true });
+        }, { class: 'row' });
+      })));
   }
 
   function yearContent(data, year, today) {
@@ -109,7 +137,7 @@ export function createPayments({ load, actions }) {
         missingNote(missing),
         filled.length > 0 ? yearChart(months) : null,
         filled.length > 0 ? h('p', { class: 'pay-legend' }, h('span', { class: 'key-paid' }, '지출 금액'), left > 0 ? h('span', { class: 'key-left' }, '납부할 금액') : null) : null),
-      rankSection(data, year, today, rankView, (category) => actions.payCategory(year, category), actions.payees),
+      rankSection(data, year, today, rankView, (rank) => openRank(year, rank), actions.payees),
       filled.length > 0 ? h('section', { class: 'group' },
         h('h2', { class: 'section-title' }, '달마다'),
         h('div', { class: 'sheet' }, filled.map((month) => button([
@@ -122,6 +150,7 @@ export function createPayments({ load, actions }) {
           window.scrollTo(0, 0);
           element.querySelector('h1').focus({ preventScroll: true });
         }, { class: 'row' })))) : null,
+      yearList(data, year),
     ];
   }
 
