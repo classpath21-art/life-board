@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { NO_TRIES, addFailure, cleanCode, formatCode, isAway, pinProblem, triesLeft, waitLeft } from '../js/rules/lock.js';
 import { DATA_KEY, LOCK_KEY, createStore } from '../js/storage/store.js';
 import { createLockKeys } from '../js/ui/lock-keys.js';
-import { matchesSecret, randomDigits } from '../js/ui/secret.js';
+import { matchesSecret, randomDigits, shuffled } from '../js/ui/secret.js';
 
 function memoryStore() {
   const saved = new Map();
@@ -74,6 +74,23 @@ test('기다리는 동안에는 맞는 숫자도 받지 않고, 복구 번호는
   assert.equal((await keys.check('pin', '135790')).error.code, 'wait');
   assert.equal((await keys.check('code', code)).ok, true);
   assert.equal((await keys.check('pin', '135790')).ok, true);
+});
+
+test('숫자 위치를 섞어도 숫자가 빠지거나 겹치지 않고, 예전 설정은 섞지 않는다', async () => {
+  const places = [...'1234567890'];
+  const results = Array.from({ length: 200 }, () => shuffled(places));
+  for (const result of results) assert.deepEqual([...result].sort(), [...places].sort());
+  assert.deepEqual(places, [...'1234567890']);
+  // 어느 자리에나 모든 숫자가 올 수 있다.
+  assert.equal(new Set(results.map(([first]) => first)).size, 10);
+  const { store } = memoryStore();
+  const keys = createLockKeys(store);
+  await keys.setPin('135790', true);
+  assert.ok(!store.loadLock().shuffle);
+  keys.patch({ shuffle: true });
+  await keys.setPin('246802', false);
+  assert.equal(store.loadLock().shuffle, true);
+  assert.equal(store.saveLock({ ...store.loadLock(), shuffle: 'on' }).ok, false);
 });
 
 test('잠금이 꺼져 있으면 일부만 바꿀 수 없고, 잘못된 설정은 꺼진 것으로 본다', async () => {

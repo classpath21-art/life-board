@@ -129,6 +129,37 @@ export default async function check(open) {
   await page.locator('dialog').getByRole('button', { name: '취소' }).click();
   await page.locator('dialog').waitFor({ state: 'detached' });
 
+  // 숫자 위치를 섞으면 자판을 열 때마다 달라지고, 틀렸을 때와 새 숫자를 정할 때는 섞지 않는다.
+  const order = (area) => area.locator('.pin-keys button').filter({ hasText: /^\d$/ }).allInnerTexts().then((texts) => texts.join(''));
+  await app.menu('전체');
+  await button(/^앱 잠금/).click();
+  await button('섞기').click();
+  assert.equal(await button('섞기').getAttribute('aria-pressed'), 'true');
+  const orders = new Set();
+  for (let count = 0; count < 3; count += 1) {
+    await page.reload();
+    await lock.waitFor();
+    orders.add(await order(lock));
+  }
+  assert.ok(orders.size > 1, '숫자 위치가 바뀌지 않습니다');
+  assert.equal([...await order(lock)].sort().join(''), '0123456789');
+  await app.look('5-shuffled');
+  const before = await order(lock);
+  await press(PIN, lock);
+  await lock.getByText('숫자가 맞지 않습니다').waitFor();
+  assert.equal(await order(lock), before);
+  await press(NEXT, lock);
+  await opened();
+  await app.menu('전체');
+  await button(/^앱 잠금/).click();
+  await app.look('5-setting');
+  await button(/^숫자 바꾸기/).click();
+  await press(NEXT);
+  await top.getByText('새로 쓸 숫자').waitFor();
+  assert.equal(await order(top), '1234567890');
+  await top.press('Escape');
+  await page.locator('dialog').waitFor({ state: 'detached' });
+
   // 초기화는 낱말을 적어야 하고, 모두 지운 뒤 백업 화면을 연다.
   await page.reload();
   await lock.getByRole('button', { name: '숫자를 잊었어요' }).click();

@@ -2,14 +2,15 @@
 
 import { PIN_LENGTH, formatCode, pinProblem } from '../rules/lock.js';
 import { button, h } from './dom.js';
+import { shuffled } from './secret.js';
 
 export const waitText = (ms) => (ms > 60000 ? `${Math.ceil(ms / 60000)}분` : `${Math.ceil(ms / 1000)}초`);
 
 /**
  * onPin(숫자)는 틀렸으면 설명을, 맞으면 null을 돌려준다. getWait()는 기다려야 하는 밀리초이다.
- * onFinger가 있으면 왼쪽 아래에 지문 버튼을 둔다.
+ * onFinger가 있으면 왼쪽 아래에 지문 버튼을 둔다. isShuffled이면 숫자의 위치를 섞고, 이 칸을 쓰는 동안에는 그대로 둔다.
  */
-export function createPinPad({ note, onPin, getWait = () => 0, onFinger = null }) {
+export function createPinPad({ note, onPin, getWait = () => 0, onFinger = null, isShuffled = false }) {
   let pin = '';
   let isBusy = false;
   let timer = null;
@@ -17,12 +18,12 @@ export function createPinPad({ note, onPin, getWait = () => 0, onFinger = null }
   const count = h('p', { class: 'visually-hidden', role: 'status' });
   const guide = h('p', {}, note);
   const error = h('p', { class: 'field-error', role: 'alert' });
-  const digit = (value) => button(String(value), () => press(String(value)));
-  const digits = Array.from({ length: 10 }, (_, value) => digit(value));
+  const places = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+  const digits = (isShuffled ? shuffled(places) : places).map((value) => button(value, () => press(value)));
   const erase = button('지움', () => { if (!isBusy) show(pin.slice(0, -1)); });
   const element = h('div', { class: 'pin-pad', role: 'group', 'aria-label': `숫자 ${PIN_LENGTH}자리`, tabindex: '-1', onkeydown },
     guide, dots, count, error,
-    h('div', { class: 'pin-keys' }, digits.slice(1), onFinger ? button('지문', onFinger) : h('span'), digits[0], erase));
+    h('div', { class: 'pin-keys' }, digits.slice(0, 9), onFinger ? button('지문', onFinger) : h('span'), digits[9], erase));
 
   function show(value) {
     pin = value;

@@ -20,6 +20,7 @@ export function createLockPage({ loadLock, saveLock, keys, loadLastBackup, actio
   const offNote = h('p', { class: 'hint' });
   const off = h('div', { class: 'lock-off' }, h('p', {}, '앱을 열 때 숫자 6자리나 지문을 묻습니다. 처음에는 꺼져 있습니다.'), turnOn, offNote);
   const fingerRow = row('finger', 'medicine', '지문으로 열기', fingerNote, () => act(toggleFinger));
+  const shuffles = [false, true].map((value) => button(value ? '섞기' : '그대로', () => act(async () => keys.patch({ shuffle: value }))));
   const minutes = LOCK_MINUTES.map((value) => button(MINUTE_LABEL[value], () => act(async () => keys.patch({ minutes: value }))));
   const on = h('div', { class: 'settings' },
     h('div', { class: 'sheet' },
@@ -29,7 +30,10 @@ export function createLockPage({ loadLock, saveLock, keys, loadLastBackup, actio
       row('trash', 'danger', '앱 잠금 끄기', '기록은 그대로 남습니다', () => act(stop))),
     h('section', {}, h('h2', { class: 'section-title' }, '다시 잠그는 때'),
       h('div', { class: 'choices', role: 'group', 'aria-label': '다시 잠그는 때' }, minutes),
-      h('p', { class: 'hint' }, '앱을 벗어난 지 이만큼 지나 돌아오면 잠급니다. 앱을 새로 열면 늘 잠겨 있습니다. 바로를 고르면 사진이나 파일을 고르고 와도 잠깁니다.')));
+      h('p', { class: 'hint' }, '앱을 벗어난 지 이만큼 지나 돌아오면 잠급니다. 앱을 새로 열면 늘 잠겨 있습니다. 바로를 고르면 사진이나 파일을 고르고 와도 잠깁니다.')),
+    h('section', {}, h('h2', { class: 'section-title' }, '숫자 위치'),
+      h('div', { class: 'choices', role: 'group', 'aria-label': '숫자 위치' }, shuffles),
+      h('p', { class: 'hint' }, '섞기를 고르면 숫자 자판을 열 때마다 숫자의 위치가 달라집니다. 손가락 위치나 손자국으로 짐작하기 어려워지는 대신, 누를 때마다 숫자를 찾아야 합니다. 새 숫자를 정할 때는 섞지 않습니다.')));
 
   /** 하는 일은 { ok, message }나 오류를, 그만두면 null을 돌려준다. */
   async function act(task) {
@@ -45,6 +49,7 @@ export function createLockPage({ loadLock, saveLock, keys, loadLastBackup, actio
   const verify = () => open('먼저 확인할게요', (close) => {
     const pad = createPinPad({
       note: '지금 쓰는 숫자 6자리를 눌러 주세요.',
+      isShuffled: loadLock()?.shuffle,
       getWait: () => keys.wait('pin'),
       onFinger: loadLock()?.fingerId ? async () => {
         if (isAskingFinger()) return;
@@ -119,6 +124,7 @@ export function createLockPage({ loadLock, saveLock, keys, loadLastBackup, actio
     offNote.textContent = canHash() ? '' : '이 브라우저에서는 앱 잠금을 쓸 수 없습니다.';
     fingerRow.disabled = !hasFinger && !lock?.fingerId;
     fingerNote.textContent = lock?.fingerId ? '켜짐' : hasFinger ? '꺼짐' : '이 기기에서는 쓸 수 없습니다';
+    shuffles.forEach((element, index) => element.setAttribute('aria-pressed', String(Boolean(lock?.shuffle) === (index === 1))));
     LOCK_MINUTES.forEach((value, index) => minutes[index].setAttribute('aria-pressed', String(value === lock?.minutes)));
   }
 

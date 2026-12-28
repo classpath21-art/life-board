@@ -43,8 +43,8 @@ const isText = (value) => typeof value === 'string' && value !== '';
 const isSecret = (value) => isText(value?.salt) && isText(value.hash) && Number.isInteger(value.rounds) && value.rounds > 0 && value.rounds <= 5000000;
 const isTries = (value) => Number.isInteger(value?.count) && value.count >= 0 && Number.isFinite(value.until);
 
-/** 저장된 잠금 설정이 올바른지. */
+/** 저장된 잠금 설정이 올바른지. shuffle(숫자 위치 섞기)은 나중에 생겨 없을 수 있고, 없으면 섞지 않는다. */
 export function isLock(lock) {
   return isSecret(lock?.pin) && isSecret(lock.code) && LOCK_MINUTES.includes(lock.minutes) && (lock.fingerId === null || isText(lock.fingerId))
-    && isTries(lock.tries?.pin) && isTries(lock.tries.code);
+    && [undefined, true, false].includes(lock.shuffle) && isTries(lock.tries?.pin) && isTries(lock.tries.code);
 }

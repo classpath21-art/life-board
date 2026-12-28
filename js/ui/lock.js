@@ -68,6 +68,7 @@ export function createLock({ loadLock, keys, backupInfo, onReset, onOpen }) {
     const hasFinger = Boolean(loadLock()?.fingerId);
     const pad = createPinPad({
       note: '숫자 6자리를 눌러 주세요.',
+      isShuffled: loadLock()?.shuffle,
       getWait: () => keys.wait('pin'),
       onFinger: hasFinger ? () => askFinger(pad.setError) : null,
       async onPin(pin) {

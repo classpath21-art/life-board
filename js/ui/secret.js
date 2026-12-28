@@ -22,12 +22,22 @@ export async function matchesSecret(text, { salt, hash, rounds }) {
   return await derive(text, toBytes(salt), rounds) === hash;
 }
 
-/** 치우치지 않은 무작위 숫자. */
-export function randomDigits(length) {
-  let digits = '';
-  while (digits.length < length) {
+/** 0부터 limit 앞까지의 무작위 수. 어느 수도 더 자주 나오지 않게 한다. limit은 256까지이다. */
+function randomBelow(limit) {
+  for (;;) {
     const [value] = crypto.getRandomValues(new Uint8Array(1));
-    if (value < 250) digits += value % 10;
+    if (value < 256 - (256 % limit)) return value % limit;
   }
-  return digits;
+}
+
+export const randomDigits = (length) => Array.from({ length }, () => randomBelow(10)).join('');
+
+/** 차례를 무작위로 섞은 새 목록. */
+export function shuffled(list) {
+  const result = [...list];
+  for (let last = result.length - 1; last > 0; last -= 1) {
+    const other = randomBelow(last + 1);
+    [result[last], result[other]] = [result[other], result[last]];
+  }
+  return result;
 }
