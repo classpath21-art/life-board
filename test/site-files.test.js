@@ -1,6 +1,7 @@
 // 배포 파일 점검: 오프라인 목록, 상대 경로, 외부 주소.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
@@ -15,6 +16,14 @@ test('오프라인 목록에 앱 파일이 빠짐없이 있다', () => {
   const [, list] = read('sw.js').match(/const FILES = \[([^\]]*)\]/);
   const listed = [...list.matchAll(/'([^']+)'/g)].map((match) => match[1]);
   assert.deepEqual([...listed].sort(), ['./', ...appFiles].sort());
+});
+
+test('앱 파일의 문법이 맞다', async () => {
+  const broken = await Promise.all(appFiles.filter((file) => file.endsWith('.js')).map((file) => new Promise((resolve) => {
+    const child = execFile(process.execPath, ['--check', '--input-type=module'], (error) => resolve(error ? file : null));
+    child.stdin.end(read(file));
+  })));
+  assert.deepEqual(broken.filter(Boolean), []);
 });
 
 test('외부 주소를 쓰지 않는다', () => {

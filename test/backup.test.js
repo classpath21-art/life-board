@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MAX_BACKUP_BYTES, backupFileName, checkBackupSize, needsBackup, parseBackup, serializeBackup,
+  MAX_BACKUP_BYTES, backupFileDate, backupFileName, checkBackupSize, countData, countLost, needsBackup, parseBackup, serializeBackup,
 } from '../js/rules/backup.js';
 import { completeItem } from '../js/rules/completion.js';
 import { createItem } from '../js/rules/items.js';
@@ -121,4 +121,17 @@ test('일정이 있고 백업한 지 14일을 넘으면 안내한다', () => {
 
 test('마지막 백업일이 잘못되었으면 없는 것으로 본다', () => {
   assert.equal(createStore(fakeBackend({ [LAST_BACKUP_KEY]: 'x' })).loadLastBackup(), null);
+});
+
+test('백업 파일 이름에서 저장한 날을 읽는다', () => {
+  assert.equal(backupFileDate(backupFileName('2027-02-01')), '2027-02-01');
+  assert.equal(backupFileDate('life-board-backup-2027-02-01 (1).json'), '2027-02-01');
+  assert.equal(backupFileDate('life-board-backup-2027-02-31.json'), null);
+  assert.equal(backupFileDate('다른 이름.json'), null);
+});
+
+test('복원하면 줄어드는 것만 센다', () => {
+  assert.deepEqual(countData(sample()), { items: 4, clinics: 1, medicines: 1, payees: 1, doses: 0 });
+  assert.deepEqual(countLost(sample(), other()), { items: 3 });
+  assert.deepEqual(countLost(other(), sample()), {});
 });

@@ -1,14 +1,16 @@
 // 확인 창과, 완료한 뒤 다음 일정을 묻는 창.
 
-import { addDays, nextDueDate, todayLocal } from '../rules/dates.js';
+import { addDays, daysBetween, nextDueDate, todayLocal } from '../rules/dates.js';
+import { countData, countLost } from '../rules/backup.js';
 import { buildItem } from '../rules/changes.js';
 import { parseCosts, parseForm } from '../rules/form.js';
 import { hasCost } from '../rules/medical.js';
 import { particle } from '../rules/words.js';
 import { button, h, labeled } from './dom.js';
-import { DUE_LABEL, MEDICINE_COST_HINT, formatAmount, formatDate, formatFullDate, formatMoney, formatRelative, formatRepeat, formatTime, groupDigits } from './format.js';
+import { DUE_LABEL, MEDICINE_COST_HINT, TYPE_LABEL, formatAmount, formatDate, formatFullDate, formatMoney, formatRelative, formatRepeat, formatTime, groupDigits } from './format.js';
 import { createClinicForm } from './clinic-form.js';
-import { createField, dateInput, moneyInput, showErrors, timeInput } from './field.js';
+import { createField, dateInput, moneyInput, showErrors, textInput, timeInput } from './field.js';
+import { icon } from './icon.js';
 import { createMedicineForm } from './medicine-form.js';
 import { createPayKindForm, createPayeeForm } from './payee-form.js';
 import { createPeriod, medicinePreview } from './period.js';
@@ -32,16 +34,19 @@ function open(title, build) {
   });
 }
 
-/** 확인하면 true. swap이면 두 버튼의 자리를 바꾼다. */
-async function confirm(title, messages, label, { danger = true, swap = false } = {}) {
+/**
+ * 확인하면 true. messages는 글자나 요소이다.
+ * word가 있으면 그 말을 적어야 확인 버튼을 누를 수 있다. 되돌릴 수 없는 일에만 쓴다.
+ */
+async function confirm(title, messages, label, { danger = true, word = null } = {}) {
   return (await open(title, (close) => {
-    const buttons = [
-      button('취소', () => close(false), { autofocus: true }),
-      button(label, () => close(true), { class: danger ? 'danger' : 'primary' }),
-    ];
+    const accept = button(label, () => close(true), { class: danger ? 'danger' : 'primary', disabled: word !== null });
+    const field = word && createField('confirm-word', `계속하려면 아래 칸에 "${word}"라고 적어 주세요`, textInput());
+    field?.control.addEventListener('input', () => { accept.disabled = field.control.value.trim() !== word; });
     return h('div', {},
-      messages.map((message) => h('p', {}, message)),
-      h('div', { class: 'form-actions' }, swap ? buttons.reverse() : buttons));
+      messages.map((message) => (typeof message === 'string' ? h('p', {}, message) : message)),
+      field ? field.element : null,
+      h('div', { class: 'form-actions' }, button('취소', () => close(false), { autofocus: true }), accept));
   })) === true;
 }
 
@@ -53,14 +58,19 @@ export function showPhoto(medicine) {
     h('div', { class: 'form-actions' }, button('닫기', () => close(null), { class: 'primary', autofocus: true }))));
 }
 
-export function confirmDelete(item) {
-  return confirm('이 일정을 삭제할까요?', [item.repeat && item.completedAt === null
-    ? '반복 일정입니다. 삭제하면 다음 회차도 더 만들어지지 않습니다.'
-    : '삭제한 직후에는 실행 취소로 되돌릴 수 있습니다.'], '삭제');
+const UNDO_HINT = '삭제한 뒤 10초 안에 실행 취소를 누르면 되돌릴 수 있습니다.';
+
+/** name은 일정에 보이는 이름이다. */
+export function confirmDelete(item, name) {
+  return confirm('이 일정을 삭제할까요?', [
+    h('p', {}, h('strong', {}, `${TYPE_LABEL[item.type]} · ${name}`), h('br'), labeled(DUE_LABEL[item.type], formatFullDate(item.dueDate))),
+    item.repeat && item.completedAt === null ? '반복 일정입니다. 삭제하면 다음 일정도 더 만들어지지 않습니다.' : null,
+    UNDO_HINT,
+  ].filter(Boolean), '삭제');
 }
 
-export function confirmDeleteEntry(label) {
-  return confirm(`이 ${particle(label, '을', '를')} 삭제할까요?`, ['삭제한 직후에는 실행 취소로 되돌릴 수 있습니다.'], '삭제');
+export function confirmDeleteEntry(label, name) {
+  return confirm(`이 ${particle(label, '을', '를')} 삭제할까요?`, [h('p', {}, h('strong', {}, name)), UNDO_HINT], '삭제');
 }
 
 /** 아직 날짜가 되지 않은 반복 방문을 완료하기 전에 확인한다. */
@@ -259,25 +269,61 @@ export function confirmBackup() {
   ], '파일 저장', { danger: false });
 }
 
-/** 지금 데이터를 읽을 수 없으면 current는 null이다. */
-export function confirmRestore(current, file) {
-  const count = (data) => `${data.items.length}건 · 병원 ${data.clinics.length}곳 · 약 ${data.medicines.length}종 · 납부 대상 ${data.payees.length}개`;
-  return confirm('백업 파일로 바꿀까요?', [
-    `현재 일정: ${current === null ? '읽을 수 없음' : count(current)}`,
-    `파일 일정: ${count(file)}`,
-    '합치지 않고 현재 일정, 병원, 약, 납부 대상, 복용 기록을 모두 파일의 내용으로 바꿉니다.',
-    current === null
-      ? '현재 데이터를 읽을 수 없어 실행 취소는 할 수 없습니다.'
-      : '바꾼 직후에는 실행 취소로 되돌릴 수 있습니다.',
-  ], '모두 바꾸기');
+const COUNT_LABEL = { items: ['일정', '건'], clinics: ['병원', '곳'], medicines: ['약', '종'], payees: ['납부 대상', '개'], doses: ['복용 기록', '건'] };
+const countText = (counts) => Object.entries(counts).map(([name, count]) => `${COUNT_LABEL[name][0]} ${count}${COUNT_LABEL[name][1]}`).join(', ');
+
+/** "2026년 12월 26일 (토) · 2일 전". */
+function formatAgo(date) {
+  const days = daysBetween(date, todayLocal());
+  return [formatFullDate(date), days === 0 ? '오늘' : days > 0 ? `${days}일 전` : null].filter(Boolean).join(' · ');
 }
 
-export async function confirmClear() {
-  return await confirm('모든 일정을 삭제할까요?', [
-    '일정, 완료 이력, 병원, 약, 납부 대상 정보, 복용 기록, 직전 저장본이 모두 지워집니다. 필요하면 먼저 백업 파일을 저장해 주세요.',
-  ], '계속')
-    // 연달아 눌러도 삭제되지 않도록 두 번째 창에서는 버튼 자리를 바꾼다.
-    && await confirm('정말 모두 삭제할까요?', ['실행 취소로 되돌릴 수 없습니다.'], '모두 삭제', { swap: true });
+/** 창을 닫지 않고 백업한다. onBackup은 저장 결과를, 그만두면 null을 돌려준다. */
+function backupFirst(onBackup, onDone = () => {}) {
+  const note = h('p', { role: 'status', hidden: true });
+  return h('div', { class: 'backup-first' },
+    button([icon('save'), h('span', {}, '지금 내용 먼저 백업하기')], async () => {
+      const result = await onBackup();
+      if (!result) return;
+      note.textContent = result.ok ? '백업 파일을 내려받습니다. 다운로드 폴더에 있는지 확인한 뒤 계속하세요.' : result.error.message;
+      note.hidden = false;
+      if (result.ok) onDone();
+    }),
+    note);
+}
+
+/** 지금 데이터를 읽을 수 없으면 current는 null, 파일을 저장한 날을 모르면 fileDate는 null이다. */
+export function confirmRestore({ current, file, fileDate, onBackup }) {
+  const now = current && countData(current);
+  const next = countData(file);
+  const lost = current ? countLost(current, file) : {};
+  const hasNow = now !== null && Object.values(now).some((count) => count > 0);
+  return confirm('백업 파일로 바꿀까요?', [
+    h('p', {}, labeled('파일을 저장한 날', fileDate ? formatAgo(fileDate) : '알 수 없음')),
+    h('table', { class: 'compare' },
+      h('thead', {}, h('tr', {}, h('td'), h('th', { scope: 'col' }, '지금'), h('th', { scope: 'col' }, '파일'))),
+      h('tbody', {}, Object.entries(COUNT_LABEL).map(([name, [label, unit]]) => h('tr', {},
+        h('th', { scope: 'row' }, label),
+        h('td', {}, now ? `${now[name]}${unit}` : '모름'),
+        h('td', {}, `${next[name]}${unit}`))))),
+    Object.keys(lost).length > 0 ? h('p', { class: 'warning' }, `주의: 파일이 지금보다 적습니다. 줄어드는 것: ${countText(lost)}`) : null,
+    `합치지 않고 지금 내용을 모두 파일의 내용으로 바꿉니다. ${current ? '바꾼 직후에는 실행 취소로 되돌릴 수 있습니다.' : '지금 내용을 읽을 수 없어 실행 취소는 할 수 없습니다.'}`,
+    hasNow ? backupFirst(onBackup) : null,
+  ].filter(Boolean), '모두 바꾸기');
+}
+
+/** 되돌릴 수 없으므로 지워지는 것과 마지막 백업을 보여주고 말을 직접 적게 한다. 읽을 수 없으면 current는 null이다. */
+export function confirmClear({ current, lastBackup, onBackup }) {
+  const last = h('p');
+  const showLast = (date) => last.replaceChildren(...labeled('마지막 백업', date ? formatAgo(date) : '없음'));
+  showLast(lastBackup);
+  return confirm('모두 지우기 전에 확인해 주세요', [
+    h('p', {}, labeled('지워지는 것', current ? countText(countData(current)) : '저장된 모든 내용(읽을 수 없어 수는 알 수 없습니다)')),
+    h('p', {}, labeled('남는 것', '내려받은 백업 파일')),
+    last,
+    h('p', { class: 'warning' }, '주의: 지운 뒤에는 되돌릴 수 없습니다.'),
+    current ? backupFirst(onBackup, () => showLast(todayLocal())) : null,
+  ].filter(Boolean), '모두 삭제', { word: '삭제' });
 }
 
 /**

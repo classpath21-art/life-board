@@ -10,12 +10,27 @@ import { formatFullDate, formatMoney, formatRelative, formatShortDate } from './
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
 import { storageProblem } from './problem.js';
+import { row } from './row.js';
 
 const FOLDS = [
   { group: 'visits', type: 'visit', title: '방문 예정', first: '가장 빠른 방문' },
   { group: 'medicines', type: 'medicine', title: '복용 중인 약', first: '가장 빠른 소진일' },
   { group: 'payments', type: 'payment', title: '납부 예정', first: '가장 빠른 납부' },
 ];
+
+// 등록한 일정이 없을 때의 첫 사용 안내. 하나라도 등록하면 사라진다.
+function createWelcome(actions) {
+  return h('section', { class: 'welcome' },
+    h('h2', {}, '하루챙김을 시작해 볼까요?'),
+    h('p', {}, '병원 가는 날, 약 떨어지는 날, 돈 내는 날을 한곳에서 챙깁니다. 필요한 것 하나만 골라 시작하세요.'),
+    h('div', { class: 'sheet' },
+      row('hospital', 'visit', '병원 가는 날', '예약한 날짜와 시간', () => actions.start('visit')),
+      row('pill', 'medicine', '먹는 약', '언제 떨어지는지, 오늘 먹었는지', () => actions.start('medicine')),
+      row('card', 'payment', '내야 할 돈', '관리비, 보험료, 통신비', () => actions.start('payment'))),
+    h('div', { class: 'sheet' },
+      row('help', 'morning', '사용 방법 보기', '일정은 이 휴대폰에만 저장됩니다', actions.help),
+      row('restore', 'visit', '백업 파일에서 가져오기', '다른 휴대폰에서 쓰던 내용이 있을 때', actions.backup)));
+}
 
 export function createBoard({ load, loadLastBackup, actions }) {
   const element = h('div', { class: 'board' });
@@ -93,14 +108,12 @@ export function createBoard({ load, loadLastBackup, actions }) {
         check,
         todayDoses(result.data, today),
         check.length === 0 && items.length > 0 ? h('p', { class: 'all-clear' }, icon('check'), h('span', {}, '오늘 확인할 일이 없습니다.')) : null,
-        items.length === 0 ? h('section', { class: 'panel empty' },
-          h('p', {}, '아직 등록한 일정이 없습니다.'),
-          button('첫 일정 등록', actions.add, { class: 'primary' })) : null,
+        items.length === 0 ? createWelcome(actions) : null,
         reminder,
       ]),
-      h('section', { class: 'board-next' },
+      ...(items.length === 0 ? [] : [h('section', { class: 'board-next' },
         h('h2', { class: 'section-title' }, '다가오는 일정'),
-        h('div', { class: 'sheet' }, FOLDS.map((fold) => createFold(fold, groups[fold.group], foldLines(fold), cards(groups[fold.group]))))));
+        h('div', { class: 'sheet' }, FOLDS.map((fold) => createFold(fold, groups[fold.group], foldLines(fold), cards(groups[fold.group])))))]));
   }
 
   return { element, refresh };

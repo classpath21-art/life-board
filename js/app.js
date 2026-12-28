@@ -1,6 +1,6 @@
 // 화면 전환과 동작 연결. 규칙과 저장소를 화면에 이어 준다.
 
-import { backupFileName, checkBackupSize, parseBackup, serializeBackup } from './rules/backup.js';
+import { backupFileDate, backupFileName, checkBackupSize, parseBackup, serializeBackup } from './rules/backup.js';
 import { addItem, addVisited, buildItem, findPending, mergeFields, removeItem, restoreItem, saveVisitCosts, undoCompleteAndAdded, updateItem } from './rules/changes.js';
 import { findEntry } from './rules/catalog.js';
 import { clinicCatalog, visitDate } from './rules/clinics.js';
@@ -27,6 +27,7 @@ import {
 import { createDoseTimesScreen } from './ui/dose-times.js';
 import { createDoseHistory } from './ui/doses.js';
 import { downloadText } from './ui/download.js';
+import { createHelp } from './ui/help.js';
 import { createFlow } from './ui/flow.js';
 import { createForm } from './ui/form.js';
 import { SLOT_LABEL, formatDate } from './ui/format.js';
@@ -99,6 +100,18 @@ function afterChange(message, onUndo = null, keep = false) {
   refresh();
   focusHeading();
   showToast(message, { onUndo, keep });
+}
+
+// 확인을 받고 백업 파일을 저장한다. 그만두면 null.
+async function saveBackupFile() {
+  if (!await confirmBackup()) return null;
+  const loaded = store.load();
+  if (!loaded.ok) return loaded;
+  const today = todayLocal();
+  downloadText(backupFileName(today), serializeBackup(loaded.data));
+  const saved = store.saveLastBackup(today);
+  if (saved.ok) refresh();
+  return saved;
 }
 
 // 교체한 뒤 다른 변경이 없을 때만 교체 전 데이터로 돌아간다.
@@ -219,6 +232,14 @@ const actions = {
   // 목록과 흐름은 같은 메뉴라 뒤로 가기에 쌓지 않는다.
   schedule: (view) => navigate(view, null, true),
   add: () => navigate('add'),
+  list: () => navigate('list'),
+  /** 종류를 골라 둔 등록 화면을 연다. 쓰던 내용은 그대로 둔다. */
+  start(type) {
+    addForm ??= createAddForm();
+    addForm.chooseType(type);
+    navigate('add');
+  },
+  help: () => navigate('help'),
   board: () => navigate('board'),
   settings: () => navigate('settings'),
   theme: () => navigate('theme'),
@@ -250,17 +271,9 @@ const actions = {
     else reportFailure(result);
   },
   async exportFile() {
-    if (!await confirmBackup()) return;
-    const loaded = store.load();
-    if (!loaded.ok) {
-      reportFailure(loaded);
-      return;
-    }
-    const today = todayLocal();
-    downloadText(backupFileName(today), serializeBackup(loaded.data));
-    const saved = store.saveLastBackup(today);
-    if (saved.ok) afterChange('백업 파일을 내려받습니다. 다운로드 폴더에서 확인해 주세요.');
-    else reportFailure(saved);
+    const result = await saveBackupFile();
+    if (result?.ok) afterChange('백업 파일을 내려받습니다. 다운로드 폴더에서 확인해 주세요.');
+    else if (result) reportFailure(result);
   },
   /** 파일이 잘못되었으면 오류를 돌려주고 아무것도 바꾸지 않는다. */
   async importFile(file) {
@@ -276,7 +289,10 @@ const actions = {
     if (!parsed.ok) return parsed;
 
     const shown = store.load();
-    if (!await confirmRestore(shown.ok ? shown.data : null, parsed.data)) return { ok: true };
+    const agreed = await confirmRestore({
+      current: shown.ok ? shown.data : null, file: parsed.data, fileDate: backupFileDate(file.name), onBackup: saveBackupFile,
+    });
+    if (!agreed) return { ok: true };
     const previous = store.load();
     const replaced = store.replaceAll(parsed.data);
     if (!replaced.ok) return replaced;
@@ -285,7 +301,8 @@ const actions = {
     return { ok: true };
   },
   async clearAll() {
-    if (!await confirmClear()) return;
+    const shown = store.load();
+    if (!await confirmClear({ current: shown.ok ? shown.data : null, lastBackup: store.loadLastBackup(), onBackup: saveBackupFile })) return;
     const result = store.clearAll();
     if (!result.ok) {
       reportFailure(result);
@@ -299,7 +316,7 @@ const actions = {
 const context = { load: store.load, loadLastBackup: store.loadLastBackup, loadTheme: store.loadTheme, loadDirectVoice: store.loadDirectVoice, actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
-  theme: createThemePage(context), voice: createVoicePage(context), backup: createBackupPage(context), about: createAboutPage(context),
+  theme: createThemePage(context), voice: createVoicePage(context), backup: createBackupPage(context), about: createAboutPage(context), help: createHelp(context),
   clinics: createClinicList(context), medicines: createMedicineList(context), doses: createDoseHistory(context),
   payees: createPayeeList(context), payKinds: createPayKindList(context), payments: createPayments(context),
 };
@@ -395,7 +412,7 @@ function createEditForm(id) {
       return result;
     },
     async onDelete() {
-      if (!await confirmDelete(item)) return;
+      if (!await confirmDelete(item, itemTitle(item, loadData()))) return;
       const result = change((data) => removeItem(data, id));
       if (!result.ok) {
         reportFailure(result);
@@ -437,7 +454,7 @@ function createEntryEditor({ list, label, catalog, createEntry }, id) {
         reportFailure(check);
         return;
       }
-      if (!await confirmDeleteEntry(label)) return;
+      if (!await confirmDeleteEntry(label, previous.name)) return;
       const result = change((data) => catalog.remove(data, id));
       if (!result.ok) {
         reportFailure(result);
@@ -512,7 +529,7 @@ const NAV_ICON = { list: 'calendar', payments: 'wallet' };
 
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
-  theme: 'settings', voice: 'settings', backup: 'settings', about: 'settings',
+  theme: 'settings', voice: 'settings', backup: 'settings', about: 'settings', help: 'settings',
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'board', flow: 'list', payCategory: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };
