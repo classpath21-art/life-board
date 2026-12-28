@@ -32,7 +32,7 @@ const FILES = [
   './js/rules/medicines.js',
   './js/rules/names.js',
   './js/rules/payees.js',
-  './js/rules/pastpayments.js',
+  './js/rules/pastdeposits.js', './js/rules/pastpayments.js',
   './js/rules/payments.js', './js/rules/pensions.js',
   './js/rules/paystats.js',
   './js/rules/speech.js',

@@ -14,7 +14,7 @@ const tool = (iconName, tone, title, note, onclick) => button([iconBadge(iconNam
 
 export function createSettings({ load, loadLastBackup, loadTheme, loadDirectVoice, actions }) {
   const status = h('div');
-  const [clinicNote, medicineNote, payeeNote, themeNote, voiceNote, backupNote] = Array.from({ length: 6 }, () => h('span'));
+  const [clinicNote, medicineNote, payeeNote, pensionNote, themeNote, voiceNote, backupNote] = Array.from({ length: 7 }, () => h('span'));
 
   const element = h('div', { class: 'narrow' },
     h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, '전체')),
@@ -27,7 +27,8 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadDirectVoic
       section('관리',
         row('hospital', 'visit', '병원 관리', clinicNote, actions.clinics),
         row('pill', 'medicine', '약 관리', medicineNote, actions.medicines),
-        row('card', 'payment', '납부 대상 관리', payeeNote, actions.payees)),
+        row('card', 'payment', '납부 대상 관리', payeeNote, actions.payees),
+        row('bank', 'pension', '연금 관리', pensionNote, actions.pensionList)),
       section('설정',
         row('clock', 'noon', '복용 시간 정하기', '아침, 점심, 저녁, 자기 전', actions.doseTimes),
         row('noon', 'morning', '화면 밝기', themeNote, actions.theme),
@@ -42,6 +43,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadDirectVoic
     clinicNote.textContent = result.ok ? `${result.data.clinics.length}곳 · 전화번호, 주소` : '전화번호, 주소';
     medicineNote.textContent = result.ok ? `${result.data.medicines.length}종 · 복용 방법, 먹는 때` : '복용 방법, 먹는 때';
     payeeNote.textContent = result.ok ? `${result.data.payees.length}개 · 종류, 기관, 납입 만기` : '종류, 기관, 납입 만기';
+    pensionNote.textContent = result.ok ? `${result.data.pensions.length}개 · 회사, 개시일, 보증 기간` : '회사, 개시일, 보증 기간';
     themeNote.textContent = themeLabel(loadTheme().mode);
     voiceNote.textContent = voiceLabel(loadDirectVoice());
     backupNote.textContent = date ? formatShortDate(date, todayLocal()) : '아직 안 함';

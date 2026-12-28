@@ -66,9 +66,15 @@ export function addPastPayments(data, payeeId, entries, createId) {
   return { ok: true, data: { ...data, items: [...added, ...data.items] }, added };
 }
 
+/** 넣은 그대로인 것만 목록에서 뺀다. kept는 그 사이에 고쳐서 남긴 건수다. */
+export function removeUnchanged(list, added) {
+  const originals = new Map(added.map((entry) => [entry.id, JSON.stringify(entry)]));
+  const left = list.filter((entry) => originals.get(entry.id) !== JSON.stringify(entry));
+  return { list: left, kept: left.filter((entry) => originals.has(entry.id)).length };
+}
+
 /** 한꺼번에 넣은 납부를 지운다. 그 사이에 고친 것은 남기고 kept로 건수를 알린다. */
 export function removePastPayments(data, added) {
-  const originals = new Map(added.map((item) => [item.id, JSON.stringify(item)]));
-  const items = data.items.filter((item) => originals.get(item.id) !== JSON.stringify(item));
-  return { ok: true, data: { ...data, items }, kept: items.filter((item) => originals.has(item.id)).length };
+  const { list, kept } = removeUnchanged(data.items, added);
+  return { ok: true, data: { ...data, items: list }, kept };
 }

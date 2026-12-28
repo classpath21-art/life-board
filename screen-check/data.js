@@ -21,8 +21,8 @@ const payment = (id, payeeId, dueDate, amount, extra = {}) => ({
   ...base, id, type: 'payment', payeeId, dueDate, amount, repeat: null, skipped: false, completedAt: dueDate, ...extra,
 });
 export const pension = (id, name, extra = {}) => ({
-  id, name, kind: 'insurance', company: '가짜보험', phone: null, payDay: 25, holidayRule: 'after', startMonth: '2027-01', cycle: 1, endMonth: null,
-  guaranteeMonth: null, amount: 111000, bank: '예시은행', memo: '', sensitive: false, ...extra,
+  id, name, kind: 'insurance', company: '가짜보험', phone: null, startDate: '2025-11-25', payDay: 25, holidayRule: 'after', startMonth: '2027-01', cycle: 1, endMonth: null,
+  guaranteeYears: null, amount: 111000, bank: '예시은행', memo: '', sensitive: false, ...extra,
 });
 const visit = (id, clinicId, dueDate, extra = {}) => ({
   ...base, id, type: 'visit', clinicId, dueDate, time: null, repeat: null, treatmentCost: null, medicineCost: null, ...extra,

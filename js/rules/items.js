@@ -3,7 +3,7 @@
 import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
@@ -28,7 +28,7 @@ const PAYEE_KEYS = ['id', 'name', 'kindId', 'organization', 'method', 'varies', 
 const PAY_KIND_KEYS = ['id', 'category', 'name'];
 
 const PENSION_KEYS = [
-  'id', 'name', 'kind', 'company', 'phone', 'payDay', 'holidayRule', 'startMonth', 'cycle', 'endMonth', 'guaranteeMonth', 'amount', 'bank', 'memo', 'sensitive',
+  'id', 'name', 'kind', 'company', 'phone', 'startDate', 'payDay', 'holidayRule', 'startMonth', 'cycle', 'endMonth', 'guaranteeYears', 'amount', 'bank', 'memo', 'sensitive',
 ];
 const DEPOSIT_KEYS = ['id', 'pensionId', 'month', 'dueDate', 'receivedDate', 'amount', 'bank', 'memo', 'skipped'];
 
@@ -198,6 +198,19 @@ function upgradeTo13(data) {
   return { ...data, schemaVersion: 13, pensions: [], deposits: [] };
 }
 
+// 13 → 14: 연금에 개시일(startDate)과 보증 기간의 연수(guaranteeYears)를 더한다. 끝나는 달만 적었던 보증 기간은 메모로 옮긴다.
+function upgradeTo14(data) {
+  if (!Array.isArray(data.pensions)) return data;
+  const pensions = data.pensions.map((pension) => {
+    if (!isObject(pension) || !('guaranteeMonth' in pension)) return pension;
+    const { guaranteeMonth, ...rest } = pension;
+    const memo = isMonth(guaranteeMonth)
+      ? [rest.memo, `보증 기간: ${Number(guaranteeMonth.slice(0, 4))}년 ${Number(guaranteeMonth.slice(5))}월까지`].filter(Boolean).join('\n') : rest.memo;
+    return { ...rest, startDate: null, guaranteeYears: null, memo };
+  });
+  return { ...data, schemaVersion: 14, pensions };
+}
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -214,6 +227,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 10) upgraded = upgradeTo11(upgraded);
   if (upgraded.schemaVersion === 11) upgraded = upgradeTo12(upgraded);
   if (upgraded.schemaVersion === 12) upgraded = upgradeTo13(upgraded);
+  if (upgraded.schemaVersion === 13) upgraded = upgradeTo14(upgraded);
   return upgraded;
 }
 
@@ -401,6 +415,9 @@ function validatePayee(payee) {
 
 const isOptionalText = (value) => value === null || isNonEmptyText(value);
 
+/** 보증 기간의 연수. */
+export const isGuaranteeYears = (years) => Number.isInteger(years) && years >= 1 && years <= 100;
+
 function validatePension(pension) {
   if (!isObject(pension) || !hasExactKeys(pension, PENSION_KEYS)) return '연금의 항목이 빠졌거나 더 있습니다.';
   if (!isNonEmptyText(pension.id)) return '연금의 id가 올바르지 않습니다.';
@@ -410,7 +427,9 @@ function validatePension(pension) {
   if (!Number.isInteger(pension.payDay) || pension.payDay < 1 || pension.payDay > 31) return '연금의 기본 지급일이 올바르지 않습니다.';
   if (!HOLIDAY_RULES.includes(pension.holidayRule)) return '연금의 쉬는 날 규칙이 올바르지 않습니다.';
   if (!isMonth(pension.startMonth) || !PENSION_CYCLES.includes(pension.cycle)) return '연금을 받기 시작한 달이나 주기가 올바르지 않습니다.';
-  if (![pension.endMonth, pension.guaranteeMonth].every((month) => month === null || isMonth(month))) return '연금의 받는 기간이나 보증 기간이 올바르지 않습니다.';
+  if (pension.startDate !== null && !isValidDate(pension.startDate)) return '연금의 개시일이 올바르지 않습니다.';
+  if (pension.endMonth !== null && !isMonth(pension.endMonth)) return '연금의 받는 기간이 올바르지 않습니다.';
+  if (pension.guaranteeYears !== null && !isGuaranteeYears(pension.guaranteeYears)) return '연금의 보증 기간이 올바르지 않습니다.';
   if (pension.amount !== null && !isAmount(pension.amount)) return '연금의 예상 금액이 올바르지 않습니다.';
   if (typeof pension.memo !== 'string') return '연금의 메모가 올바르지 않습니다.';
   if (typeof pension.sensitive !== 'boolean') return '연금의 민감 여부가 올바르지 않습니다.';

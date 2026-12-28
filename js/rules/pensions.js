@@ -3,10 +3,10 @@
 
 import { createCatalog, findEntry } from './catalog.js';
 import { isPhone, formatPhone } from './clinics.js';
-import { addMonths, endOfMonth, isValidDate } from './dates.js';
+import { addDays, addMonths, endOfMonth, isValidDate } from './dates.js';
 import { parseAmount } from './form.js';
 import { toBankDay } from './holidays.js';
-import { isMonth, newId } from './items.js';
+import { isGuaranteeYears, isMonth, newId } from './items.js';
 
 export const pensionCatalog = createCatalog({
   list: 'pensions', ref: 'pensionId', label: '연금', users: 'deposits', describeUsage: (deposits) => `입금 기록 ${deposits.length}건`,
@@ -27,6 +27,31 @@ export function payDate(pension, month) {
   const base = day < last ? day : last;
   const step = { before: -1, after: 1, same: 0 }[pension.holidayRule];
   return { base, date: step === 0 ? base : toBankDay(base, step) };
+}
+
+const isEvery = (first, month, cycle) => (monthNumber(month) - monthNumber(first)) % cycle === 0;
+
+/** 처음 받는 달: 개시일이거나 그 뒤인 첫 지급일이 있는 달. 개시일을 모르면 null. */
+export function firstPayMonth({ startDate, payDay }) {
+  if (startDate === null) return null;
+  const month = monthOf(startDate);
+  return payDate({ payDay, holidayRule: 'same' }, month).base >= startDate ? month : nextMonth(month, 1);
+}
+
+/** 연금을 받는 달인지. 챙기기 시작하기 전의 달도 주기에 맞으면 받는 달이다. */
+export function isPayMonth(pension, month) {
+  const first = firstPayMonth(pension);
+  return (first === null || month >= first) && (pension.endMonth === null || month <= pension.endMonth) && isEvery(pension.startMonth, month, pension.cycle);
+}
+
+/** 보증 기간의 마지막 날과 남은 달수(끝났으면 null). 적지 않았으면 null. */
+export function guaranteePeriod({ startDate, guaranteeYears }, today) {
+  const after = startDate && guaranteeYears ? addMonths(startDate, guaranteeYears * 12) : null;
+  if (after === null) return null;
+  const end = addDays(after, -1);
+  if (end < today) return { end, months: null };
+  const months = monthNumber(monthOf(after)) - monthNumber(monthOf(today));
+  return { end, months: addMonths(today, months) > after ? months - 1 : months };
 }
 
 function recordedMonths(data, pensionId) {
@@ -199,8 +224,7 @@ export function removeDeposit(data, id) {
   if (!removed) return failure('not-found', '입금 기록을 찾을 수 없습니다.');
   const after = { ...data, deposits: data.deposits.filter((deposit) => deposit !== removed) };
   const pension = findEntry(data.pensions, removed.pensionId);
-  const returns = removed.month >= pension.startMonth && (pension.endMonth === null || removed.month <= pension.endMonth)
-    && (monthNumber(removed.month) - monthNumber(pension.startMonth)) % pension.cycle === 0;
+  const returns = removed.month >= pension.startMonth && isPayMonth(pension, removed.month);
   return { ok: true, removed, returns, data: after };
 }
 
@@ -234,35 +258,46 @@ export function parseDepositForm(values, today) {
   return { ok: true, fields: { receivedDate: values.receivedDate, amount: amount.value, bank: values.bank.trim() || null, memo: values.memo, skipped: false } };
 }
 
+// 처음에는 이번 달부터 챙긴다. 고칠 때는 지금까지의 달이 새 개시일과 주기에 맞으면 그대로 두고, 아니면 다음에 받을 달부터 새로 센다.
+function trackedMonth(pension, today, previous, pendingMonth) {
+  const first = firstPayMonth(pension);
+  const isKept = previous !== null && previous.cycle === pension.cycle
+    && (first === null || (previous.startMonth >= first && isEvery(first, previous.startMonth, pension.cycle)));
+  if (isKept) return previous.startMonth;
+  const from = previous === null ? monthOf(today) : pendingMonth ?? previous.startMonth;
+  if (first === null || first >= from) return first ?? from;
+  const past = monthNumber(from) - monthNumber(first);
+  return nextMonth(first, Math.ceil(past / pension.cycle) * pension.cycle) ?? from;
+}
+
 /**
- * 연금의 입력 검사. previous는 고치기 전의 연금이나 null, shownMonth는 처음에 보여준 '다음에 받을 달'이다.
- * 그 달과 주기를 그대로 두면 시작한 달도 그대로 두어, 지난 입금을 취소했을 때 다시 나오게 한다.
+ * 연금의 입력 검사. previous는 고치기 전의 연금이나 null, pendingMonth는 그 연금에서 아직 확인하지 않은 가장 이른 달이다.
+ * 개시일을 적지 않고 등록했던 연금은 비워 둔 채로 고칠 수 있다.
  */
-export function parsePensionForm(values, previous = null, shownMonth = null) {
+export function parsePensionForm(values, today, previous = null, pendingMonth = null) {
   const errors = {};
   const name = values.name.trim();
   const phone = values.phone.trim();
-  const cycle = Number(values.cycle);
+  const years = values.guaranteeYears.trim();
   if (!values.kind) errors.kind = '연금 종류를 골라 주세요.';
   if (!name) errors.name = '연금 이름을 입력해 주세요.';
-  if (!values.payDay) errors.payDay = '기본 지급일을 골라 주세요.';
-  if (!isMonth(values.startMonth)) errors.startMonth = '다음에 받을 달을 골라 주세요.';
+  if (phone && !isPhone(phone)) errors.phone = '전화번호는 숫자와 하이픈(-)으로 입력해 주세요.';
+  if (values.startDate ? !isValidDate(values.startDate) : !previous || previous.startDate !== null) errors.startDate = '연금개시일을 골라 주세요.';
+  else if (!values.startDate && years) errors.startDate = '보증 기간을 계산하려면 연금개시일을 골라 주세요.';
+  if (!values.payDay) errors.payDay = '지급일을 골라 주세요.';
+  if (years && !(/^\d+$/.test(years) && isGuaranteeYears(Number(years)))) errors.guaranteeYears = '1에서 100까지의 숫자로 입력해 주세요.';
   const amount = parseAmount(values.amount);
   if (amount.error) errors.amount = amount.error;
-  if (values.period === 'fixed' && !isMonth(values.endMonth)) errors.endMonth = '마지막으로 받는 달을 골라 주세요.';
-  else if (values.period === 'fixed' && !errors.startMonth && values.endMonth < values.startMonth && values.startMonth !== shownMonth) {
-    errors.endMonth = '마지막으로 받는 달이 다음에 받을 달보다 빠릅니다.';
-  }
-  if (values.guaranteeMonth && !isMonth(values.guaranteeMonth)) errors.guaranteeMonth = '달을 확인해 주세요.';
-  if (phone && !isPhone(phone)) errors.phone = '전화번호는 숫자와 하이픈(-)으로 입력해 주세요.';
+  const endMonth = values.period === 'fixed' ? values.endMonth : null;
+  const terms = { startDate: values.startDate || null, payDay: Number(values.payDay), cycle: Number(values.cycle), endMonth };
+  if (endMonth !== null && !isMonth(endMonth)) errors.endMonth = '마지막으로 받는 달을 골라 주세요.';
+  else if (endMonth !== null && !errors.startDate && !errors.payDay && terms.startDate && endMonth < firstPayMonth(terms)) errors.endMonth = '마지막으로 받는 달이 처음 받는 달보다 빠릅니다.';
   if (Object.keys(errors).length > 0) return { ok: false, errors };
-  const isSame = previous !== null && values.startMonth === shownMonth && cycle === previous.cycle;
   return {
     ok: true,
     fields: {
       name, kind: values.kind, company: values.company.trim() || null, phone: phone ? formatPhone(phone) : null,
-      payDay: Number(values.payDay), holidayRule: values.holidayRule, startMonth: isSame ? previous.startMonth : values.startMonth, cycle,
-      endMonth: values.period === 'fixed' ? values.endMonth : null, guaranteeMonth: values.guaranteeMonth || null,
+      ...terms, holidayRule: values.holidayRule, startMonth: trackedMonth(terms, today, previous, pendingMonth), guaranteeYears: years ? Number(years) : null,
       amount: amount.value, bank: values.bank.trim() || null, memo: values.memo, sensitive: values.sensitive,
     },
   };
