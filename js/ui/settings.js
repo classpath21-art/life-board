@@ -3,7 +3,7 @@
 import { h } from './dom.js';
 import { formatFullDate } from './format.js';
 import { storageProblem } from './problem.js';
-import { row } from './settings-pages.js';
+import { row } from './row.js';
 import { themeLabel } from './theme.js';
 import { voiceLabel } from './voice-setting.js';
 
@@ -29,6 +29,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadDirectVoic
         row('mic', 'evening', '말로 등록', voiceNote, actions.voice)),
       section('데이터와 안내',
         row('save', 'medicine', '백업과 복원', backupNote, actions.backup),
+        row('help', 'morning', '사용 방법', '자주 묻는 질문', actions.help),
         row('info', 'visit', '알아 두세요', '저장되는 곳, 알림', actions.about))));
 
   function refresh() {

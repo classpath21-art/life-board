@@ -27,6 +27,7 @@ import {
 import { createDoseTimesScreen } from './ui/dose-times.js';
 import { createDoseHistory } from './ui/doses.js';
 import { downloadText } from './ui/download.js';
+import { createHelp } from './ui/help.js';
 import { createFlow } from './ui/flow.js';
 import { createForm } from './ui/form.js';
 import { SLOT_LABEL, formatDate } from './ui/format.js';
@@ -219,6 +220,14 @@ const actions = {
   // 목록과 흐름은 같은 메뉴라 뒤로 가기에 쌓지 않는다.
   schedule: (view) => navigate(view, null, true),
   add: () => navigate('add'),
+  list: () => navigate('list'),
+  /** 종류를 골라 둔 등록 화면을 연다. 쓰던 내용은 그대로 둔다. */
+  start(type) {
+    addForm ??= createAddForm();
+    addForm.chooseType(type);
+    navigate('add');
+  },
+  help: () => navigate('help'),
   board: () => navigate('board'),
   settings: () => navigate('settings'),
   theme: () => navigate('theme'),
@@ -299,7 +308,7 @@ const actions = {
 const context = { load: store.load, loadLastBackup: store.loadLastBackup, loadTheme: store.loadTheme, loadDirectVoice: store.loadDirectVoice, actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
-  theme: createThemePage(context), voice: createVoicePage(context), backup: createBackupPage(context), about: createAboutPage(context),
+  theme: createThemePage(context), voice: createVoicePage(context), backup: createBackupPage(context), about: createAboutPage(context), help: createHelp(context),
   clinics: createClinicList(context), medicines: createMedicineList(context), doses: createDoseHistory(context),
   payees: createPayeeList(context), payKinds: createPayKindList(context), payments: createPayments(context),
 };
@@ -512,7 +521,7 @@ const NAV_ICON = { list: 'calendar', payments: 'wallet' };
 
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
-  theme: 'settings', voice: 'settings', backup: 'settings', about: 'settings',
+  theme: 'settings', voice: 'settings', backup: 'settings', about: 'settings', help: 'settings',
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'board', flow: 'list', payCategory: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };

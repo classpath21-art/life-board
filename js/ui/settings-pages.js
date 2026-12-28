@@ -2,18 +2,13 @@
 
 import { button, h } from './dom.js';
 import { formatFullDate } from './format.js';
-import { icon, iconBadge } from './icon.js';
 import { storageProblem } from './problem.js';
+import { row } from './row.js';
 import { createThemePicker } from './theme.js';
 import { createVoiceSetting } from './voice-setting.js';
 
-/** 설정의 한 줄. 누르면 화면을 열거나 바로 실행한다. */
-export function row(iconName, tone, title, note, onclick) {
-  return button([iconBadge(iconName, tone), h('span', { class: 'row-text' }, h('strong', {}, title), h('span', { class: 'row-note' }, note)), icon('next', 'row-mark')],
-    onclick, { class: 'row' });
-}
-
-const page = (title, actions, ...children) => h('div', { class: 'narrow' },
+/** 설정에서 들어가는 화면의 틀. */
+export const page = (title, actions, ...children) => h('div', { class: 'narrow' },
   h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, title)),
   h('div', { class: 'settings' }, children),
   h('div', { class: 'form-actions' }, button('설정으로', actions.settings)));

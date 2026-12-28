@@ -46,6 +46,12 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     fillVisitDate();
   }
 
+  function chooseType(value) {
+    if (value === type) return;
+    typeArea.querySelector(`[value="${value}"]`).checked = true;
+    pickType(value);
+  }
+
   const typeRadios = Object.entries(TYPE_LABEL).map(([value, label]) => h('label', { class: 'type-choice' },
     h('input', { type: 'radio', name: 'type', value, checked: value === type, onchange: () => { pickType(value); voiceNote.hidden = true; } }),
     kindIcon(value), h('span', {}, label)));
@@ -264,10 +270,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
 
   // 말한 것만 넣는다. 말하지 않은 칸은 그대로 두고, 꼭 필요한데 빈 칸은 그 자리에서 알린다.
   function fillSpoken({ type: spokenType, values: spoken, missing, notes }) {
-    if (spokenType !== type) {
-      typeArea.querySelector(`[value="${spokenType}"]`).checked = true;
-      pickType(spokenType);
-    }
+    chooseType(spokenType);
     for (const field of Object.values(allFields)) field.setError(null);
     for (const name of ['clinicId', 'payeeId', 'dueDate', 'time']) if (spoken[name]) fields[name].control.value = spoken[name];
     if (spoken.amount !== undefined) fields.amount.control.value = groupDigits(spoken.amount);
@@ -338,5 +341,6 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     element: h('div', { class: 'narrow' },
       h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, previous ? '일정 수정' : '등록')), form),
     refresh,
+    chooseType,
   };
 }
