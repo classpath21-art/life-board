@@ -5,6 +5,7 @@ import { todayLocal } from '../rules/dates.js';
 import { categoryTrend } from '../rules/paystats.js';
 import { button, h } from './dom.js';
 import { formatDate, formatMoney, formatVisitCost } from './format.js';
+import { monthBelow } from './pay-compare.js';
 import { categoryName, createFolds, formatRange, rankRow, yearChart } from './paystats.js';
 import { storageProblem } from './problem.js';
 
@@ -12,6 +13,7 @@ import { storageProblem } from './problem.js';
 export function createPayCategory({ load, actions }, { period, category }) {
   const element = h('div', { class: 'narrow' });
   const { entryFold, payeeFold } = createFolds();
+  const compareView = { mode: 'none' };
 
   const clinicFold = ({ clinic, total, visits }, today) => entryFold(clinic?.id ?? 'hidden', {
     name: clinic?.name ?? '병원 (이름 숨김)',
@@ -62,7 +64,7 @@ export function createPayCategory({ load, actions }, { period, category }) {
         h('p', { class: 'pay-total' }, formatMoney(total)),
         left > 0 ? h('p', {}, `납부할 금액 ${formatMoney(left)} 포함`) : null,
         missing > 0 ? h('p', {}, `금액을 적지 않은 납부 ${missing}건은 넣지 않았습니다.`) : null,
-        yearChart(months, { split: { parts, months } })),
+        yearChart(months, { split: { parts, months }, below: monthBelow(trend, today, compareView, { onFill: category === 'medical' ? null : actions.payees }) })),
       ...(medical ? medicalContent(medical, today) : paymentContent(trend, data, today)),
     ];
     element.replaceChildren(header, h('p', { class: 'pay-period' }, formatRange(months)), back, ...content.filter(Boolean));

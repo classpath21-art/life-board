@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createItem, emptyData, validateData } from '../js/rules/items.js';
-import { categoryTrend, kindTrend, rankSpending, yearPayments, yearSplit, yearTotals } from '../js/rules/paystats.js';
+import { categoryTrend, kindTrend, monthCompare, rankSpending, yearCompare, yearPayments, yearSplit, yearTotals } from '../js/rules/paystats.js';
 import { parseForm } from '../js/rules/form.js';
 import { groupDigits } from '../js/ui/format.js';
 
@@ -157,4 +157,55 @@ test('해마다의 지출 금액을 가까운 해부터 보여준다', () => {
     { year: '2027', paid: 6427, paidMonths: 5, average: 1285 }, { year: '2026', paid: 9, paidMonths: 1, average: 9 }, { year: '2025', paid: 40, paidMonths: 1, average: 40 },
   ]);
   assert.deepEqual(yearTotals([]), []);
+});
+
+const brief = ({ state, change }) => (change === undefined ? [state] : [state, change]);
+
+test('고른 달을 이전 달과 지난해 같은 달과 견준다', () => {
+  const items = [
+    pay('1', 'a', '2026-12-31', 90), pay('2', 'd', '2026-12-05', 40), pay('3', 'a', '2027-01-31', 100), pay('4', 'c', '2027-01-10', 50),
+    pay('5', 'a', '2027-02-28', 70, { completedAt: null }), pay('6', 'c', '2027-02-10', 50), pay('7', 'a', '2026-02-28', 60),
+    pay('8', 'c', '2027-03-10', null), pay('9', 's', '2027-02-05', 8), visit('v', '2027-01-03', 9), visit('w', '2027-02-03', 6),
+  ];
+  const split = yearSplit({ ...data, items }, '2027', '2027-02-15', 'kind');
+  const february = monthCompare(split, 1, 'previous', '2027-02-15');
+  assert.deepEqual([february.now.month, february.before.month, ...brief(february)], ['2027-02', '2027-01', 'less', 25]);
+  assert.deepEqual(february.rows.map((row) => [row.part.key, ...brief(row)]), [['kind-gas', 'less', 30], ['kind-care', 'same'], ['medical', 'open'], ['hidden', 'none']]);
+  // 해가 넘어가도 견주고, 이 해에 없는 종류는 이름 없이 모은다.
+  const january = monthCompare(split, 0, 'previous', '2027-02-15');
+  assert.deepEqual([january.before.month, ...brief(january)], ['2026-12', 'more', 29]);
+  assert.deepEqual(january.rows.map((row) => [row.part?.key ?? null, ...brief(row)]), [['kind-gas', 'more', 10], ['kind-care', 'none'], ['medical', 'none'], [null, 'gone']]);
+  assert.equal(january.rows.at(-1).before.paid, 40);
+  assert.deepEqual([monthCompare(split, 1, 'lastYear', '2027-02-15').before.month, ...brief(monthCompare(split, 1, 'lastYear', '2027-02-15'))], ['2026-02', 'more', 74]);
+  assert.deepEqual(brief(monthCompare(split, 0, 'lastYear', '2027-02-15')), ['none']);
+  assert.deepEqual(brief(monthCompare(split, 2, 'previous', '2027-02-15')), ['future']);
+  assert.deepEqual(brief(monthCompare(split, 2, 'previous', '2027-03-15')), ['missing']);
+  assert.deepEqual(brief(monthCompare(split, 3, 'previous', '2027-04-15')), ['gone']);
+});
+
+test('종류와 분류의 열두 달 밖에 있는 달과도 견준다', () => {
+  const items = [pay('1', 'a', '2026-02-28', 60), pay('2', 'a', '2027-02-28', 70), pay('3', 'c', '2026-02-10', 5), visit('v', '2026-02-03', 9), visit('w', '2027-02-03', 6)];
+  const own = { ...data, items };
+  assert.deepEqual(brief(monthCompare(kindTrend(own, 'gas', '2027-02', '2027-02-15').split, 11, 'lastYear', '2027-02-15')), ['more', 10]);
+  const category = monthCompare(categoryTrend(own, 'housing', '2027-02', '2027-02-15'), 11, 'lastYear', '2027-02-15');
+  assert.deepEqual([...brief(category), category.rows.length], ['more', 5, 2]);
+  const medical = categoryTrend(own, 'medical', '2027-02', '2027-02-15');
+  assert.deepEqual([medical.total, ...brief(monthCompare(medical, 11, 'lastYear', '2027-02-15'))], [6, 'open']);
+  assert.deepEqual(brief(monthCompare(medical, 11, 'lastYear', '2027-03-15')), ['less', 3]);
+  const waiting = [pay('1', 'a', '2026-12-31', 60, { completedAt: null, repeat }), pay('2', 'b', '2027-01-31', 70)];
+  assert.deepEqual(brief(monthCompare(yearSplit({ ...data, items: waiting }, '2027', '2027-02-15', 'kind'), 0, 'previous', '2027-02-15')), ['overdue']);
+});
+
+test('한 해를 지난해와 견주고 올해는 같은 달까지만 센다', () => {
+  const items = [
+    pay('1', 'a', '2026-01-31', 60), pay('2', 'a', '2026-02-28', 60), pay('3', 'a', '2026-06-30', 900), pay('4', 'd', '2026-01-05', 5),
+    pay('5', 'a', '2027-01-31', 50), pay('6', 'a', '2027-02-28', 90, { completedAt: null }), pay('7', 'a', '2027-06-30', 700, { completedAt: null }),
+  ];
+  const year = yearCompare({ ...data, items }, '2027', '2027-02-15', 'kind');
+  assert.deepEqual([year.before, year.until, year.now.paid, year.now.left, year.old.paid, ...brief(year)], ['2026', 2, 50, 90, 125, 'more', 15]);
+  assert.deepEqual(year.rows.map((row) => [row.part?.key ?? null, ...brief(row)]), [['kind-gas', 'more', 20], [null, 'gone']]);
+  assert.deepEqual([yearCompare({ ...data, items }, '2026', '2027-02-15', 'kind').until, ...brief(yearCompare({ ...data, items }, '2026', '2027-02-15', 'kind'))], [12, 'none']);
+  assert.equal(yearCompare({ ...data, items }, '2028', '2027-02-15', 'kind'), null);
+  assert.deepEqual(brief(yearCompare({ ...data, items: items.slice(1) }, '2027', '2027-02-15', 'kind')), ['more', 15 + 60]);
+  assert.deepEqual(brief(yearCompare({ ...data, items: items.filter(({ id }) => id !== '2') }, '2027', '2027-02-15', 'kind')), ['few']);
 });
