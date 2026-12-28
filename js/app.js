@@ -1,6 +1,6 @@
 // 화면 전환과 동작 연결. 규칙과 저장소를 화면에 이어 준다.
 
-import { backupFileName, checkBackupSize, parseBackup, serializeBackup } from './rules/backup.js';
+import { backupFileDate, backupFileName, checkBackupSize, parseBackup, serializeBackup } from './rules/backup.js';
 import { addItem, addVisited, buildItem, findPending, mergeFields, removeItem, restoreItem, saveVisitCosts, undoCompleteAndAdded, updateItem } from './rules/changes.js';
 import { findEntry } from './rules/catalog.js';
 import { clinicCatalog, visitDate } from './rules/clinics.js';
@@ -100,6 +100,18 @@ function afterChange(message, onUndo = null, keep = false) {
   refresh();
   focusHeading();
   showToast(message, { onUndo, keep });
+}
+
+// 확인을 받고 백업 파일을 저장한다. 그만두면 null.
+async function saveBackupFile() {
+  if (!await confirmBackup()) return null;
+  const loaded = store.load();
+  if (!loaded.ok) return loaded;
+  const today = todayLocal();
+  downloadText(backupFileName(today), serializeBackup(loaded.data));
+  const saved = store.saveLastBackup(today);
+  if (saved.ok) refresh();
+  return saved;
 }
 
 // 교체한 뒤 다른 변경이 없을 때만 교체 전 데이터로 돌아간다.
@@ -259,17 +271,9 @@ const actions = {
     else reportFailure(result);
   },
   async exportFile() {
-    if (!await confirmBackup()) return;
-    const loaded = store.load();
-    if (!loaded.ok) {
-      reportFailure(loaded);
-      return;
-    }
-    const today = todayLocal();
-    downloadText(backupFileName(today), serializeBackup(loaded.data));
-    const saved = store.saveLastBackup(today);
-    if (saved.ok) afterChange('백업 파일을 내려받습니다. 다운로드 폴더에서 확인해 주세요.');
-    else reportFailure(saved);
+    const result = await saveBackupFile();
+    if (result?.ok) afterChange('백업 파일을 내려받습니다. 다운로드 폴더에서 확인해 주세요.');
+    else if (result) reportFailure(result);
   },
   /** 파일이 잘못되었으면 오류를 돌려주고 아무것도 바꾸지 않는다. */
   async importFile(file) {
@@ -285,7 +289,10 @@ const actions = {
     if (!parsed.ok) return parsed;
 
     const shown = store.load();
-    if (!await confirmRestore(shown.ok ? shown.data : null, parsed.data)) return { ok: true };
+    const agreed = await confirmRestore({
+      current: shown.ok ? shown.data : null, file: parsed.data, fileDate: backupFileDate(file.name), onBackup: saveBackupFile,
+    });
+    if (!agreed) return { ok: true };
     const previous = store.load();
     const replaced = store.replaceAll(parsed.data);
     if (!replaced.ok) return replaced;
@@ -294,7 +301,8 @@ const actions = {
     return { ok: true };
   },
   async clearAll() {
-    if (!await confirmClear()) return;
+    const shown = store.load();
+    if (!await confirmClear({ current: shown.ok ? shown.data : null, lastBackup: store.loadLastBackup(), onBackup: saveBackupFile })) return;
     const result = store.clearAll();
     if (!result.ok) {
       reportFailure(result);
@@ -404,7 +412,7 @@ function createEditForm(id) {
       return result;
     },
     async onDelete() {
-      if (!await confirmDelete(item)) return;
+      if (!await confirmDelete(item, itemTitle(item, loadData()))) return;
       const result = change((data) => removeItem(data, id));
       if (!result.ok) {
         reportFailure(result);
@@ -446,7 +454,7 @@ function createEntryEditor({ list, label, catalog, createEntry }, id) {
         reportFailure(check);
         return;
       }
-      if (!await confirmDeleteEntry(label)) return;
+      if (!await confirmDeleteEntry(label, previous.name)) return;
       const result = change((data) => catalog.remove(data, id));
       if (!result.ok) {
         reportFailure(result);

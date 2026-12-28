@@ -1,6 +1,6 @@
 // 백업 파일의 이름, 내용, 검사와 백업 안내 기준.
 
-import { daysBetween } from './dates.js';
+import { daysBetween, isValidDate } from './dates.js';
 import { SCHEMA_VERSION, upgradeData, validateData, validateItem } from './items.js';
 
 // localStorage에 들어가는 양보다 넉넉하다. 이보다 크면 이 앱의 백업이 아니다.
@@ -11,6 +11,24 @@ const invalid = (message) => ({ ok: false, error: { code: 'invalid-file', messag
 
 export function backupFileName(today) {
   return `life-board-backup-${today}.json`;
+}
+
+/** 백업 파일 이름에 든 날짜. 이름이 바뀌어 알 수 없으면 null. */
+export function backupFileDate(name) {
+  const date = /life-board-backup-(\d{4}-\d{2}-\d{2})/.exec(name)?.[1] ?? null;
+  return isValidDate(date) ? date : null;
+}
+
+const COUNTED = ['items', 'clinics', 'medicines', 'payees', 'doses'];
+
+/** 삭제와 복원 전에 보여줄 수. */
+export function countData(data) {
+  return Object.fromEntries(COUNTED.map((name) => [name, data[name].length]));
+}
+
+/** 파일로 바꾸면 줄어드는 것과 그 수. */
+export function countLost(current, file) {
+  return Object.fromEntries(COUNTED.map((name) => [name, current[name].length - file[name].length]).filter(([, lost]) => lost > 0));
 }
 
 /** 저장 데이터를 그대로 담는다. */
