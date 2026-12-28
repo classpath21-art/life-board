@@ -24,7 +24,8 @@ export async function startServer() {
   });
   await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
   return {
-    url: `http://127.0.0.1:${server.address().port}/life-board/`,
+    // 지문(WebAuthn)은 숫자 주소에서 쓸 수 없어 이름으로 연다.
+    url: `http://localhost:${server.address().port}/life-board/`,
     patch,
     close: () => new Promise((resolve) => {
       server.close(resolve);
