@@ -1,7 +1,7 @@
 // 지출 통계의 그림과 목록: 달마다 막대그래프, 금액이 큰 순서, 납부 대상마다 낸 것.
 
 import { previousPayment } from '../rules/payments.js';
-import { rankSpending } from '../rules/paystats.js';
+import { rankSpending, seriesOf } from '../rules/paystats.js';
 import { button, h, svg } from './dom.js';
 import { CATEGORY_LABEL, formatAmount, formatDate, formatMoney, formatMonth } from './format.js';
 import { icon } from './icon.js';
@@ -43,6 +43,20 @@ export function bar(part, all, series = null) {
   return svg('svg', { class: 'pay-bar', 'aria-hidden': 'true' },
     svg('rect', { width: '100%', height: '100%', rx: '5', class: 'pay-bar-all' }),
     width > 0 ? svg('rect', { width: `${width}%`, height: '100%', rx: '5', class: series === null ? 'pay-bar-paid' : `pay-bar-paid ${seriesClass(series)}` }) : null);
+}
+
+/** 몫을 이어 붙인 가로 막대. rows는 [{ paid, series }]이고 all의 나머지는 비운다. 색은 그래프의 몫과 같다. */
+export function stackBar(rows, all) {
+  let start = 0;
+  return svg('svg', { class: 'pay-bar', 'aria-hidden': 'true' },
+    svg('rect', { width: '100%', height: '100%', rx: '5', class: 'pay-bar-all' }),
+    rows.filter(({ paid }) => paid > 0).map(({ paid, series }) => {
+      const gap = start > 0 ? 0.8 : 0;
+      const width = (paid / all) * 100;
+      const part = svg('rect', { x: `${start + gap}%`, width: `${Math.max(width - gap, 0.5)}%`, height: '100%', rx: '3', class: `pay-bar-paid ${seriesClass(series)}` });
+      start += width;
+      return part;
+    }));
 }
 
 /**
@@ -176,16 +190,16 @@ function beforeName(period, today) {
 }
 
 /**
- * 순위 한 줄. rank는 { total, left, ... }, all은 비율을 낼 합계다. series가 참이면 그래프의 몫과 같은 색을 쓴다.
+ * 순위 한 줄. rank는 { total, left, ... }, all은 비율을 낼 합계다. series는 그래프의 몫과 같은 색의 차례다.
  * onOpen이 null이면 누를 수 없는 줄이다.
  */
-export function rankRow(rank, index, all, { series = false, leftName, change = null, onOpen }) {
+export function rankRow(rank, index, all, { series, leftName, change = null, onOpen }) {
   const percent = all > 0 ? (rank.total / all) * 100 : 0;
   const content = [
     h('span', { class: 'row-text' },
       h('span', { class: 'pay-line' }, h('strong', {}, `${index + 1}. ${partName(rank)}`),
         h('span', { class: 'pay-amount' }, `${formatMoney(rank.total)} · ${percent > 0 && percent < 1 ? '1% 미만' : `${Math.round(percent)}%`}`)),
-      bar(rank.total, all, series ? index : null),
+      bar(rank.total, all, series),
       rank.left > 0 ? h('span', { class: 'row-note' }, `${leftName} ${formatMoney(rank.left)} 포함`) : null,
       change ? h('span', { class: 'row-note' }, change) : null)];
   return onOpen ? button([...content, icon('next', 'row-mark')], onOpen, { class: 'row' }) : h('div', { class: 'row' }, content);
@@ -194,7 +208,7 @@ export function rankRow(rank, index, all, { series = false, leftName, change = n
 /**
  * 금액이 큰 순서. 종류별과 분류별을 바꿔 보고, 누르면 onOpen(rank)를 부른다.
  * 연별에 견줄 기록이 모자라면 onFill로 가는 버튼을 둔다.
- * 연별은 위의 그래프와 같은 색을 쓰고, 묶는 방법을 바꾸면 onMode를 불러 그래프도 바꾼다.
+ * 월별과 연별 모두 그 해의 그래프와 같은 색을 쓰고, 묶는 방법을 바꾸면 onMode를 불러 위의 막대도 바꾼다.
  * view는 { by, all }이고 화면을 다시 그려도 남는다.
  */
 export function rankSection(data, period, today, view, { onOpen, onFill, onMode = () => {} }) {
@@ -206,6 +220,7 @@ export function rankSection(data, period, today, view, { onOpen, onFill, onMode 
     const ranks = rankSpending(data, period, today, view.by);
     const all = ranks.reduce((sum, { total }) => sum + total, 0);
     const shown = view.all ? ranks : ranks.slice(0, RANK_SHORT);
+    const slots = seriesOf(data, period.slice(0, 4), today, view.by);
     const before = beforeName(period, today);
     // 의료비는 지난 납부로 채울 수 없다.
     const canFill = isYear && ranks.some(({ category, change }) => category !== 'medical' && ['none', 'few'].includes(change?.state));
@@ -221,7 +236,7 @@ export function rankSection(data, period, today, view, { onOpen, onFill, onMode 
       h('div', { class: 'choices rank-modes', role: 'group', 'aria-label': '묶는 방법' }, pick('kind', '종류별'), pick('category', '분류별')),
       // 숨긴 납부는 어느 분류인지 알리지 않으므로 열 곳이 없다.
       h('div', { class: 'sheet' }, shown.map((rank, index) => rankRow(rank, index, all, {
-        series: isYear, leftName, change: rankChange(rank.change, before), onOpen: rank.hidden ? null : () => onOpen(rank),
+        series: slots.get(rank.key), leftName, change: rankChange(rank.change, before), onOpen: rank.hidden ? null : () => onOpen(rank),
       }))),
       ...(ranks.length > RANK_SHORT ? [button(view.all ? '5개만 보기' : `모두 보기 (${ranks.length}개)`, () => {
         view.all = !view.all;

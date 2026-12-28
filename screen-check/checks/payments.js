@@ -21,9 +21,17 @@ export default async function check(open) {
   await app.has('▲ 7,000원', ranks);
   await app.hasNot('가스비', ranks);
   await app.look('1-month');
+  // 월별과 연별, 해마다에서 같은 종류는 같은 색이다.
+  const colorsIn = async (area) => [...(await area.locator('.pay-bar-paid').evaluateAll((parts) => parts.map((part) => getComputedStyle(part).fill)))];
+  const phone = await colorsIn(ranks.locator('.row', { hasText: '휴대폰' }));
+  assert.deepEqual(await colorsIn(page.locator('.pay-hero')), phone, '이번 달에 낸 것은 휴대폰 요금뿐이다');
   await button('연별').click();
   await app.has('관리비 2,706,000원', ranks);
   await app.look('2-year');
+  assert.deepEqual(await colorsIn(ranks.locator('.row', { hasText: '휴대폰' })), phone);
+  const care = await colorsIn(ranks.locator('.row', { hasText: '관리비' }));
+  assert.deepEqual(await colorsIn(years.locator('button', { hasText: '2025년' })), care);
+  assert.equal((await colorsIn(years.locator('.year-shown > .pay-bar'))).length, 5);
 
   // 달 비교. 다른 달을 골라도 비교가 남고, 해를 넘겨 견준다.
   // 옆 달의 높은 막대와 겹치는 금액은 막대 위에 쓰지 않는다.
@@ -63,6 +71,7 @@ export default async function check(open) {
   await app.has('2024년 기록 없음 지금 보는 해', years);
   await app.has('지출한 1개월 2024년 기록 없음', years);
   await app.has('지난 납부 넣기로 넣으세요.');
+  assert.deepEqual(await colorsIn(years.locator('button', { hasText: /^2025년/ })), care);
   await app.look('4-empty');
   await button('올해로').click();
 

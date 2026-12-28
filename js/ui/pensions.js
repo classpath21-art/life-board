@@ -4,11 +4,11 @@ import { addMonths, todayLocal } from '../rules/dates.js';
 import { guaranteePeriod, monthDeposits, nextPendingMonth, payDate, remainingCount, yearDeposits, yearTotals } from '../rules/pensions.js';
 import { createCatalogList } from './catalog.js';
 import { changeMark, changeText, depositAmount, depositTag, movedText, pensionTitle, portion } from './deposit.js';
-import { button, h, labeled, svg } from './dom.js';
+import { button, h, labeled } from './dom.js';
 import { HOLIDAY_RULE_LABEL, PENSION_KIND_LABEL, formatDate, formatFullDate, formatGuarantee, formatMoney, formatMonth, formatPensionCycle } from './format.js';
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
-import { bar, formatPeriod, seriesClass, yearChart, yearRow, yearSection, withYear } from './paystats.js';
+import { bar, formatPeriod, seriesClass, stackBar, yearChart, yearRow, yearSection, withYear } from './paystats.js';
 import { storageProblem } from './problem.js';
 
 const monthOf = (date) => date.slice(0, 7);
@@ -29,20 +29,6 @@ function depositRow(entry, today, actions) {
     record?.memo ? h('span', { class: 'row-note' }, record.memo) : null,
     h('span', { class: 'pay-line' }, depositTag(entry), h('span', { class: 'row-edit' }, pending ? '입금 확인' : '수정')))],
   () => actions.openDeposit(pension.id, entry.month), { class: 'row' });
-}
-
-// 연금마다의 몫을 이어 붙인 가로 막대. all의 나머지는 아직 들어오지 않은 만큼 비운다. 색은 그래프와 같다.
-function stackBar(rows, all) {
-  let start = 0;
-  return svg('svg', { class: 'pay-bar', 'aria-hidden': 'true' },
-    svg('rect', { width: '100%', height: '100%', rx: '5', class: 'pay-bar-all' }),
-    rows.filter(({ paid }) => paid > 0).map(({ paid, series }) => {
-      const gap = start > 0 ? 0.8 : 0;
-      const width = (paid / all) * 100;
-      const part = svg('rect', { x: `${start + gap}%`, width: `${Math.max(width - gap, 0.5)}%`, height: '100%', rx: '3', class: `pay-bar-paid ${seriesClass(series)}` });
-      start += width;
-      return part;
-    }));
 }
 
 // 앞 달과 견준 글. 아직 들어오지 않았으면 입금 예정이 대신 알려준다.
