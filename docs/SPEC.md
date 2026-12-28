@@ -388,7 +388,8 @@
 
 ## 백업과 복원
 
-- 백업 파일은 저장 데이터(`schemaVersion`, `clinics`, `medicines`, `payees`, `payKinds`, `items`, `doseTimes`, `doses`)를 그대로 담은 JSON이다. 이름은 `life-board-backup-YYYY-MM-DD.json`이다.
+- 백업 파일은 저장 데이터(`schemaVersion`, `clinics`, `medicines`, `payees`, `payKinds`, `items`, `doseTimes`, `doses`)를 그대로 담은 JSON이다. 이름은 `life-board-backup-YYYY-MM-DD-HHMM.json`이고 저장한 기기의 현지 날짜와 시각이다. 시각이 없는 예전 이름의 파일도 복원한다.
+- 앱은 내려받은 파일의 폴더를 고르거나 예전 파일을 지울 수 없다. 백업과 복원 화면에 최근 파일 두세 개만 두고 정리하는 방법과, 다른 기기에도 복사해 두라는 것을 안내한다.
 - 저장하기 전에 암호화되지 않은 파일이라고 알린다.
 - 마지막 백업일은 파일을 내려받기 시작한 날이다. 실제로 저장되었는지는 앱이 알 수 없다. (선택)
 - 일정이 있는데 마지막 백업이 14일을 넘었거나 백업한 적이 없으면 현황판에 안내한다. **백업하기**를 누르면 백업과 복원 화면이 열린다. (선택: 백업한 적이 없는 경우)

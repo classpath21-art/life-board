@@ -116,7 +116,7 @@ test('일정이 있고 백업한 지 14일을 넘으면 안내한다', () => {
   assert.equal(needsBackup(items, '2026-12-20', '2027-01-04'), true);
   assert.equal(needsBackup(items, null, '2027-01-04'), true);
   assert.equal(needsBackup([], null, '2027-01-04'), false);
-  assert.equal(backupFileName('2027-01-04'), 'life-board-backup-2027-01-04.json');
+  assert.equal(backupFileName('2027-01-04', '09:05'), 'life-board-backup-2027-01-04-0905.json');
 });
 
 test('마지막 백업일이 잘못되었으면 없는 것으로 본다', () => {
@@ -124,7 +124,8 @@ test('마지막 백업일이 잘못되었으면 없는 것으로 본다', () => 
 });
 
 test('백업 파일 이름에서 저장한 날을 읽는다', () => {
-  assert.equal(backupFileDate(backupFileName('2027-02-01')), '2027-02-01');
+  assert.equal(backupFileDate(backupFileName('2027-02-01', '16:14')), '2027-02-01');
+  assert.equal(backupFileDate('life-board-backup-2027-02-01.json'), '2027-02-01');
   assert.equal(backupFileDate('life-board-backup-2027-02-01 (1).json'), '2027-02-01');
   assert.equal(backupFileDate('life-board-backup-2027-02-31.json'), null);
   assert.equal(backupFileDate('다른 이름.json'), null);

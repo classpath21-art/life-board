@@ -9,11 +9,12 @@ export const BACKUP_REMIND_DAYS = 14;
 
 const invalid = (message) => ({ ok: false, error: { code: 'invalid-file', message } });
 
-export function backupFileName(today) {
-  return `life-board-backup-${today}.json`;
+/** 같은 날의 파일도 구분되게 시각을 넣는다. time은 HH:MM이고, 파일 이름에 쓸 수 없는 쌍점은 뺀다. */
+export function backupFileName(today, time) {
+  return `life-board-backup-${today}-${time.replace(':', '')}.json`;
 }
 
-/** 백업 파일 이름에 든 날짜. 이름이 바뀌어 알 수 없으면 null. */
+/** 백업 파일 이름에 든 날짜. 시각이 없는 예전 이름도 읽는다. 이름이 바뀌어 알 수 없으면 null. */
 export function backupFileDate(name) {
   const date = /life-board-backup-(\d{4}-\d{2}-\d{2})/.exec(name)?.[1] ?? null;
   return isValidDate(date) ? date : null;
