@@ -16,6 +16,8 @@
   --visit: light-dark(#1f5987, #93c6f0);
   --payment: light-dark(#6b3fa0, #cdb0f5);
   --danger: light-dark(#a4261d, #ff9d92);
+  --change-more: light-dark(#a4261d, #ff9d92);
+  --change-less: light-dark(#1f5987, #93c6f0);
   --nav-height: 4.25rem;
   --round: 1.125rem;
 }
@@ -477,6 +479,9 @@ summary { padding-block: 0.75rem; min-height: 3rem; color: var(--accent); font-w
 .month-steps { display: grid; grid-template-columns: auto 1fr auto; align-items: center; margin-bottom: 0.75rem; text-align: center; }
 .month-steps button { display: flex; align-items: center; justify-content: center; gap: 0.25rem; padding-inline: 0.75rem; }
 .month-steps .back { transform: rotate(180deg); }
+/* 지출이 늘면 살펴볼 것이라 빨강, 줄면 파랑. 같으면 기본색이다. */
+.change-more { color: var(--change-more); }
+.change-less { color: var(--change-less); }
 .rank-more, .rank-fill { width: 100%; margin-top: 0.75rem; }
 .month-now { width: 100%; margin-bottom: 0.75rem; }
 .pay-period { margin-bottom: 0.75rem; }

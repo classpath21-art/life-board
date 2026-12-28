@@ -83,12 +83,12 @@ export function yearChart(months) {
 
 const RANK_SHORT = 5; // 처음에 보여주는 수
 
-// 지난 기간과 견준 글. 늘고 준 것이 좋고 나쁨은 아니므로 색으로 나누지 않는다.
+// 지난 기간과 견준 글. 차이 금액에만 색을 넣어 달라진 줄이 눈에 띄게 한다. 색 없이도 읽히게 ▲▼와 글자를 함께 쓴다.
 function rankChange(change, before) {
   if (!change) return null;
   return {
-    more: () => `▲ ${before}보다 ${formatMoney(change.change)} 많음`,
-    less: () => `▼ ${before}보다 ${formatMoney(change.change)} 적음`,
+    more: () => [`${before}보다 `, h('strong', { class: 'change-more' }, `▲ ${formatMoney(change.change)} 많음`)],
+    less: () => [`${before}보다 `, h('strong', { class: 'change-less' }, `▼ ${formatMoney(change.change)} 적음`)],
     same: () => `${before}과 같음`,
     none: () => `${before} 기록 없음`,
     few: () => `${before} 기록이 적어 비교하지 않음`,
