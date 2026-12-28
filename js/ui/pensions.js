@@ -8,7 +8,7 @@ import { button, h, labeled, svg } from './dom.js';
 import { HOLIDAY_RULE_LABEL, PENSION_KIND_LABEL, formatDate, formatFullDate, formatGuarantee, formatMoney, formatMonth, formatPensionCycle } from './format.js';
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
-import { bar, formatPeriod, seriesClass, yearChart } from './paystats.js';
+import { bar, formatPeriod, seriesClass, yearChart, yearSection } from './paystats.js';
 import { storageProblem } from './problem.js';
 
 const monthOf = (date) => date.slice(0, 7);
@@ -76,6 +76,7 @@ function changeLine(entry, name, openText, tag = 'p') {
 export function createPensions({ load, actions }) {
   let shown = null; // 보고 있는 달. null이면 이번 달이다. 연별은 이 달의 해를 보여준다.
   let mode = 'month';
+  let yearView = { all: false };
   const element = h('div', { class: 'narrow pensions' });
 
   function move(month) {
@@ -111,10 +112,21 @@ export function createPensions({ load, actions }) {
     ];
   }
 
+  // 첫 번째와 두 번째는 합계와 해마다이고, 나머지는 연금 관리 버튼 아래에 보여줄 것이다.
   function yearContent(data, year, today) {
     const { months, parts, rows, paid, left, missing, count } = yearDeposits(data, year, today);
     const totals = yearTotals(data, today);
     const max = Math.max(...totals.map((entry) => entry.paid), 1);
+    function yearRow(entry) {
+      const range = entry.until > 0 && entry.until < 12 ? ` ${entry.until === 1 ? '1월' : `1~${entry.until}월`}` : '';
+      const text = [
+        h('span', { class: 'pay-line' }, h('strong', {}, `${Number(entry.year)}년`), h('strong', { class: 'pay-amount' }, formatMoney(entry.paid))),
+        stackBar(entry.rows, max),
+        changeLine(entry, `${Number(entry.before)}년${range}`, '아직 다 들어온 달이 없어 비교하지 않음', 'span')];
+      if (entry.year === year) return h('div', { class: 'sheet-body year-shown' }, text, h('span', { class: 'row-note' }, '지금 보는 해'));
+      return button([h('span', { class: 'row-text' }, text), icon('next', 'row-mark')],
+        () => openAt(`${entry.year}-${(shown ?? monthOf(todayLocal())).slice(5)}`, 'year'), { class: 'row' });
+    }
     return [
       count === 0 ? h('p', { class: 'none' }, '이 해에 받는 연금이 없습니다.') : h('section', { class: 'sheet pay-year', 'aria-label': '합계' },
         h('p', {}, year === today.slice(0, 4) ? '올해 받은 연금' : '받은 연금'),
@@ -124,18 +136,8 @@ export function createPensions({ load, actions }) {
         paid + left > 0 ? h('div', {}, yearChart(months, {
           split: { months, parts: parts.map((part) => ({ ...part, name: pensionTitle(part) })) }, words: { paid: '받은 금액', left: '입금 예정' },
         })) : null),
+      totals.length > 0 ? yearSection(totals, year, yearView, yearRow).element : null,
       rows.length > 0 ? pensionRows(rows, paid, ({ pension }) => PENSION_KIND_LABEL[pension.kind]) : null,
-      totals.length > 0 ? h('section', { class: 'group', 'aria-label': '해마다' }, h('h2', { class: 'section-title' }, '해마다'),
-        h('div', { class: 'sheet' }, totals.map((entry) => {
-          const range = entry.until > 0 && entry.until < 12 ? ` ${entry.until === 1 ? '1월' : `1~${entry.until}월`}` : '';
-          const text = [
-            h('span', { class: 'pay-line' }, h('strong', {}, `${Number(entry.year)}년`), h('strong', { class: 'pay-amount' }, formatMoney(entry.paid))),
-            bar(entry.paid, max),
-            changeLine(entry, `${Number(entry.before)}년${range}`, '아직 다 들어온 달이 없어 비교하지 않음', 'span')];
-          if (entry.year === year) return h('div', { class: 'sheet-body year-shown' }, text, h('span', { class: 'row-note' }, '지금 보는 해'));
-          return button([h('span', { class: 'row-text' }, text), icon('next', 'row-mark')],
-            () => openAt(`${entry.year}-${(shown ?? monthOf(todayLocal())).slice(5)}`, 'year'), { class: 'row' });
-        }))) : null,
     ];
   }
 
@@ -174,15 +176,15 @@ export function createPensions({ load, actions }) {
       }, { 'aria-label': name, disabled: target === null });
     };
     const isCurrent = byYear ? year === current.slice(0, 4) : month === current;
-    const [total, ...content] = byYear ? yearContent(data, year, today) : monthContent(data, month, today);
+    const content = byYear ? yearContent(data, year, today) : monthContent(data, month, today);
     element.replaceChildren(header, tabs, ...[
       h('div', { class: 'month-steps' }, step(-1, [icon('next', 'back'), '이전']), h('h2', { role: 'status' }, formatPeriod(byYear ? year : month)), step(1, ['다음', icon('next')])),
       isCurrent ? null : button(byYear ? '올해로' : '이번 달로', () => move(current), { class: 'month-now' }),
-      total, button('연금 관리', actions.pensionList, { class: 'month-now' }), ...content,
+      ...content.splice(0, byYear ? 2 : 1), button('연금 관리', actions.pensionList, { class: 'month-now' }), ...content,
     ].filter(Boolean));
   }
 
-  return { element, refresh, reset() { shown = null; mode = 'month'; } };
+  return { element, refresh, reset() { shown = null; mode = 'month'; yearView = { all: false }; } };
 }
 
 function pensionCard(pension, data, today, actions) {
