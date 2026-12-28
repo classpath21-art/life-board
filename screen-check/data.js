@@ -1,0 +1,65 @@
+// 화면 시험에 쓰는 가짜 데이터. 저장소가 공개되어 있으므로 실제 이름과 금액을 넣지 않는다.
+// 앱이 여는 날은 TODAY로 고정한다.
+
+import { emptyData, validateData } from '../js/rules/items.js';
+
+export const TODAY = '2026-12-27';
+export const NOW = `${TODAY}T11:30:00+09:00`;
+
+const base = { title: '', memo: '', sensitive: false, completedAt: null, nextId: null };
+const monthly = (anchorDate) => ({ kind: 'monthly', anchorDate });
+
+const clinic = (id, name, extra = {}) => ({ id, name, phone: '02-000-0000', address: '예시시 예시로 1', memo: '', sensitive: false, ...extra });
+const medicine = (id, name, slots) => ({
+  id, name, condition: '예시 병명', directions: '하루 한 번', manufacturer: null, effects: null, dosage: null, memo: '',
+  slots, schedule: { kind: 'daily' }, look: null, photo: null,
+});
+const payee = (id, name, kindId, extra = {}) => ({
+  id, name, kindId, organization: null, method: null, varies: false, endDate: null, memo: '', sensitive: false, ...extra,
+});
+const payment = (id, payeeId, dueDate, amount, extra = {}) => ({
+  ...base, id, type: 'payment', payeeId, dueDate, amount, repeat: null, skipped: false, completedAt: dueDate, ...extra,
+});
+const visit = (id, clinicId, dueDate, extra = {}) => ({
+  ...base, id, type: 'visit', clinicId, dueDate, time: null, repeat: null, treatmentCost: null, medicineCost: null, ...extra,
+});
+
+/** 여러 상태의 일정이 고루 있는 데이터. change로 일부를 바꾼다. */
+export function sampleData(change = () => {}) {
+  const items = [
+    payment('care-last-year', 'care', '2025-12-28', 175000),
+    payment('secret-1', 'secret', '2026-06-30', 10000),
+    payment('car-1', 'car', '2026-03-31', 640000),
+    visit('visit-done', 'a', '2026-11-14', { completedAt: '2026-11-14', treatmentCost: 9000 }),
+    visit('visit-today', 'b', TODAY, { title: '예시 상담' }),
+    visit('visit-late', 'a', '2026-12-26', { repeat: monthly('2026-12-26') }),
+    visit('visit-secret', 'hidden', '2027-01-08'),
+    {
+      ...base, id: 'medicine-now', type: 'medicine', medicineId: 'x', clinicId: 'a', startDate: '2026-12-20', days: 30, months: null, dueDate: '2027-01-18',
+    },
+  ];
+  for (let month = 1; month <= 12; month += 1) {
+    const name = `2026-${String(month).padStart(2, '0')}`;
+    const isLast = month === 12;
+    items.push(payment(`care-${month}`, 'care', `${name}-28`, 180000 + month * 7000, isLast ? { completedAt: null, repeat: monthly('2026-12-28') } : {}));
+    items.push(payment(`mobile-${month}`, 'mobile', `${name}-25`, 47000));
+    if (!isLast) items.push(payment(`gas-${month}`, 'gas', `${name}-10`, 90000 - month * 5500));
+  }
+  const data = {
+    ...emptyData(),
+    clinics: [clinic('a', '예시 의원'), clinic('b', '둘째 예시 의원'), clinic('hidden', '비밀 의원', { sensitive: true })],
+    medicines: [medicine('x', '예시약 가', ['morning', 'bedtime'])],
+    payees: [
+      payee('care', '예시 관리비', 'maintenance', { varies: true, organization: '예시관리사무소' }),
+      payee('mobile', '예시 휴대폰', 'mobile', { method: 'auto' }),
+      payee('gas', '예시 가스비', 'gas', { varies: true }),
+      payee('car', '예시 자동차세', 'car-tax'),
+      payee('secret', '비밀 납부', 'gas', { sensitive: true }),
+    ],
+    items,
+  };
+  change(data);
+  const problem = validateData(data);
+  if (problem) throw new Error(`가짜 데이터의 형식이 맞지 않습니다: ${JSON.stringify(problem)}`);
+  return data;
+}

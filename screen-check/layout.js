@@ -1,0 +1,48 @@
+// 화면의 모양 검사. 브라우저 안에서 돌아가므로 바깥의 것을 쓰지 않는다.
+
+/** 지키지 않은 것의 설명 목록. 글자 16px, 버튼 48px, 가로 스크롤 없음, 글자 대비 4.5(그림 3)가 기준이다. */
+export function layoutProblems() {
+  const problems = [];
+  const name = (element) => (element.getAttribute('aria-label') || element.textContent).trim().slice(0, 24) || element.className;
+  const size = (element) => element.getBoundingClientRect();
+  const isShown = (element) => size(element).width > 0 && getComputedStyle(element).visibility !== 'hidden';
+
+  if (document.documentElement.scrollWidth > innerWidth) problems.push('가로 스크롤');
+
+  for (const element of document.querySelectorAll('button, select, summary, input:not([type=radio], [type=checkbox])')) {
+    if (!isShown(element)) continue;
+    if (size(element).height < 47.9) problems.push(`낮은 버튼이나 칸: ${name(element)}`);
+    if (size(element).right > innerWidth + 0.5) problems.push(`화면을 벗어남: ${name(element)}`);
+    if (element.tagName === 'BUTTON' && element.scrollWidth > element.clientWidth + 1) problems.push(`버튼 글자가 넘침: ${name(element)}`);
+  }
+
+  const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const luminance = (color) => {
+    paint.fillStyle = color;
+    paint.fillRect(0, 0, 1, 1);
+    const [red, green, blue] = [...paint.getImageData(0, 0, 1, 1).data].map((value) => {
+      const part = value / 255;
+      return part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  };
+  const behind = (element) => {
+    for (let at = element; at; at = at.parentElement) {
+      const color = getComputedStyle(at).backgroundColor;
+      if (color !== 'rgba(0, 0, 0, 0)') return color;
+    }
+    return '#fff';
+  };
+  for (const element of document.body.querySelectorAll('*')) {
+    if (!isShown(element)) continue;
+    const isIcon = element.matches('svg.icon');
+    const hasText = !element.closest('svg') && [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim());
+    const style = getComputedStyle(element);
+    if (hasText && parseFloat(style.fontSize) < 16) problems.push(`작은 글자: ${name(element)}`);
+    if ((!hasText && !isIcon) || element.closest(':disabled')) continue;
+    const [one, other] = [luminance(style.color), luminance(behind(isIcon ? element.parentElement : element))];
+    const contrast = (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05);
+    if (contrast < (isIcon ? 3 : 4.5)) problems.push(`흐린 ${isIcon ? '그림' : '글자'} (${contrast.toFixed(1)}): ${name(isIcon ? element.parentElement : element)}`);
+  }
+  return [...new Set(problems)];
+}

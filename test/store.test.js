@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BACKUP_KEY, DATA_KEY, createStore } from '../js/storage/store.js';
+import { BACKUP_KEY, DATA_KEY, createKeeper, createStore } from '../js/storage/store.js';
 import { createItem, emptyData, validateData } from '../js/rules/items.js';
 
 const payee = { id: 'p', name: '가짜 납부', kindId: null, organization: null, method: null, varies: false, endDate: null, memo: '', sensitive: false };
@@ -135,4 +135,22 @@ test('저장소를 읽을 수 없으면 예외 대신 오류를 돌려준다', (
   assert.equal(store.load().error.code, 'read-failed');
   assert.equal(store.save(sample('가')).error.code, 'read-failed');
   assert.equal(store.restoreBackup().error.code, 'read-failed');
+});
+
+test('저장 보호는 켜져 있지 않을 때만 요청하고 답을 알려 준다', async () => {
+  const fake = (kept, answer) => {
+    const asked = [];
+    return { asked, keeper: createKeeper(() => ({ persisted: async () => kept, persist: async () => { asked.push(1); return answer; } })) };
+  };
+  const already = fake(true, false);
+  assert.deepEqual([await already.keeper.request(), already.asked.length], ['on', 0]);
+  const agreed = fake(false, true);
+  assert.deepEqual([await agreed.keeper.state(), agreed.asked.length], ['off', 0]);
+  assert.deepEqual([await agreed.keeper.request(), agreed.asked.length], ['on', 1]);
+  assert.equal(await fake(false, false).keeper.request(), 'off');
+});
+
+test('저장 보호를 모르는 브라우저에서도 실패하지 않는다', async () => {
+  assert.equal(await createKeeper(() => undefined).request(), 'unknown');
+  assert.equal(await createKeeper(() => ({ persisted: async () => { throw new Error('막힘'); } })).state(), 'unknown');
 });

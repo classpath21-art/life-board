@@ -15,7 +15,7 @@ import { addPastPayments, removePastPayments } from './rules/pastpayments.js';
 import { previousPayment } from './rules/payments.js';
 import { themeAt } from './rules/theme.js';
 import { particle } from './rules/words.js';
-import { createFolderStore, createStore } from './storage/store.js';
+import { createFolderStore, createKeeper, createStore } from './storage/store.js';
 import { pickFolder, saveToFolder } from './ui/backup-folder.js';
 import { createBoard } from './ui/board.js';
 import { createCatalogScreen } from './ui/catalog.js';
@@ -53,6 +53,7 @@ const DOUBLE_TAP_MS = 700;
 
 const store = createStore();
 const folderStore = createFolderStore();
+const keeper = createKeeper();
 const container = document.getElementById('view');
 const navButtons = [...document.querySelectorAll('.nav button')];
 
@@ -61,6 +62,7 @@ let editFrom = 'list'; // 수정을 마치면 돌아갈 화면
 let doseTimes = emptyData().doseTimes;
 let shownMoment = null;
 let lastTap = -Infinity;
+let keepAsked = false;
 
 /** 바꾸기 직전에 다시 읽고, 규칙을 적용하고, 저장한다. */
 function change(apply) {
@@ -362,7 +364,7 @@ const actions = {
   },
 };
 
-const context = { load: store.load, loadLastBackup: store.loadLastBackup, getBackupFolder: () => backupFolder, loadTheme: store.loadTheme, loadDirectVoice: store.loadDirectVoice, actions };
+const context = { load: store.load, loadLastBackup: store.loadLastBackup, getKeepState: keeper.state, getBackupFolder: () => backupFolder, loadTheme: store.loadTheme, loadDirectVoice: store.loadDirectVoice, actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
   theme: createThemePage(context), voice: createVoicePage(context), backup: createBackupPage(context), about: createAboutPage(context), help: createHelp(context),
@@ -608,6 +610,14 @@ function show(name, id) {
   }
   window.scrollTo(0, 0);
   focusHeading();
+  askToKeep();
+}
+
+// 지킬 일정이 생기면 앱을 열 때마다 한 번 저장 보호를 요청한다. 처음 연 빈 앱에서는 묻지 않는다.
+function askToKeep() {
+  if (keepAsked || loadData().items.length === 0) return;
+  keepAsked = true;
+  keeper.request();
 }
 
 function navigate(name, id = null, replace = false) {
