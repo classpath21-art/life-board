@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { FOODS, FOODS_DATE } from '../js/data/foods.js';
+import { FOODS, FOODS_DATE, RAW_DATE } from '../js/data/foods.js';
 import { isValidDate } from '../js/rules/dates.js';
 import { findFoods, portionKcal, readFoods, totalKcal } from '../js/rules/foods.js';
 
@@ -11,11 +11,22 @@ const names = (query) => findFoods(sample, query).map(({ name }) => name);
 
 test('자료 파일은 500KB를 넘지 않고 모든 줄의 형식이 맞다', () => {
   assert.ok(statSync(new URL('../js/data/foods.js', import.meta.url)).size <= 500 * 1024);
-  assert.equal(isValidDate(FOODS_DATE), true);
+  for (const date of [FOODS_DATE, RAW_DATE]) assert.equal(isValidDate(date), true);
   const lines = FOODS.split('\n');
   assert.ok(lines.length > 2000);
-  assert.deepEqual(lines.filter((line) => !/^[^|]+\|\d+(\.\d+)?\|\d+(g|ml)\|H?R?C?$/.test(line) || line.endsWith('|')), []);
+  assert.deepEqual(lines.filter((line) => !/^[^|]+\|\d+(\.\d+)?\|\d+(g|ml)\|(H?R?C?|[FNM])$/.test(line) || line.endsWith('|')), []);
   assert.equal(new Set(lines).size, lines.length);
+});
+
+test('과일, 견과, 우유를 찾으면 그것이 먼저 나온다', () => {
+  const foods = readFoods(FOODS);
+  for (const [query, name, source] of [['사과', '사과', '과일'], ['배', '배', '과일'], ['포도', /^포도/, '과일'], ['호두', /^호두/, '견과'], ['우유', '우유', '우유'], ['샤인머스캣', /샤인머스켓/, '과일'], ['골드키위', '키위 (골드)', '과일']]) {
+    const [first] = findFoods(foods, query);
+    assert.match(first.name, name instanceof RegExp ? name : new RegExp(`^${name.replace(/[()]/g, '\\$&')}$`), query);
+    assert.equal(first.source, source, query);
+    assert.equal(first.size, '100g', query);
+  }
+  for (const word of ['생것', '모유', '분유', '때죽']) assert.ok(!FOODS.includes(word), word);
 });
 
 test('자료는 화면을 열 때만 읽는다', () => {

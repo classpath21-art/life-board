@@ -9,6 +9,7 @@ const SHOWN = 30;
 const PORTION_LABEL = { 0.25: '¼', 0.5: '반', 1: '1', 1.5: '1.5', 2: '2' };
 const PORTION_NAME = { 0.25: '4분의 1', 0.5: '반', 1: '적힌 분량 그대로', 1.5: '1.5배', 2: '2배' };
 const formatKcal = (kcal) => `${kcal.toLocaleString('ko-KR')}kcal`;
+const formatMonth = (date) => `${Number(date.slice(0, 4))}년 ${Number(date.slice(5, 7))}월`;
 const about = ({ source, size }) => `${source} · ${size} 기준`;
 
 export function createCalories({ actions }) {
@@ -35,7 +36,7 @@ export function createCalories({ actions }) {
     if (!foods) return;
     const results = findFoods(foods, query);
     if (query === '') status.textContent = picks.length > 0 ? '더할 음식이 있으면 이름을 적어 이어서 담으세요.' : '이름을 적거나 키보드의 마이크로 말하세요. 메뉴판에서 복사한 이름을 붙여넣어도 됩니다. 한 번에 한 가지씩 찾습니다.';
-    else if (results.length === 0) status.textContent = '찾은 음식이 없습니다. "두부 된장찌개" 대신 "된장찌개"처럼 짧게 적어 보세요. 과일, 술, 포장 식품, 가게 이름이 붙은 메뉴는 거의 없습니다.';
+    else if (results.length === 0) status.textContent = '찾은 음식이 없습니다. "두부 된장찌개" 대신 "된장찌개"처럼 짧게 적어 보세요. 술, 과자 같은 포장 식품, 가게 이름이 붙은 메뉴는 거의 없습니다.';
     else status.textContent = `찾은 음식 ${results.length}가지${results.length > SHOWN ? ` 가운데 ${SHOWN}가지입니다. 이름을 더 적으면 줄어듭니다.` : ''}`;
     found.replaceChildren(...(results.length === 0 ? [] : [h('div', { class: 'sheet' }, results.slice(0, SHOWN).map((food) => h('div', { class: 'food' },
       h('strong', {}, food.name), h('strong', { class: 'food-kcal' }, formatKcal(Math.round(food.kcal))),
@@ -70,9 +71,9 @@ export function createCalories({ actions }) {
   }
 
   // 자료는 이 화면을 처음 열 때만 읽어 앱을 여는 속도에 영향을 주지 않는다.
-  import('../data/foods.js').then(({ FOODS, FOODS_DATE }) => {
+  import('../data/foods.js').then(({ FOODS, FOODS_DATE, RAW_DATE }) => {
     foods = readFoods(FOODS);
-    source.textContent = `자료: 식품의약품안전처, ${Number(FOODS_DATE.slice(0, 4))}년 ${Number(FOODS_DATE.slice(5, 7))}월 기준. 음식 ${foods.length.toLocaleString('ko-KR')}가지. 조리한 음식 위주라 과일, 술, 포장 식품, 업체별 메뉴는 거의 없습니다.`;
+    source.textContent = `자료: 식품의약품안전처, 음식은 ${formatMonth(FOODS_DATE)}, 과일·견과·우유는 ${formatMonth(RAW_DATE)} 기준. 모두 ${foods.length.toLocaleString('ko-KR')}가지. 술, 과자 같은 포장 식품, 업체별 메뉴는 거의 없습니다.`;
     drawFound();
   }).catch(() => { status.textContent = '음식 자료를 열지 못했습니다. 인터넷에 연결한 뒤 앱을 닫았다가 다시 열어 주세요.'; });
 
@@ -83,6 +84,7 @@ export function createCalories({ actions }) {
       h('div', { class: 'backup-tips' },
         h('p', {}, '어림값입니다. 같은 음식도 재료와 양에 따라 두 배 넘게 다를 수 있습니다.'),
         h('p', {}, '100g(100ml) 기준은 1인분이 아닐 수 있습니다. 치킨이나 피자는 한 마리, 한 판의 양일 수 있으니 적힌 분량을 보세요.'),
+        h('p', {}, '과일, 견과, 우유는 100g 기준이라 ¼은 25g, 2는 200g입니다.'),
         source)),
   };
 }

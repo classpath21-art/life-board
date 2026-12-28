@@ -23,6 +23,9 @@ export default async function check(open) {
   const input = page.getByLabel('음식 이름');
   await input.fill('없는음식');
   await app.has('찾은 음식이 없습니다');
+  await input.fill('사과');
+  assert.match(await page.locator('.food').first().innerText(), /^사과\s[\s\S]*과일 · 100g 기준/);
+  await app.look('2-fruit');
   await input.fill('감자탕');
   await app.has('찾은 음식');
   await app.look('2-found');
