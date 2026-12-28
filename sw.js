@@ -54,6 +54,7 @@ const FILES = [
   './js/ui/entry-form.js',
   './js/ui/field.js',
   './js/ui/flow.js',
+  './js/ui/fold.js',
   './js/ui/form.js',
   './js/ui/format.js',
   './js/ui/help.js',

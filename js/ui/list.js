@@ -4,8 +4,9 @@ import { todayLocal } from '../rules/dates.js';
 import { filterItems } from '../rules/lists.js';
 import { listCard } from './card.js';
 import { button, h } from './dom.js';
+import { createFoldState, foldText } from './fold.js';
 import { TYPE_LABEL } from './format.js';
-import { KIND_ORDER, kindHeading, kindIcon } from './kind.js';
+import { KIND_ORDER, kindBadge, kindIcon } from './kind.js';
 import { storageProblem } from './problem.js';
 import { scheduleHeader } from './schedule-tabs.js';
 
@@ -13,11 +14,14 @@ const KIND_TITLE = { visit: '병원 방문', medicine: '약', payment: '납부' 
 
 export function createList({ load, actions }) {
   const filter = { state: 'active', type: 'all', query: '' };
+  // 처음에는 모두 펼쳐 둔다. 찾거나 고르는 것을 바꾸면 결과가 숨지 않게 다시 펼친다.
+  const folds = createFoldState(true);
 
   // 하나만 고르는 버튼 묶음. 고른 값은 filter에 둔다. 글자는 결과에 따라 바꿀 수 있게 버튼을 함께 돌려준다.
   function choices(label, key, options) {
     const buttons = options.map(([value, text]) => button(text, () => {
       filter[key] = value;
+      folds.reset();
       mark();
       refresh();
     }));
@@ -35,7 +39,7 @@ export function createList({ load, actions }) {
   const results = h('div', { class: 'results' });
   const search = h('input', {
     id: 'search', type: 'search', autocomplete: 'off',
-    oninput: () => { filter.query = search.value; refresh(); },
+    oninput: () => { filter.query = search.value; folds.reset(); refresh(); },
   });
   const element = h('div', { class: 'narrow' },
     scheduleHeader('list', actions),
@@ -60,11 +64,10 @@ export function createList({ load, actions }) {
     results.replaceChildren(...[
       h('p', { class: 'result-count', role: 'status' }, `${items.length}건`),
       items.length > 0
-        ? KIND_ORDER.map((type) => [type, items.filter((item) => item.type === type)])
+        ? h('div', { class: 'sheet' }, KIND_ORDER.map((type) => [type, items.filter((item) => item.type === type)])
           .filter(([, members]) => members.length > 0)
-          .map(([type, members]) => h('section', { class: 'group' },
-            kindHeading(type, `${KIND_TITLE[type]} ${members.length}건`),
-            h('ul', { class: 'cards' }, members.map((item) => listCard(item, result.data, today, actions)))))
+          .map(([type, members]) => folds.fold(type, [kindBadge(type), foldText(`${KIND_TITLE[type]} ${members.length}건`)],
+            h('ul', { class: 'cards fold-box' }, members.map((item) => listCard(item, result.data, today, actions))), { level: 'h2', className: `kind-${type}` })))
         : h('p', { class: 'none' }, filter.query.trim() ? '찾는 일정이 없습니다.' : '일정이 없습니다.'),
     ].flat());
   }

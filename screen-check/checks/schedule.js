@@ -11,7 +11,12 @@ export default async function check(open) {
   await app.menu('일정');
   await app.look('1-list');
 
+  // 묶음을 접을 수 있고, 찾으면 숨지 않게 다시 펼친다.
+  const payments = button(/^납부 \d+건/);
+  await payments.click();
+  assert.equal(await payments.getAttribute('aria-expanded'), 'false');
   await search.fill('관리비');
+  assert.equal(await payments.getAttribute('aria-expanded'), 'true');
   await app.has('1건');
   await page.locator('.card-open').click();
   assert.equal(await page.locator('#amount').inputValue(), '264,000');

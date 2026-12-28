@@ -8,6 +8,7 @@ import { boardCard } from './card.js';
 import { depositCard } from './deposit.js';
 import { button, h } from './dom.js';
 import { createTodayDoses } from './doses.js';
+import { createFoldState, foldText } from './fold.js';
 import { formatFullDate, formatMoney, formatMonth, formatRelative, formatShortDate } from './format.js';
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
@@ -38,28 +39,10 @@ function createWelcome(actions) {
 
 export function createBoard({ load, loadLastBackup, actions }) {
   const element = h('div', { class: 'board' });
-  // 펼친 묶음. 다른 메뉴에 다녀와도 남고, 앱을 새로 열면 모두 접힌다.
-  const opened = new Set();
+  const { fold: createFold } = createFoldState();
   const todayDoses = createTodayDoses(actions);
   // 다가오는 일정을 이번 달만 볼지 모두 볼지. 앱을 새로 열면 이번 달이다.
   let showAll = false;
-
-  // content는 펼쳤을 때 나오는 것이다. 건수가 0이면 제목에 쓰지 않는다.
-  function createFold({ group, type, title }, count, lines, content) {
-    const body = h('div', { class: 'fold-body', id: `fold-${group}` }, content);
-    const toggle = h('button', { type: 'button', class: 'fold-button', 'aria-controls': body.id, onclick: () => setOpen(!opened.has(group)) },
-      kindBadge(type),
-      h('span', { class: 'fold-text' }, h('span', { class: 'fold-title' }, count > 0 ? `${title} ${count}건` : title), lines),
-      icon('down', 'fold-mark'));
-    function setOpen(open) {
-      if (open) opened.add(group);
-      else opened.delete(group);
-      toggle.setAttribute('aria-expanded', String(open));
-      body.hidden = !open;
-    }
-    setOpen(opened.has(group));
-    return h('section', { class: `fold kind-${type}` }, h('h3', {}, toggle), body);
-  }
 
   function refresh() {
     const today = todayLocal();
@@ -105,12 +88,14 @@ export function createBoard({ load, loadLastBackup, actions }) {
       if (shown.length > 0) summary = h('span', { class: `fold-line${isSoon ? ' soon' : ''}` }, `${isMedicine ? '소진 ' : ''}${dayText(next)}`);
       else if (showAll || isMedicine) summary = line(next ? `다음 ${formatShortDate(next, today)}` : '없음');
       else summary = line(none, next ? [' · ', h('span', { class: 'keep' }, `다음 ${formatShortDate(next, today)}`)] : null);
-      return createFold(fold, shown.length, [summary, left > 0 ? line('이번 달 ', h('span', { class: 'keep' }, formatMoney(left))) : null], [
+      const lines = [summary, left > 0 ? line('이번 달 ', h('span', { class: 'keep' }, formatMoney(left))) : null];
+      // 건수가 0이면 제목에 쓰지 않는다.
+      return createFold(fold.group, [kindBadge(fold.type), foldText(shown.length > 0 ? `${fold.title} ${shown.length}건` : fold.title, lines)], [
         ...notes.map((note) => h('p', { class: 'hint' }, note)),
         ...(shown.length > 0 ? monthLists(shown, isMedicine ? ' 소진' : '') : []),
         shown.length === 0 && hidden === 0 ? h('p', { class: 'none' }, '일정이 없습니다.') : null,
         hidden > 0 ? h('p', { class: 'hint fold-more' }, `그 뒤의 ${hidden}건은 위의 모두를 누르면 나옵니다.`) : null,
-      ]);
+      ], { className: `kind-${fold.type}` });
     }
 
     function foldNotes(group) {

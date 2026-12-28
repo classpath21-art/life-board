@@ -4,7 +4,7 @@ import { nextPayment, payKindOf } from '../rules/payees.js';
 import { PAY_CATEGORIES } from '../rules/items.js';
 import { createCatalogList } from './catalog.js';
 import { button, h, labeled } from './dom.js';
-import { CATEGORY_LABEL, METHOD_LABEL, formatAmount, formatDate, formatRepeat } from './format.js';
+import { CATEGORY_LABEL, METHOD_LABEL, formatAmount, formatDate, formatRepeat, formatShortDate } from './format.js';
 import { iconBadge } from './icon.js';
 import { kindBadge } from './kind.js';
 
@@ -26,14 +26,16 @@ export function payeeInfo(payee, data, today) {
 }
 
 function payeeCard(payee, data, today, actions) {
-  return h('li', { class: 'panel' },
-    h('h3', { class: 'entry-title' }, kindBadge('payment'), h('span', {}, payee.name)),
+  const next = nextPayment(data.items, payee.id);
+  const line = next ? labeled('다음 납부', formatShortDate(next.dueDate, today)) : '다음 납부 없음';
+  return { badge: kindBadge('payment'), line, body: [
     payee.sensitive ? h('p', {}, '현황판에서 이름 숨김') : null,
     payeeInfo(payee, data, today),
     payee.memo ? h('p', { class: 'card-memo' }, payee.memo) : null,
     h('div', { class: 'entry-actions' },
       button('수정', () => actions.editPayee(payee.id), { 'aria-label': `${payee.name} 수정` }),
-      button('지난 납부 넣기', () => actions.pastPayments(payee.id), { 'aria-label': `${payee.name} 지난 납부 넣기` })));
+      button('지난 납부 넣기', () => actions.pastPayments(payee.id), { 'aria-label': `${payee.name} 지난 납부 넣기` })),
+  ].flat() };
 }
 
 function group(title, note, list) {
@@ -43,15 +45,15 @@ function group(title, note, list) {
 export function createPayeeList(context) {
   const { actions } = context;
   return createCatalogList({
-    ...context, list: 'payees', label: '납부 대상', onAdd: actions.addPayee,
+    ...context, list: 'payees', label: '납부 대상', card: payeeCard, onAdd: actions.addPayee,
     links: [['지출 보기', actions.payments], ['종류 관리', actions.payKinds], ['전체로', actions.settings]],
-    render(data, today) {
+    render(data, today, sheet) {
       return [null, ...PAY_CATEGORIES].map((category) => {
-        const payees = data.payees.filter((payee) => (payKindOf(data, payee)?.category ?? null) === category).sort(byName);
+        const payees = data.payees.filter((payee) => (payKindOf(data, payee)?.category ?? null) === category);
         if (payees.length === 0) return null;
         return group(`${category ? CATEGORY_LABEL[category] : '종류를 고르지 않은 납부'} ${payees.length}개`,
           category ? null : '수정을 눌러 종류를 골라 주세요. 종류별 합계를 낼 때 씁니다.',
-          h('ul', { class: 'entries' }, payees.map((payee) => payeeCard(payee, data, today, actions))));
+          sheet(payees, 'h3'));
       });
     },
   });

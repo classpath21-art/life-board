@@ -193,6 +193,12 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .fold-box > .card + .card { border-top: 1px solid var(--line); }
 .fold-box .card-title, .fold-box .dose-name { font-size: 1.0625rem; }
 .fold-box > .dose-all { margin: 0 0 0.875rem; }
+.fold-button > .row-text { font-size: 1rem; }
+.fold-box > .row + .row, .fold-box.pay-entries > li + li { border-top: 1px solid var(--line); }
+.fold-box > .row { border-radius: 0; }
+.entry-box { padding-block: 0.75rem; }
+.entry-box > * + * { margin-top: 0.5rem; }
+.form-actions + div > .sheet { margin-top: 1rem; }
 .fold-month { margin: 0; padding: 0 0.25rem 0.375rem; color: var(--muted); font-size: 1rem; }
 .fold-box + .fold-month { padding-top: 0.875rem; }
 .fold-body > .hint { padding: 0 0.25rem 0.5rem; }
@@ -314,11 +320,11 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
   padding: 0.5rem 1rem;
   border: 1px solid var(--control-line);
   border-radius: 0.875rem;
+  background: var(--surface);
   color: inherit;
   font-weight: 600;
   text-decoration: none;
 }
-.entries { display: grid; gap: 0.75rem; margin-top: 1rem; }
 .form-actions .wide { flex-basis: 100%; }
 
 .types { min-width: 0; margin: 0 0 1.25rem; padding: 0; border: 0; }
@@ -345,7 +351,6 @@ input[type="radio"], input[type="checkbox"] { flex: none; width: 1.375rem; heigh
 .form-actions button { flex: 1 1 7rem; }
 
 .panel, .problem { padding: 1rem; border-radius: var(--round); background: var(--surface); }
-.entry-title { display: flex; align-items: center; gap: 0.625rem; }
 .panel p, .problem p { margin-top: 0.5rem; }
 .problem { border: 2px solid var(--danger); }
 .problem button { margin-top: 1rem; }
@@ -510,9 +515,7 @@ summary { padding-block: 0.75rem; min-height: 3rem; color: var(--accent); font-w
 
 /* 납부 대상과 종류. */
 .group-note { margin: 0 0.375rem 0.5rem; }
-.group .entries { margin-top: 0; }
 .row-edit { color: var(--accent); font-weight: 600; }
-.entry-title { font-size: 1.1875rem; line-height: 1.4; }
 .field .choices { margin: 0; }
 .field .choices button { margin: 0; }
 .form-actions + div > .group:first-child { margin-top: 1.25rem; }
@@ -549,7 +552,7 @@ summary { padding-block: 0.75rem; min-height: 3rem; color: var(--accent); font-w
 .pay-legend .key-paid::before { background: var(--payment); }
 .pay-legend .key-empty::before { flex: none; border-color: var(--muted); }
 .row .pay-bar-all, .year-shown .pay-bar-all { fill: var(--line); }
-.pay-entries { margin: 0; padding: 0; list-style: none; }
+.pay-entries { margin: 0; list-style: none; }
 .pay-entries li { padding-block: 0.375rem; }
 .pay-hero > div { flex: 1; min-width: 0; }
 .hero .pay-total { color: var(--text); font-size: 1.625rem; font-weight: 700; line-height: 1.4; }

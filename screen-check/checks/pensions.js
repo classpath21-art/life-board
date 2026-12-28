@@ -33,6 +33,7 @@ export default async function check(open) {
   await empty.submit();
   await empty.toasted('연금을 추가했습니다');
   assert.equal(await empty.title(), '연금 관리');
+  await empty.button(/^예시 연금/).click();
   await empty.has('연금개시일: 2021년 3월 25일');
   await empty.has('보증 기간: 10년 · 2031년 3월 24일까지');
   await empty.has('가짜 보장 내용 <b>하나</b>');
@@ -145,12 +146,18 @@ export default async function check(open) {
   await app.menu('전체');
   await button(/^연금 관리/).click();
   await app.look('8-list');
+  assert.equal(await button('늦은 연금 수정').count(), 0, '처음에는 접혀 있다');
+  await button(/^늦은 연금/).click();
+  await app.look('8-open');
   await button('늦은 연금 수정').click();
   await app.look('9-edit');
   await button('삭제').click();
   await app.toasted('입금 기록 16건');
   await button('수정 저장').click();
   assert.equal((await app.stored()).pensions.find(({ id }) => id === 'late').startMonth, '2025-11');
+  // 고치고 와도 펼친 것은 그대로다.
+  assert.ok(await button('늦은 연금 수정').isVisible());
+  await button(/^예시 연금보험/).click();
   await button('예시 연금보험 수정').click();
   await button('삭제').click();
   await dialog.getByRole('button', { name: '삭제' }).click();

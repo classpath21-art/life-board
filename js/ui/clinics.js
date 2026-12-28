@@ -16,15 +16,14 @@ async function copyAddress(address) {
   }
 }
 
-function clinicCard(clinic, items, today, actions) {
+function clinicCard(clinic, { items }, today, actions) {
   const { visits, medicines } = countUsage(items.filter((item) => item.clinicId === clinic.id));
   const lastVisit = latestVisitDate(items, clinic.id, today);
-  return [
-    h('h2', { class: 'entry-title' }, kindBadge('visit'), h('span', {}, clinic.name)),
+  const visited = labeled('최근 방문', lastVisit ? formatDate(lastVisit, today) : '없음');
+  return { badge: kindBadge('visit'), line: visited, body: [
     clinic.sensitive ? h('p', {}, '현황판에서 이름 숨김') : null,
     h('p', {}, labeled('전화', clinic.phone ?? '없음')),
     h('p', {}, labeled('주소', clinic.address ?? '없음')),
-    h('p', {}, labeled('최근 방문', lastVisit ? formatDate(lastVisit, today) : '없음')),
     h('p', {}, labeled('일정', `방문 ${visits}건 · 약 ${medicines}건`)),
     clinic.memo ? h('p', { class: 'card-memo' }, clinic.memo) : null,
     h('div', { class: 'entry-actions' },
@@ -32,7 +31,7 @@ function clinicCard(clinic, items, today, actions) {
       clinic.phone ? h('a', { class: 'link-button', href: `tel:${clinic.phone.replace(/[^\d+]/g, '')}`, 'aria-label': `${clinic.name} 전화` }, '전화') : null,
       clinic.address ? button('주소 복사', () => copyAddress(clinic.address), { 'aria-label': `${clinic.name} 주소 복사` }) : null,
       button('수정', () => actions.editClinic(clinic.id), { 'aria-label': `${clinic.name} 수정` })),
-  ];
+  ] };
 }
 
 export function createClinicList(context) {

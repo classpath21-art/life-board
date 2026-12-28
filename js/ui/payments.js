@@ -9,8 +9,9 @@ import { monthOf, monthPayments } from '../rules/payments.js';
 import { paidBySeries, seriesOf, yearCompare, yearPayments, yearSplit, yearTotals } from '../rules/paystats.js';
 import { statusTag } from './card.js';
 import { button, h } from './dom.js';
+import { createFoldState, foldLine, foldText } from './fold.js';
 import { METHOD_LABEL, formatAmount, formatDate, formatMoney, formatRelative, formatVisitCost } from './format.js';
-import { icon } from './icon.js';
+import { icon, iconBadge } from './icon.js';
 import { kindBadge } from './kind.js';
 import { changeLine, monthBelow, pairBars } from './pay-compare.js';
 import { amountText, formatPeriod, rankSection, stackBar, yearChart, yearRow, yearSection, withYear } from './paystats.js';
@@ -56,6 +57,7 @@ function leftTitle(month, current) {
 export function createPayments({ load, actions }) {
   let shown = null; // 보고 있는 달. null이면 이번 달이고, 달이 바뀌면 따라간다. 연별은 이 달의 해를 보여준다.
   let byYear = false;
+  const monthFold = createFoldState();
   let rankView = { by: 'kind', all: false };
   let compareView = { mode: 'none' };
   let yearOpen = false;
@@ -183,9 +185,9 @@ export function createPayments({ load, actions }) {
         filled.length > 0 ? chart : null),
       years.element,
       rankSection(data, year, today, rankView, { onOpen: (rank) => openRank(year, rank), onFill: actions.payees, onMode: () => { drawChart(); years.draw(); } }),
-      filled.length > 0 ? h('section', { class: 'group' },
-        h('h2', { class: 'section-title' }, '달마다'),
-        h('div', { class: 'sheet' }, filled.map((month) => button([
+      filled.length > 0 ? h('div', { class: 'group sheet' }, monthFold.fold('months',
+        [iconBadge('calendar', 'payment'), foldText('달마다', foldLine(`기록이 있는 ${filled.length}개월의 금액`))],
+        h('div', { class: 'fold-box' }, filled.map((month) => button([
           h('span', { class: 'row-text' },
             h('span', { class: 'pay-line' }, h('strong', {}, `${Number(month.month.slice(5))}월`), h('strong', { class: 'pay-amount' }, formatMoney(month.paid))),
             month.left > 0 ? h('span', { class: 'row-note' }, `납부할 금액 ${formatMoney(month.left)}`) : null),
@@ -194,7 +196,7 @@ export function createPayments({ load, actions }) {
           move(month.month);
           window.scrollTo(0, 0);
           element.querySelector('h1').focus({ preventScroll: true });
-        }, { class: 'row' })))) : null,
+        }, { class: 'row' }))), { level: 'h2' })) : null,
     ];
   }
 
@@ -234,5 +236,5 @@ export function createPayments({ load, actions }) {
       ].filter(Boolean));
   }
 
-  return { element, refresh, reset() { shown = null; byYear = false; rankView = { by: 'kind', all: false }; compareView = { mode: 'none' }; yearOpen = false; yearView = { all: false }; } };
+  return { element, refresh, reset() { shown = null; byYear = false; monthFold.reset(); rankView = { by: 'kind', all: false }; compareView = { mode: 'none' }; yearOpen = false; yearView = { all: false }; } };
 }
