@@ -54,7 +54,7 @@ export function bar(part, all, series = null) {
  * picked는 처음에 고를 달의 차례, onPick은 달을 고를 때마다 부른다.
  * below는 { element, show(index, detail) }로, 고른 달의 아래에 놓고 달을 고를 때마다 부른다.
  */
-export function yearChart(months, { split = null, picked: start = null, onPick = () => {}, below = null } = {}) {
+export function yearChart(months, { split = null, picked: start = null, onPick = () => {}, below = null, words = { paid: '지출 금액', left: '납부할 금액' } } = {}) {
   const max = Math.max(...months.map(({ paid, left }) => paid + left), 1);
   const monthNumber = (index) => Number(months[index].month.slice(5));
   const isOneYear = months[0].month.slice(0, 4) === months[11].month.slice(0, 4);
@@ -123,7 +123,7 @@ export function yearChart(months, { split = null, picked: start = null, onPick =
         ...split.parts.map((part, slot) => partLine(part, own.parts[slot], slot)));
       return;
     }
-    const parts = [paid > 0 || left === 0 ? `지출 금액 ${formatMoney(paid)}` : null, left > 0 ? `납부할 금액 ${formatMoney(left)}` : null];
+    const parts = [paid > 0 || left === 0 ? `${words.paid} ${formatMoney(paid)}` : null, left > 0 ? `${words.left} ${formatMoney(left)}` : null];
     detail.textContent = `${name} · ${parts.filter(Boolean).join(' · ')}`;
   }
 

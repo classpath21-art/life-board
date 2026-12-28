@@ -48,6 +48,8 @@ export async function openApp(browser, { width, height, scheme, name, shots }, {
     toast: page.locator('#toast'),
     button: (label) => page.locator('main').getByRole('button', { name: label }),
     menu: (label) => page.locator('.nav').getByRole('button', { name: label }).click(),
+    /** 오른쪽 아래에 떠 있는 등록 버튼. */
+    add: () => page.locator('#add').click(),
     title: () => page.locator('h1').innerText(),
     text: async (locator = page.locator('main')) => squeeze(await locator.innerText()),
     stored: () => page.evaluate(() => JSON.parse(localStorage.getItem('lifeboard:data'))),

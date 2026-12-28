@@ -24,6 +24,14 @@ export const CATEGORY_LABEL = {
 };
 export const METHOD_LABEL = { auto: '자동이체', manual: '직접 납부' };
 
+export const PENSION_KIND_LABEL = {
+  savings: '연금저축', insurance: '연금보험', retirement: '퇴직연금 (IRP 포함)', national: '국민연금', public: '그 밖의 공적연금', other: '그 밖의 연금',
+};
+/** 연금 종류를 묶어 고르는 순서. */
+export const PENSION_GROUPS = [['개인연금', ['savings', 'insurance']], ['퇴직연금', ['retirement']], ['공적연금', ['national', 'public']], ['기타', ['other']]];
+export const HOLIDAY_RULE_LABEL = { before: '전 영업일', after: '다음 영업일', same: '그대로' };
+export const formatPensionCycle = (cycle) => ({ 1: '매월', 12: '매년' }[cycle] ?? `${cycle}개월마다`);
+
 export const SLOT_LABEL = { morning: '아침', noon: '점심', evening: '저녁', bedtime: '자기 전' };
 
 export const SHAPE_LABEL = { tablet: '둥근 알약', capsule: '캡슐', oval: '긴 알약', liquid: '물약', drops: '안약' };

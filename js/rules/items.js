@@ -3,9 +3,9 @@
 import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
-const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'payees', 'payKinds', 'items', 'doseTimes', 'doses'];
+const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
 const TYPE_KEYS = {
   payment: ['payeeId', 'amount', 'repeat', 'skipped'],
@@ -26,6 +26,18 @@ const MEDICINE_KEYS = ['id', 'name', ...MEDICINE_TEXTS, 'memo', 'slots', 'schedu
 
 const PAYEE_KEYS = ['id', 'name', 'kindId', 'organization', 'method', 'varies', 'endDate', 'memo', 'sensitive'];
 const PAY_KIND_KEYS = ['id', 'category', 'name'];
+
+const PENSION_KEYS = [
+  'id', 'name', 'kind', 'company', 'phone', 'payDay', 'holidayRule', 'startMonth', 'cycle', 'endMonth', 'guaranteeMonth', 'amount', 'bank', 'memo', 'sensitive',
+];
+const DEPOSIT_KEYS = ['id', 'pensionId', 'month', 'dueDate', 'receivedDate', 'amount', 'bank', 'memo', 'skipped'];
+
+/** 연금의 종류. 화면에 보이는 순서다. */
+export const PENSION_KINDS = ['savings', 'insurance', 'retirement', 'national', 'public', 'other'];
+/** 몇 개월마다 받는지. */
+export const PENSION_CYCLES = [1, 3, 6, 12];
+/** 기본 지급일이 쉬는 날일 때 들어오는 날: 전 영업일, 다음 영업일, 그대로. */
+export const HOLIDAY_RULES = ['before', 'after', 'same'];
 
 /** 납부의 분류. 화면에 보이는 순서다. 분류는 정해져 있고 그 안의 종류는 사용자가 바꿀 수 있다. */
 export const PAY_CATEGORIES = ['housing', 'insurance', 'telecom', 'tax', 'finance', 'other'];
@@ -57,7 +69,7 @@ const DOSE_KEYS = ['medicineId', 'date', 'slot', 'status', 'time'];
 
 export function emptyData() {
   return {
-    schemaVersion: SCHEMA_VERSION, clinics: [], medicines: [], payees: [], payKinds: defaultPayKinds(), items: [],
+    schemaVersion: SCHEMA_VERSION, clinics: [], medicines: [], payees: [], payKinds: defaultPayKinds(), pensions: [], deposits: [], items: [],
     doseTimes: { ...DOSE_TIMES }, doses: [],
   };
 }
@@ -181,6 +193,11 @@ function upgradeTo12(data) {
   return { ...data, schemaVersion: 12, items };
 }
 
+// 12 → 13: 연금(pensions)과 입금 기록(deposits)을 더한다.
+function upgradeTo13(data) {
+  return { ...data, schemaVersion: 13, pensions: [], deposits: [] };
+}
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -196,6 +213,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 9) upgraded = upgradeTo10(upgraded);
   if (upgraded.schemaVersion === 10) upgraded = upgradeTo11(upgraded);
   if (upgraded.schemaVersion === 11) upgraded = upgradeTo12(upgraded);
+  if (upgraded.schemaVersion === 12) upgraded = upgradeTo13(upgraded);
   return upgraded;
 }
 
@@ -249,6 +267,9 @@ function isNonEmptyText(value) {
 function isTime(value) {
   return typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
+
+/** 'YYYY-MM' */
+export const isMonth = (value) => typeof value === 'string' && value.length === 7 && isValidDate(`${value}-01`);
 
 const isAmount = (value) => Number.isSafeInteger(value) && value >= 0;
 
@@ -378,6 +399,36 @@ function validatePayee(payee) {
   return null;
 }
 
+const isOptionalText = (value) => value === null || isNonEmptyText(value);
+
+function validatePension(pension) {
+  if (!isObject(pension) || !hasExactKeys(pension, PENSION_KEYS)) return '연금의 항목이 빠졌거나 더 있습니다.';
+  if (!isNonEmptyText(pension.id)) return '연금의 id가 올바르지 않습니다.';
+  if (!isNonEmptyText(pension.name)) return '연금의 이름이 비어 있습니다.';
+  if (!PENSION_KINDS.includes(pension.kind)) return '연금의 종류가 올바르지 않습니다.';
+  if (![pension.company, pension.phone, pension.bank].every(isOptionalText)) return '연금의 회사, 전화번호나 은행이 올바르지 않습니다.';
+  if (!Number.isInteger(pension.payDay) || pension.payDay < 1 || pension.payDay > 31) return '연금의 기본 지급일이 올바르지 않습니다.';
+  if (!HOLIDAY_RULES.includes(pension.holidayRule)) return '연금의 쉬는 날 규칙이 올바르지 않습니다.';
+  if (!isMonth(pension.startMonth) || !PENSION_CYCLES.includes(pension.cycle)) return '연금을 받기 시작한 달이나 주기가 올바르지 않습니다.';
+  if (![pension.endMonth, pension.guaranteeMonth].every((month) => month === null || isMonth(month))) return '연금의 받는 기간이나 보증 기간이 올바르지 않습니다.';
+  if (pension.amount !== null && !isAmount(pension.amount)) return '연금의 예상 금액이 올바르지 않습니다.';
+  if (typeof pension.memo !== 'string') return '연금의 메모가 올바르지 않습니다.';
+  if (typeof pension.sensitive !== 'boolean') return '연금의 민감 여부가 올바르지 않습니다.';
+  return null;
+}
+
+function validateDeposit(deposit) {
+  if (!isObject(deposit) || !hasExactKeys(deposit, DEPOSIT_KEYS)) return '입금 기록의 항목이 빠졌거나 더 있습니다.';
+  if (!isNonEmptyText(deposit.id) || !isNonEmptyText(deposit.pensionId)) return '입금 기록의 id가 올바르지 않습니다.';
+  if (!isMonth(deposit.month) || !isValidDate(deposit.dueDate)) return '입금 기록의 달이나 예정일이 올바르지 않습니다.';
+  if (typeof deposit.skipped !== 'boolean') return '입금 기록의 건너뜀이 올바르지 않습니다.';
+  // 건너뛴 입금에는 받은 날과 금액이 없고, 받은 입금에는 받은 날이 있다.
+  if (deposit.skipped ? deposit.receivedDate !== null || deposit.amount !== null : !isValidDate(deposit.receivedDate)) return '입금 기록의 입금일이 올바르지 않습니다.';
+  if (deposit.amount !== null && !isAmount(deposit.amount)) return '입금 기록의 금액이 올바르지 않습니다.';
+  if (!isOptionalText(deposit.bank) || typeof deposit.memo !== 'string') return '입금 기록의 은행이나 메모가 올바르지 않습니다.';
+  return null;
+}
+
 function validateDoseTimes(times) {
   return isObject(times) && hasExactKeys(times, SLOTS) && SLOTS.every((slot) => isTime(times[slot]))
     && SLOTS.every((slot, index) => index === 0 || times[SLOTS[index - 1]] < times[slot])
@@ -419,10 +470,13 @@ export function validateData(data) {
   const medicineIds = new Set();
   const payeeIds = new Set();
   const payKindIds = new Set();
+  const pensionIds = new Set();
   const problem = validateList(data.clinics, validateClinic, '병원', clinicIds)
     ?? validateList(data.medicines, validateMedicine, '약', medicineIds)
     ?? validateList(data.payKinds, validatePayKind, '납부 종류', payKindIds)
     ?? validateList(data.payees, validatePayee, '납부 대상', payeeIds)
+    ?? validateList(data.pensions, validatePension, '연금', pensionIds)
+    ?? validateList(data.deposits, validateDeposit, '입금 기록', new Set())
     ?? validateList(data.items, validateItem, '일정', new Set())
     ?? validateDoseTimes(data.doseTimes)
     ?? validateDoses(data.doses, medicineIds);
@@ -431,6 +485,13 @@ export function validateData(data) {
     return '약 사진이 너무 많습니다. 쓰지 않는 약의 사진을 빼 주세요.';
   }
   if (data.payees.some(({ kindId }) => kindId !== null && !payKindIds.has(kindId))) return '납부 대상에 적힌 종류가 목록에 없습니다.';
+  const months = new Set();
+  for (const { pensionId, month } of data.deposits) {
+    if (!pensionIds.has(pensionId)) return '입금 기록에 적힌 연금이 목록에 없습니다.';
+    const key = JSON.stringify([pensionId, month]);
+    if (months.has(key)) return '같은 달의 입금 기록이 두 개 이상 있습니다.';
+    months.add(key);
+  }
   for (const item of data.items) {
     if ((item.clinicId ?? null) !== null && !clinicIds.has(item.clinicId)) return '일정에 적힌 병원이 목록에 없습니다.';
     if (item.type === 'medicine' && !medicineIds.has(item.medicineId)) return '일정에 적힌 약이 목록에 없습니다.';

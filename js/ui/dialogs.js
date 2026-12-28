@@ -20,7 +20,7 @@ import { photoCanvas } from './photo.js';
 let opened = 0; // 창 위에 창을 열 수 있어 제목의 id를 다르게 한다.
 
 /** 창을 연다. build(close)가 내용을 만들고, close(답)으로 닫는다. */
-function open(title, build) {
+export function open(title, build) {
   return new Promise((resolve) => {
     let answer = null;
     const close = (value) => { answer = value; dialog.close(); };
@@ -294,7 +294,7 @@ export function askBackupFolder(folder) {
       button('취소', () => close(null), { class: 'wide', autofocus: true }))));
 }
 
-const COUNT_LABEL = { items: ['일정', '건'], clinics: ['병원', '곳'], medicines: ['약', '종'], payees: ['납부 대상', '개'], doses: ['복용 기록', '건'] };
+const COUNT_LABEL = { items: ['일정', '건'], clinics: ['병원', '곳'], medicines: ['약', '종'], payees: ['납부 대상', '개'], pensions: ['연금', '개'], deposits: ['입금 기록', '건'], doses: ['복용 기록', '건'] };
 const countText = (counts) => Object.entries(counts).map(([name, count]) => `${COUNT_LABEL[name][0]} ${count}${COUNT_LABEL[name][1]}`).join(', ');
 
 /** "2026년 12월 26일 (토) · 2일 전". */

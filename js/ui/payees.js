@@ -44,7 +44,7 @@ export function createPayeeList(context) {
   const { actions } = context;
   return createCatalogList({
     ...context, list: 'payees', label: '납부 대상', onAdd: actions.addPayee,
-    links: [['지출 보기', actions.payments], ['종류 관리', actions.payKinds], ['설정으로', actions.settings]],
+    links: [['지출 보기', actions.payments], ['종류 관리', actions.payKinds], ['전체로', actions.settings]],
     render(data, today) {
       return [null, ...PAY_CATEGORIES].map((category) => {
         const payees = data.payees.filter((payee) => (payKindOf(data, payee)?.category ?? null) === category).sort(byName);

@@ -27,7 +27,7 @@ export default async function check(open) {
   const words = page.locator('#voice-text');
   const listens = () => page.evaluate(() => window.heard.length);
 
-  await app.menu('등록');
+  await app.add();
   await toggle.click();
   await words.fill('다음 주 화요일 오후 2시 30분 둘째 예시 의원');
   await app.look('1-words');
@@ -37,7 +37,7 @@ export default async function check(open) {
   assert.equal(await listens(), 0);
 
   // 동의하기 전에는 듣지 않는다.
-  await app.menu('설정');
+  await app.menu('전체');
   await button(/^말로 등록/).click();
   await button('구글 음성 인식').click();
   await app.has('구글 서버로 전송됩니다', dialog);
@@ -49,7 +49,8 @@ export default async function check(open) {
   await dialog.waitFor({ state: 'detached' });
   assert.equal(await listens(), 0);
 
-  await app.menu('등록');
+  await app.menu('현황판');
+  await app.add();
   await toggle.click();
   assert.equal(await listens(), 1);
   await page.evaluate(() => window.heard.at(-1).say('관리비 10만원 30일까지'));

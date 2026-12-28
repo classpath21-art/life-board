@@ -15,6 +15,7 @@
   --within30: light-dark(#55615b, #b0bbb5);
   --visit: light-dark(#1f5987, #93c6f0);
   --payment: light-dark(#6b3fa0, #cdb0f5);
+  --pension: light-dark(#75560a, #e6cb74);
   --danger: light-dark(#a4261d, #ff9d92);
   --change-more: light-dark(#a4261d, #ff9d92);
   --change-less: light-dark(#1f5987, #93c6f0);
@@ -34,6 +35,7 @@
 .tone-visit { --tone: light-dark(#1f5987, #93c6f0); --tone-soft: light-dark(#dceaf6, #1d3144); }
 .tone-medicine { --tone: light-dark(#1d5c48, #8fd3b8); --tone-soft: light-dark(#dcebe4, #22382f); }
 .tone-payment { --tone: light-dark(#6b3fa0, #cdb0f5); --tone-soft: light-dark(#ebe0f6, #35274a); }
+.tone-pension { --tone: var(--pension); --tone-soft: light-dark(#f5ebc4, #393219); }
 .tone-morning { --tone: light-dark(#8a5a00, #f6cf73); --tone-soft: light-dark(#fdeecb, #3d331a); }
 .tone-noon { --tone: light-dark(#9a4a00, #ffb877); --tone-soft: light-dark(#ffe3c7, #432d18); }
 .tone-evening { --tone: light-dark(#a1392a, #ffa594); --tone-soft: light-dark(#fbdcd6, #43251f); }
@@ -143,6 +145,21 @@ main { max-width: 70rem; margin: 0 auto; padding: 1rem 1rem calc(var(--nav-heigh
 .nav button[aria-current] .icon { background: var(--soft); }
 .nav button:focus-visible { outline-offset: -4px; }
 
+/* 오른쪽 아래에 떠 있는 등록 버튼. 보이는 동안 알림은 그 위에 뜬다. */
+.add {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(var(--nav-height) + 0.75rem + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 3.5rem;
+  padding-inline: 1rem 1.25rem;
+  /* 바탕색 테두리로 아래에 깔린 카드의 버튼과 구별한다. */
+  box-shadow: 0 0 0 4px var(--bg), 0 0.25rem 1rem 4px rgb(0 0 0 / 0.3);
+}
+body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + env(safe-area-inset-bottom)); }
+
 /* 상태 색. 색은 항상 글자와 함께 쓴다. */
 .overdue { --status: var(--overdue); }
 .today { --status: var(--today); }
@@ -155,6 +172,7 @@ main { max-width: 70rem; margin: 0 auto; padding: 1rem 1rem calc(var(--nav-heigh
 .kind-visit { --kind: var(--visit); }
 .kind-medicine { --kind: var(--accent); }
 .kind-payment { --kind: var(--payment); }
+.kind-pension { --kind: var(--pension); }
 .kind-icon { color: var(--kind); }
 .kind-head { display: flex; align-items: center; gap: 0.625rem; margin-bottom: 0.5rem; }
 
@@ -195,6 +213,8 @@ main { max-width: 70rem; margin: 0 auto; padding: 1rem 1rem calc(var(--nav-heigh
 .tag-today { color: var(--today); }
 .tag-visit { color: var(--visit); }
 .tag-payment { color: var(--payment); }
+.tag-pension { color: var(--pension); }
+.tag-done { color: var(--accent); }
 .tag-taking { color: var(--accent); }
 .card-title { display: flex; align-items: center; gap: 0.625rem; margin-block: 0.25rem; font-size: 1.1875rem; font-weight: 700; line-height: 1.4; }
 .card-detail { font-weight: 600; }
@@ -321,6 +341,9 @@ input[type="radio"], input[type="checkbox"] { flex: none; width: 1.375rem; heigh
 
 .settings { display: grid; gap: 1.5rem; }
 .settings .field-error { margin-block: 0.75rem; border: 0; }
+.tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+.tool { display: grid; justify-items: center; align-content: start; gap: 0.25rem; padding: 0.875rem 0.25rem; border-color: transparent; border-radius: var(--round); line-height: 1.35; }
+.tool .row-note { font-weight: 400; }
 .theme-choices { display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 0; gap: 0.5rem; }
 .theme-choices button { padding-inline: 0.5rem; border-color: var(--control-line); }
 .theme-choices + .hint { margin-top: 0.75rem; }
@@ -366,7 +389,7 @@ dialog {
 dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 dialog h2 { margin-bottom: 0.5rem; }
 dialog p { margin-bottom: 1rem; }
-dialog .field-error { margin-bottom: 0; }
+dialog .field-error, dialog .field .hint { margin-bottom: 0; }
 .backup-tips { display: grid; gap: 0.5rem; padding-inline: 0.375rem; color: var(--muted); }
 .warning { color: var(--danger); font-weight: 600; }
 .compare { width: 100%; margin-bottom: 0.75rem; border-collapse: collapse; }
@@ -593,3 +616,11 @@ summary { padding-block: 0.75rem; min-height: 3rem; color: var(--accent); font-w
   .has-text textarea { height: 5rem; }
 }
 .voice-check { color: var(--today); }
+
+/* 연금. 막대는 지출과 같은 것을 색만 바꿔 쓴다. */
+.pensions { --payment: var(--pension); }
+.pensions .sheet .pay-bar-all { fill: var(--line); }
+.more-fields { margin-bottom: 1rem; }
+.field .check { margin: 0; }
+.earlier-month { padding-top: 0.75rem; color: var(--muted); font-weight: 600; }
+.earlier-month + .row { padding-top: 0.25rem; }

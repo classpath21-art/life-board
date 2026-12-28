@@ -9,7 +9,7 @@ export default async function check(open) {
   const file = page.locator('input[type=file]');
   const upload = (text) => file.setInputFiles({ name: 'life-board-backup-2026-12-20-0900.json', mimeType: 'application/json', buffer: Buffer.from(text) });
   const before = await app.stored();
-  await app.menu('설정');
+  await app.menu('전체');
   await button(/^백업과 복원/).click();
 
   await button(/^백업 파일 저장/).click();
