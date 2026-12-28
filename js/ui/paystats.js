@@ -2,7 +2,7 @@
 
 import { visitDate } from '../rules/clinics.js';
 import { previousPayment } from '../rules/payments.js';
-import { paidByCategory } from '../rules/paystats.js';
+import { paidByCategory, rankSpending } from '../rules/paystats.js';
 import { todayLocal } from '../rules/dates.js';
 import { button, h, svg } from './dom.js';
 import { CATEGORY_LABEL, formatAmount, formatDate, formatMoney, formatMonth, formatVisitCost } from './format.js';
@@ -81,22 +81,77 @@ export function yearChart(months) {
   return [chart, detail, h('p', { class: 'hint' }, '다른 막대를 누르면 그 달의 금액이 나옵니다.')];
 }
 
-/** 분류마다 지출 금액과 비율. 누르면 onOpen(category)로 분류 안을 연다. */
-export function categorySection(data, period, onOpen) {
-  const categories = paidByCategory(data, period);
-  if (categories.length === 0) return null;
-  const all = categories.reduce((sum, { total }) => sum + total, 0);
-  return h('section', { class: 'group' },
-    h('h2', { class: 'section-title' }, '분류별 지출 금액'),
-    h('div', { class: 'sheet' }, categories.map(({ category, total }) => {
-      const percent = all > 0 ? (total / all) * 100 : 0;
-      return button([
-        h('span', { class: 'row-text' },
-          h('span', { class: 'pay-line' }, h('strong', {}, categoryName(category)),
-            h('span', { class: 'pay-amount' }, `${formatMoney(total)} · ${percent > 0 && percent < 1 ? '1% 미만' : `${Math.round(percent)}%`}`)),
-          bar(total, all)),
-        icon('next', 'row-mark')], () => onOpen(category), { class: 'row' });
-    })));
+const RANK_SHORT = 5; // 처음에 보여주는 수
+
+// 지난 기간과 견준 글. 늘고 준 것이 좋고 나쁨은 아니므로 색으로 나누지 않는다.
+function rankChange(change, before) {
+  if (!change) return null;
+  return {
+    more: () => `▲ ${before}보다 ${formatMoney(change.change)} 많음`,
+    less: () => `▼ ${before}보다 ${formatMoney(change.change)} 적음`,
+    same: () => `${before}과 같음`,
+    none: () => `${before} 기록 없음`,
+    few: () => `${before} 기록이 적어 비교하지 않음`,
+    missing: () => '금액을 적지 않은 납부가 있어 비교하지 않음',
+    overdue: () => '앞선 달에 내지 않은 납부가 있어 비교하지 않음',
+  }[change.state]();
+}
+
+// 견주는 앞 기간의 이름.
+function beforeName(period, today) {
+  if (period.length === 4) return today.startsWith(period) ? '지난해 같은 기간' : `${Number(period) - 1}년`;
+  return today.startsWith(period) ? '지난달' : `${(Number(period.slice(5)) + 10) % 12 + 1}월`;
+}
+
+/**
+ * 금액이 큰 순서. 종류별과 분류별을 바꿔 보고, 누르면 onOpen(category)로 분류 안을 연다.
+ * view는 { by, all }이고 화면을 다시 그려도 남는다.
+ */
+export function rankSection(data, period, today, view, onOpen) {
+  const element = h('section', { class: 'group', 'aria-label': '금액이 큰 순서' });
+  const isYear = period.length === 4;
+  const leftName = !isYear && period < today.slice(0, 7) ? '미납' : (isYear ? '납부할 금액' : '납부 예정');
+
+  function draw() {
+    const ranks = rankSpending(data, period, today, view.by);
+    const all = ranks.reduce((sum, { total }) => sum + total, 0);
+    const shown = view.all ? ranks : ranks.slice(0, RANK_SHORT);
+    const before = beforeName(period, today);
+    // 견줄 기록이 하나도 없으면 줄마다 되풀이하지 않고 한 번만 알린다.
+    const compared = ranks.filter(({ change }) => change);
+    const noRecord = compared.length > 0 && compared.every(({ change }) => change.state === 'none');
+    const nameOf = ({ category, kind, hidden }) => (hidden ? '납부 (이름 숨김)' : kind?.name ?? categoryName(category));
+    const pick = (by, label) => button(label, () => {
+      view.by = by;
+      draw();
+      element.querySelector('.rank-modes [aria-pressed="true"]').focus();
+    }, { 'aria-pressed': String(view.by === by) });
+
+    element.replaceChildren(
+      h('h2', { class: 'section-title' }, '금액이 큰 순서'),
+      h('div', { class: 'choices rank-modes', role: 'group', 'aria-label': '묶는 방법' }, pick('kind', '종류별'), pick('category', '분류별')),
+      ...(noRecord ? [h('p', { class: 'hint group-note' }, `${before} 기록이 없어 비교하지 않았습니다. 납부 대상 관리의 지난 납부 넣기로 채울 수 있습니다.`)] : []),
+      h('div', { class: 'sheet' }, shown.map((rank, index) => {
+        const percent = all > 0 ? (rank.total / all) * 100 : 0;
+        const content = [
+          h('span', { class: 'row-text' },
+            h('span', { class: 'pay-line' }, h('strong', {}, `${index + 1}. ${nameOf(rank)}`),
+              h('span', { class: 'pay-amount' }, `${formatMoney(rank.total)} · ${percent > 0 && percent < 1 ? '1% 미만' : `${Math.round(percent)}%`}`)),
+            bar(rank.total, all),
+            rank.left > 0 ? h('span', { class: 'row-note' }, `${leftName} ${formatMoney(rank.left)} 포함`) : null,
+            rank.change && !noRecord ? h('span', { class: 'row-note' }, rankChange(rank.change, before)) : null)];
+        // 숨긴 납부는 어느 분류인지 알리지 않으므로 열 곳이 없다.
+        return rank.hidden ? h('div', { class: 'row' }, content) : button([...content, icon('next', 'row-mark')], () => onOpen(rank.category), { class: 'row' });
+      })),
+      ...(ranks.length > RANK_SHORT ? [button(view.all ? '5개만 보기' : `모두 보기 (${ranks.length}개)`, () => {
+        view.all = !view.all;
+        draw();
+        element.querySelector('.rank-more').focus();
+      }, { class: 'rank-more' })] : []));
+    return ranks.length > 0;
+  }
+
+  return draw() ? element : null;
 }
 
 // 가장 최근에 낸 금액이 그 앞에 낸 것과 얼마나 다른지.
@@ -160,7 +215,7 @@ export function createPayCategory({ load, actions }, { period, category }) {
   }
 
   function paymentContent(found, data, today) {
-    if (!found) return [h('p', { class: 'none' }, '지출이 없습니다.')];
+    if (!found) return [h('p', { class: 'none' }, '아직 낸 것이 없습니다.')];
     return [
       ...found.kinds.map(({ kind, hidden, total, payees }) => h('section', { class: 'group' },
         h('h2', { class: 'section-title' }, hidden ? '이름을 숨긴 납부' : kind?.name ?? '종류 없음', h('span', { class: 'pay-amount' }, formatMoney(total))),
@@ -180,8 +235,10 @@ export function createPayCategory({ load, actions }, { period, category }) {
     }
     const { data } = result;
     const found = paidByCategory(data, period).find((group) => group.category === category);
+    const left = rankSpending(data, period, today, 'category').find((group) => group.category === category)?.left ?? 0;
     element.replaceChildren(header,
-      h('p', { class: 'pay-period' }, `${formatPeriod(period)} 지출 금액 `, h('strong', {}, formatMoney(found?.total ?? 0))), back,
+      h('p', { class: 'pay-period' }, `${formatPeriod(period)} 지출 금액 `, h('strong', {}, formatMoney(found?.total ?? 0))),
+      ...(left > 0 ? [h('p', { class: 'hint' }, `아직 내지 않은 금액 ${formatMoney(left)}은 넣지 않았습니다.`)] : []), back,
       ...(found?.medical ? medicalContent(found.medical, today) : paymentContent(found, data, today)));
   }
 

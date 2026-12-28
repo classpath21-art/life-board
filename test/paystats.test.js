@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createItem, emptyData, validateData } from '../js/rules/items.js';
-import { paidByCategory, yearPayments } from '../js/rules/paystats.js';
+import { paidByCategory, rankSpending, yearPayments } from '../js/rules/paystats.js';
 import { parseForm } from '../js/rules/form.js';
 import { groupDigits } from '../js/ui/format.js';
 
@@ -57,4 +57,45 @@ test('금액에 천 단위 쉼표를 넣고 그대로 저장할 수 있다', () 
   for (const [text, shown] of Object.entries(cases)) assert.equal(groupDigits(text), shown);
   const parsed = parseForm({ type: 'payment', payeeId: 'p', dueDate: '2027-01-01', amount: groupDigits(312340), repeat: 'none', memo: '', sensitive: false });
   assert.equal(parsed.fields.amount, 312340);
+});
+
+const repeat = { kind: 'monthly', anchorDate: '2027-01-31' };
+const visit = (id, dueDate, treatmentCost) => ({ ...createItem({ type: 'visit', title: '가짜 방문', clinicId: 'x', dueDate }, id), completedAt: dueDate, treatmentCost, medicineCost: null });
+const rankOf = (items, period, today, by = 'kind') => rankSpending({ ...data, items }, period, today, by)
+  .map(({ key, total, left, change }) => [key, total, left, change && [change.state, change.change].filter((value) => value !== undefined)]);
+
+test('이번 달은 납부 예정 금액까지 넣어 큰 순서로 보여주고 지난달과 견준다', () => {
+  const items = [
+    pay('1', 'a', '2027-01-31', 50), pay('2', 'a', '2027-02-28', 80, { completedAt: null }), pay('3', 'b', '2027-02-10', 5),
+    pay('4', 'c', '2027-01-10', 200), pay('5', 'c', '2027-02-10', 190), pay('6', 'd', '2027-02-05', 10), pay('7', 'd', '2027-03-05', 999),
+    pay('8', 's', '2027-01-05', 7), pay('9', 's', '2027-02-05', 7), pay('10', 'c', '2027-02-11', 500, { skipped: true }), visit('v', '2027-02-03', 6), visit('w', '2027-01-03', 9),
+  ];
+  assert.deepEqual(rankOf(items, '2027-02', '2027-02-15'), [
+    ['kind-care', 190, 0, ['less', 10]], ['kind-gas', 85, 80, ['more', 35]], ['kind-car', 10, 0, ['none']], ['hidden', 7, 0, ['same']], ['medical', 6, 0, null],
+  ]);
+  assert.deepEqual(rankOf(items, '2027-02', '2027-02-15', 'category'), [
+    ['category-housing', 282, 80, ['more', 25]], ['category-insurance', 10, 0, ['none']], ['medical', 6, 0, null],
+  ]);
+  assert.deepEqual(rankOf(items, '2027-02', '2027-03-15').at(-1), ['medical', 6, 0, ['less', 3]]);
+  assert.deepEqual(rankOf(items, '2027-03', '2027-02-15'), [['kind-car', 999, 0, null]]);
+  const [, , , hidden] = rankSpending({ ...data, items }, '2027-02', '2027-02-15', 'kind');
+  assert.deepEqual([hidden.hidden, hidden.kind, hidden.category], [true, null, null]);
+});
+
+test('잘못 읽히기 쉬운 때는 견주지 않는 까닭을 알린다', () => {
+  const missing = [pay('1', 'c', '2027-01-10', null), pay('2', 'c', '2027-02-10', 60)];
+  assert.deepEqual(rankOf(missing, '2027-02', '2027-02-15')[0][3], ['missing']);
+  const overdue = [pay('1', 'a', '2027-01-31', 50, { completedAt: null, repeat }), pay('2', 'b', '2027-01-10', 40), pay('3', 'b', '2027-02-10', 40)];
+  assert.deepEqual(rankOf(overdue, '2027-02', '2027-02-15')[0][3], ['overdue']);
+});
+
+test('올해는 이번 달까지를 지난해 같은 기간과 견준다', () => {
+  const items = [
+    pay('1', 'c', '2026-01-10', 100), pay('2', 'c', '2026-02-10', 100), pay('3', 'c', '2026-12-10', 900),
+    pay('4', 'c', '2027-01-10', 110), pay('5', 'c', '2027-02-10', 120), pay('6', 'c', '2027-06-10', 1000, { completedAt: null }),
+    pay('7', 'a', '2026-02-10', 10), pay('8', 'a', '2027-01-10', 10), pay('9', 'a', '2027-02-10', 10),
+  ];
+  assert.deepEqual(rankOf(items, '2027', '2027-02-15'), [['kind-care', 1230, 1000, ['more', 30]], ['kind-gas', 20, 0, ['few']]]);
+  assert.deepEqual(rankOf(items, '2026', '2027-02-15').map(([key, , , change]) => [key, change]), [['kind-care', ['none']], ['kind-gas', ['none']]]);
+  assert.deepEqual(rankSpending(data, '2027-09', '2027-09-01', 'kind'), []);
 });
