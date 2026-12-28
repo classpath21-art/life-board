@@ -217,6 +217,8 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .help summary { padding-block: 0.875rem; color: var(--text); }
 .help details[open] summary { color: var(--accent); }
 .help details > p { margin-bottom: 0.75rem; }
+.help p > strong, .help p > span { display: block; }
+.help .address { color: var(--muted); overflow-wrap: anywhere; user-select: all; }
 .help details > button { width: 100%; margin-bottom: 1rem; }
 
 .cards { display: grid; gap: 0.625rem; }
@@ -689,7 +691,7 @@ dialog.lock { width: 100%; max-width: none; height: 100dvh; max-height: none; ma
 .lock-off { display: grid; gap: 0.75rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-/* 칼로리 찾기 */
+/* 칼로리·당 찾기 */
 .food-search .field { margin-bottom: 0.5rem; }
 .foods { display: grid; gap: 0.75rem; }
 .foods:empty { display: none; }
@@ -697,7 +699,20 @@ dialog.lock { width: 100%; max-width: none; height: 100dvh; max-height: none; ma
 .food-kcal { text-align: right; white-space: nowrap; }
 .food .choices { grid-column: 1 / -1; margin: 0.5rem 0 0; background: var(--bg); }
 .food-total { padding-block: 0.75rem; }
-.food-total > .pay-total { border: 0; font-size: 1.75rem; font-weight: 700; }
+.food > button { grid-column: 2; grid-row: 2 / span 2; }
+.food > .row-note, .food-nutrients { grid-column: 1; }
+.sheet.food-total > * { border: 0; }
+.food-total > .row-note { margin: 0.25rem 0 0; }
+.daily { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 0.5rem; padding: 0.5rem 0; }
+.daily > svg, .daily-missing { grid-column: 1 / -1; }
+.daily > svg { width: 100%; height: 0.5rem; }
+.daily-all { fill: var(--line); }
+.daily-part { fill: var(--accent); }
+.daily-missing { color: var(--muted); }
+.daily-guide { padding-block: 0.875rem; }
+.daily-guide h3 { margin: 0 0 0.25rem; font-size: 1.0625rem; }
+.daily-guide p { margin: 0; }
+.daily-guide .row-note { margin: 0.25rem 0 1rem; }
 .only-total .food-picks { display: none; }
 
 /* 현황판의 지출과 연금 */

@@ -1,7 +1,22 @@
-// 칼로리 찾기: 음식 자료 읽기, 이름으로 찾기, 고른 양의 칼로리와 합계. 저장하지 않는다.
+// 칼로리·당 찾기: 음식 자료 읽기, 이름으로 찾기, 고른 양의 칼로리·탄수화물·당류와 합계, 하루 기준의 몇 %인지. 저장하지 않는다.
 
 export const PORTIONS = [0.25, 0.5, 1, 1.5, 2];
 const SOURCE_LABEL = { H: '집밥', R: '음식점', C: '단체 급식', F: '과일', N: '견과', M: '우유' };
+
+// 자료의 끝 글자. 값을 만든 기관이다.
+const RURAL = 'A';
+
+/** 식품 포장지의 %와 같은 하루 기준. 포장지의 %는 하루 2,000kcal을 바탕으로 한다. 사람마다의 목표가 아니다. */
+export const DAILY = { kcal: 2000, carb: 324, sugar: 100 };
+
+/** 화면에 쓰는 자료의 출처와 원문 주소. 앱은 이 주소에 연결하지 않고 글자로만 보여준다. */
+export const FOOD_SOURCES = {
+  foods: { label: '음식', name: '식품의약품안전처, 전국통합식품영양성분정보(음식)표준데이터', address: 'www.data.go.kr/data/15100070/standard.do' },
+  raw: { label: '과일, 견과, 우유', name: '농촌진흥청, 국가표준식품성분표. 식품의약품안전처의 전국통합식품영양성분정보(원재료성식품)표준데이터에서 가져왔습니다.', address: 'www.data.go.kr/data/15100065/standard.do' },
+  daily: { label: '하루 기준', name: '식품의약품안전처, 식품 등의 표시·광고에 관한 법률 시행규칙 별표\u00a05', address: 'www.law.go.kr/법령/식품등의표시ㆍ광고에관한법률시행규칙' },
+  korea: { label: '정부 권장 비율', name: '보건복지부, 2025 한국인 영양소 섭취기준', address: 'www.mohw.go.kr/board.es?mid=a10503010100&bid=0027&act=view&list_no=1488441' },
+  who: { label: '세계보건기구 권고', name: '세계보건기구(WHO), 2015년 당류 섭취 지침', address: 'www.who.int/publications/i/item/9789241549028' },
+};
 
 // 흔히 다르게 적는 말. 찾는 말과 음식 이름에 똑같이 적용해 어느 쪽으로 적어도 찾는다.
 const SAME_WORDS = [
@@ -17,13 +32,15 @@ function readable(name) {
   return rest.length > 0 ? `${main} (${rest.join(', ')})` : main;
 }
 
-/** 자료의 글자를 음식 목록으로 바꾼다. kcal은 적힌 분량 전체의 값이다. */
+/** 자료의 글자를 음식 목록으로 바꾼다. kcal, carb, sugar는 적힌 분량 전체의 값이고, 자료에 값이 없으면 null이다. */
 export function readFoods(text) {
   return text.split('\n').map((line, id) => {
-    const [name, kcal, size, sources] = line.split('|');
+    const [name, kcal, carb, sugar, size, sources] = line.split('|');
+    const whole = (value) => (value === '' ? null : Number(value) * Number.parseFloat(size) / 100);
     return {
-      id, name: readable(name), size, kcal: Number(kcal) * Number.parseFloat(size) / 100,
-      source: [...sources].map((letter) => SOURCE_LABEL[letter]).join('·'), key: simplify(name), mainKey: simplify(name.split('_')[0]),
+      id, name: readable(name), size, kcal: whole(kcal), carb: whole(carb), sugar: whole(sugar),
+      source: [...sources].filter((letter) => letter !== RURAL).map((letter) => SOURCE_LABEL[letter]).join('·'), maker: sources.endsWith(RURAL) ? '농촌진흥청' : '식약처',
+      key: simplify(name), mainKey: simplify(name.split('_')[0]),
     };
   });
 }
@@ -45,6 +62,17 @@ export function findFoods(foods, query) {
     .map(({ food }) => food);
 }
 
-/** 고른 양의 kcal. 보이는 값을 더한 것이 합계와 같도록 먼저 반올림한다. */
-export const portionKcal = ({ food, portion }) => Math.round(food.kcal * portion);
-export const totalKcal = (picks) => picks.reduce((sum, pick) => sum + portionKcal(pick), 0);
+const DIGITS = { kcal: 1, carb: 10, sugar: 10 };
+const roundTo = (value, key) => Math.round(value * DIGITS[key]) / DIGITS[key];
+
+/** 고른 양의 값. key는 kcal, carb, sugar이다. 보이는 값을 더한 것이 합계와 같도록 먼저 반올림한다. */
+export const portionOf = ({ food, portion }, key) => (food[key] === null ? null : roundTo(food[key] * portion, key));
+
+/** 담은 것의 합계와 값이 없어 뺀 음식의 수. 모두 값이 없으면 합계는 null이다. */
+export function totalOf(picks, key) {
+  const values = picks.map((pick) => portionOf(pick, key)).filter((value) => value !== null);
+  return { value: values.length === 0 ? null : roundTo(values.reduce((sum, value) => sum + value, 0), key), missing: picks.length - values.length };
+}
+
+/** 하루 기준의 몇 %인지. */
+export const dailyPercent = (value, key) => Math.round(value / DAILY[key] * 100);

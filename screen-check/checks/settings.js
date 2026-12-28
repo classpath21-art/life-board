@@ -22,7 +22,7 @@ export default async function check(open) {
   await app.menu('전체');
   await app.look('1-settings');
   const pages = [
-    ['병원 관리'], ['약 관리'], ['납부 대상 관리'], ['연금 관리'], ['복용 시간 정하기', '복용 시간'], ['복용 기록'], ['칼로리 찾기'],
+    ['병원 관리'], ['약 관리'], ['납부 대상 관리'], ['연금 관리'], ['복용 시간 정하기', '복용 시간'], ['복용 기록'], ['칼로리·당 찾기'],
     ['화면 밝기'], ['말로 등록'], ['앱 잠금'], ['백업과 복원'], ['사용 방법'], ['알아 두세요'],
   ];
   assert.equal(await page.locator('.settings .row, .settings .tool').count(), pages.length);
@@ -68,6 +68,13 @@ export default async function check(open) {
     await page.goBack();
     assert.equal(await app.title(), '사용 방법');
   }
+
+  // 음식 자료의 원문 주소는 누를 수 없는 글자로만 있다.
+  const sources = questions.filter({ hasText: '음식 값과 하루 기준은' });
+  await sources.evaluate((element) => { element.open = true; element.scrollIntoView(); });
+  assert.equal(await sources.locator('.address:visible').count(), 5);
+  assert.equal(await page.locator('.help a').count(), 0);
+  await app.look('5-sources');
 
   // 화면을 여러 번 옮겨도 한 번만 요청한다.
   assert.equal(await page.evaluate(() => window.keepAsked), 1);

@@ -24,7 +24,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadDirectVoic
       status,
       h('div', { class: 'tools' },
         tool('calendar', 'bedtime', '복용 기록', '최근 7일', actions.doses),
-        tool('food', 'noon', '칼로리 찾기', '음식 이름으로', actions.calories),
+        tool('food', 'noon', '칼로리·당 찾기', '음식 이름으로', actions.calories),
         tool('save', 'medicine', '백업과 복원', backupNote, actions.backup),
         tool('help', 'morning', '사용 방법', '묻고 답하기', actions.help)),
       section('관리',
