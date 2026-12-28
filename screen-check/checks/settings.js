@@ -22,7 +22,7 @@ export default async function check(open) {
   await app.menu('전체');
   await app.look('1-settings');
   const pages = [
-    ['병원 관리'], ['약 관리'], ['납부 대상 관리'], ['연금 관리'], ['복용 시간 정하기', '복용 시간'], ['복용 기록'],
+    ['병원 관리'], ['약 관리'], ['납부 대상 관리'], ['연금 관리'], ['복용 시간 정하기', '복용 시간'], ['복용 기록'], ['칼로리 찾기'],
     ['화면 밝기'], ['말로 등록'], ['앱 잠금'], ['백업과 복원'], ['사용 방법'], ['알아 두세요'],
   ];
   assert.equal(await page.locator('.settings .row, .settings .tool').count(), pages.length);

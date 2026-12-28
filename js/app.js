@@ -20,6 +20,7 @@ import { particle } from './rules/words.js';
 import { createFolderStore, createKeeper, createStore } from './storage/store.js';
 import { pickFolder, saveToFolder } from './ui/backup-folder.js';
 import { createBoard } from './ui/board.js';
+import { createCalories } from './ui/calories.js';
 import { createCatalogScreen } from './ui/catalog.js';
 import { createClinicForm } from './ui/clinic-form.js';
 import { createClinicList } from './ui/clinics.js';
@@ -350,6 +351,7 @@ const actions = {
     navigate('add');
   },
   help: () => navigate('help'),
+  calories: () => navigate('calories'),
   board: () => navigate('board'),
   settings: () => navigate('settings'),
   theme: () => navigate('theme'),
@@ -675,7 +677,7 @@ const ADD_BUTTON = {
 
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
-  theme: 'settings', voice: 'settings', backup: 'settings', about: 'settings', lock: 'settings', help: 'settings',
+  theme: 'settings', voice: 'settings', backup: 'settings', about: 'settings', lock: 'settings', help: 'settings', calories: 'settings',
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'settings', add: 'board', pension: 'pensions', pensionList: 'pensions', pastDeposits: 'pensions', flow: 'list', payCategory: 'payments', payTrend: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };
@@ -686,6 +688,7 @@ function show(name, id) {
   if (name === 'add') view = addForm ??= createAddForm();
   if (name === 'edit') view = createEditForm(id);
   if (PAST_FORMS[name]) view = openPastForm(name, id);
+  if (name === 'calories') view = createCalories(context); // 나갔다 오면 새로 시작한다.
   if (name === 'payCategory') view = createPayCategory(context, id);
   if (name === 'payTrend') view = createPayTrend(context, id);
   if (name === 'doseTimes') view = createDoseTimesEditor();
