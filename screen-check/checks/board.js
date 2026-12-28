@@ -1,4 +1,4 @@
-// 현황판: 확인할 일, 방문 완료와 이어지는 물음, 실행 취소, 납부 완료, 이름 숨기기, 날이 바뀔 때.
+// 현황판: 확인할 일, 방문 완료와 이어지는 물음, 실행 취소, 납부 완료, 이름 숨기기, 날이 바뀔 때, 지출과 연금의 합계.
 import assert from 'node:assert/strict';
 import { sampleData } from '../data.js';
 
@@ -46,7 +46,7 @@ export default async function check(open) {
   // 펼친 내용은 바탕색이 다른 상자에 들어 있고 제목의 그림과 연도를 되풀이하지 않는다.
   const box = page.locator('#fold-visits .fold-box');
   const colorOf = (locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
-  assert.notEqual(await colorOf(box), await colorOf(page.locator('.board-next .sheet')));
+  assert.notEqual(await colorOf(box), await colorOf(page.locator('.board-next .sheet').first()));
   assert.equal(await box.locator('svg, .tag').count(), 0);
   await app.has('방문일: 1월 8일 (금)', box);
   await button(/^복용 중인 약/).click();
@@ -60,4 +60,34 @@ export default async function check(open) {
   await page.clock.runFor(16000);
   await app.has('12월 28일');
   await app.has('지남 2건');
+
+  // 지출과 연금은 처음에 접혀 있고 이번 달만 쓴다. 펼치면 올해까지 나오고 지출과 연금 화면의 합계와 같다.
+  const totalsApp = await open({ data: sampleData((data) => {
+    const [pension] = data.pensions;
+    pension.startMonth = '2026-11';
+    data.deposits = ['2026-11', '2026-12'].map((month, index) => ({
+      id: `deposit-${month}`, pensionId: pension.id, month, dueDate: `${month}-25`, receivedDate: `${month}-25`, amount: 111000 + index * 1000, bank: '예시은행', memo: '', skipped: false,
+    }));
+  }) });
+  const totals = totalsApp.button(/^지출과 연금/);
+  assert.equal(await totals.getAttribute('aria-expanded'), 'false');
+  assert.match(await totals.innerText(), /이번 달 지출 [\d,]+원\s+이번 달 받은 연금 [\d,]+원/);
+  await totals.click();
+  await totalsApp.look('5-totals');
+  for (const [name, title, mode] of [['이번 달 지출', '지출', '월별'], ['올해 지출', '지출', '연별'], ['이번 달 받은 연금', '연금', '월별'], ['올해 받은 연금', '연금', '연별']]) {
+    const cell = totalsApp.button(new RegExp(`^${name} .*자세히 보기`));
+    const amount = await cell.innerText();
+    await cell.click();
+    assert.equal(await totalsApp.title(), title);
+    assert.equal(await totalsApp.button(mode).getAttribute('aria-pressed'), 'true', name);
+    await totalsApp.has(name === '이번 달 지출' ? `지출 금액 ${amount}` : amount, name === '이번 달 지출' ? totalsApp.main : totalsApp.page.locator('main .pay-total:visible').first());
+    await totalsApp.page.goBack();
+    assert.equal(await totals.getAttribute('aria-expanded'), 'true');
+  }
+
+  // 연금이 없으면 지출만 보여준다.
+  const alone = await open({ data: sampleData((data) => { data.pensions = []; }) });
+  await alone.button(/^지출 이번 달/).click();
+  await alone.hasNot('받은 연금');
+  await alone.look('6-no-pension');
 }

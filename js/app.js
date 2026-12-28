@@ -367,6 +367,11 @@ const actions = {
     views.payments.reset();
     navigate('payments');
   },
+  /** 현황판의 합계에서 지출이나 연금의 이번 달이나 올해를 연다. */
+  openTotals(view, isYear) {
+    views[view].reset(isYear);
+    navigate(view);
+  },
   pensions() {
     views.pensions.reset();
     navigate('pensions');

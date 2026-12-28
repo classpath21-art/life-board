@@ -178,7 +178,7 @@ export function createPensions({ load, actions }) {
     ].filter(Boolean));
   }
 
-  return { element, refresh, reset() { shown = null; mode = 'month'; monthFold.reset(); yearView = { all: false }; } };
+  return { element, refresh, reset(isYear = false) { shown = null; mode = isYear ? 'year' : 'month'; monthFold.reset(); yearView = { all: false }; } };
 }
 
 function pensionCard(pension, data, today, actions) {

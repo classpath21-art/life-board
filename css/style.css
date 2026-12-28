@@ -699,3 +699,11 @@ dialog.lock { width: 100%; max-width: none; height: 100dvh; max-height: none; ma
 .food-total { padding-block: 0.75rem; }
 .food-total > .pay-total { border: 0; font-size: 1.75rem; font-weight: 700; }
 .only-total .food-picks { display: none; }
+
+/* 현황판의 지출과 연금 */
+.board-totals { margin-top: 1rem; }
+.totals { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 0 0.25rem; padding-block: 0.625rem 0.25rem; }
+.totals.single { grid-template-columns: auto minmax(0, 1fr); }
+.totals-label { color: var(--muted); white-space: nowrap; }
+.totals-head { color: var(--muted); text-align: right; white-space: nowrap; }
+.totals button { padding-inline: 0; border-color: transparent; background: none; text-align: right; white-space: nowrap; }

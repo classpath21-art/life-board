@@ -84,7 +84,7 @@ const FILES = [
   './js/ui/settings-pages.js',
   './js/ui/settings.js',
   './js/ui/theme.js',
-  './js/ui/toast.js',
+  './js/ui/toast.js', './js/ui/totals.js',
   './js/ui/voice-entry.js',
   './js/ui/voice-setting.js',
 ];

@@ -240,5 +240,5 @@ export function createPayments({ load, actions }) {
       ].filter(Boolean));
   }
 
-  return { element, refresh, reset() { shown = null; byYear = false; monthFold.reset(); rankView = { by: 'kind', all: false }; compareView = { mode: 'none' }; yearOpen = false; yearView = { all: false }; } };
+  return { element, refresh, reset(isYear = false) { shown = null; byYear = isYear; monthFold.reset(); rankView = { by: 'kind', all: false }; compareView = { mode: 'none' }; yearOpen = false; yearView = { all: false }; } };
 }
