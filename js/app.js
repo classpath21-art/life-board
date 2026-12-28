@@ -107,8 +107,9 @@ async function saveBackupFile() {
   if (!await confirmBackup()) return null;
   const loaded = store.load();
   if (!loaded.ok) return loaded;
-  const today = todayLocal();
-  downloadText(backupFileName(today), serializeBackup(loaded.data));
+  const now = new Date();
+  const today = todayLocal(now);
+  downloadText(backupFileName(today, timeLocal(now)), serializeBackup(loaded.data));
   const saved = store.saveLastBackup(today);
   if (saved.ok) refresh();
   return saved;

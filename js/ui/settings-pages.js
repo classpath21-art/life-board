@@ -65,6 +65,9 @@ export function createBackupPage({ load, loadLastBackup, actions }) {
         row('restore', 'visit', '백업 파일에서 복원', '지금 내용을 파일의 내용으로 모두 바꿉니다', () => picker.click()),
         picker,
         fileError),
+      h('div', { class: 'backup-tips' },
+        h('p', {}, '백업할 때마다 새 파일이 생깁니다. 최근 두세 개만 두고 오래된 것은 휴대폰의 파일 앱에서 지우세요.'),
+        h('p', {}, '최근 파일 하나는 PC나 USB에도 복사해 두세요.')),
       // 잘못 누르지 않게 맨 아래에 따로 둔다.
       h('section', {}, h('h2', { class: 'section-title' }, '모두 지우기'), h('div', { class: 'sheet' },
         row('trash', 'danger', '전체 삭제', '모든 일정, 병원, 약, 납부 대상, 복용 기록을 지웁니다', actions.clearAll)))),
