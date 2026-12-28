@@ -1,10 +1,11 @@
-// 설정 화면: 관리(병원, 약, 납부 대상), 복용, 화면 밝기, 데이터(백업과 복원, 전체 삭제), 안내.
+// 설정 화면: 관리(병원, 약, 납부 대상), 복용, 화면 밝기, 한 번 눌러 말하기, 데이터(백업과 복원, 전체 삭제), 안내.
 
 import { button, h } from './dom.js';
 import { formatFullDate } from './format.js';
 import { icon, iconBadge } from './icon.js';
 import { storageProblem } from './problem.js';
 import { createThemePicker } from './theme.js';
+import { createVoiceSetting } from './voice-setting.js';
 
 function row(iconName, tone, title, note, onclick) {
   return button([iconBadge(iconName, tone), h('span', { class: 'row-text' }, h('strong', {}, title), h('span', { class: 'row-note' }, note)), icon('next', 'row-mark')],
@@ -13,7 +14,7 @@ function row(iconName, tone, title, note, onclick) {
 
 const section = (title, ...children) => h('section', {}, h('h2', { class: 'section-title' }, title), h('div', { class: 'sheet' }, children));
 
-export function createSettings({ load, loadLastBackup, loadTheme, actions }) {
+export function createSettings({ load, loadLastBackup, loadTheme, loadDirectVoice, actions }) {
   const status = h('div');
   const clinicNote = h('span');
   const medicineNote = h('span');
@@ -23,6 +24,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, actions }) {
   const exportButton = row('save', 'medicine', '백업 파일 저장', lastBackup, actions.exportFile);
   const fileError = h('p', { class: 'field-error', role: 'alert', hidden: true });
   const theme = createThemePicker({ loadTheme, onChange: actions.changeTheme });
+  const voice = createVoiceSetting({ loadDirectVoice, onChange: actions.changeDirectVoice });
 
   const picker = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-label': '백업 파일 고르기' });
   picker.addEventListener('change', async () => {
@@ -51,6 +53,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, actions }) {
         row('clock', 'noon', '복용 시간 정하기', '아침, 점심, 저녁, 자기 전', actions.doseTimes),
         row('calendar', 'bedtime', '복용 기록 보기', '최근 7일', actions.doses)),
       section('화면 밝기', h('div', { class: 'sheet-body' }, theme.element)),
+      section('한 번 눌러 말하기', h('div', { class: 'sheet-body' }, voice.element)),
       section('데이터',
         exportButton,
         row('restore', 'visit', '백업 파일에서 복원', '지금 내용을 파일의 내용으로 모두 바꿉니다', () => picker.click()),
@@ -75,6 +78,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, actions }) {
     lastBackup.textContent = `마지막 백업: ${date ? formatFullDate(date) : '없음'}`;
     exportButton.disabled = !result.ok;
     theme.refresh();
+    voice.refresh();
   }
 
   return { element, refresh };
