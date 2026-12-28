@@ -113,15 +113,15 @@ const folderReady = folderStore.load().then((folder) => {
 
 // 확인을 받고 고른 폴더나 다운로드 폴더에 백업 파일을 저장한다. 성공하면 message에 저장한 곳을 담고, 그만두면 null.
 async function saveBackupFile() {
-  if (!await confirmBackup()) return null;
-  const loaded = store.load();
-  if (!loaded.ok) return loaded;
+  await folderReady;
+  const folder = backupFolder;
   const now = new Date();
   const today = todayLocal(now);
   const name = backupFileName(today, timeLocal(now));
+  if (!await confirmBackup({ folderName: folder?.name ?? null, fileName: name })) return null;
+  const loaded = store.load();
+  if (!loaded.ok) return loaded;
   const text = serializeBackup(loaded.data);
-  await folderReady;
-  const folder = backupFolder;
   let message = '백업 파일을 다운로드 폴더에 내려받습니다.';
   if (folder && await saveToFolder(folder, name, text)) {
     message = `${folder.name} 폴더에 저장하고 내용을 확인했습니다.`;
