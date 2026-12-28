@@ -16,6 +16,7 @@ import { kindIcon } from './kind.js';
 import { medicineInfo } from './medicines.js';
 import { payeeInfo } from './payees.js';
 import { createPeriod, medicinePreview } from './period.js';
+import { createVoiceEntry } from './voice-entry.js';
 
 const TYPE_FIELDS = {
   payment: ['payeeId', 'dueDate', 'amount', 'repeat', 'memo'],
@@ -37,8 +38,16 @@ function recentLabel(item, data) {
 export function createForm({ previous = null, initial = null, loadData, onAddClinic, onAddMedicine, onAddPayee, onSave, onSaveMore, onCancel, onDelete }) {
   let type = previous?.type ?? initial?.type ?? '';
 
+  function pickType(value) {
+    type = value;
+    fields.repeat.control.value = value === 'payment' ? 'monthly' : 'none';
+    update();
+    refresh();
+    fillVisitDate();
+  }
+
   const typeRadios = Object.entries(TYPE_LABEL).map(([value, label]) => h('label', { class: 'type-choice' },
-    h('input', { type: 'radio', name: 'type', value, checked: value === type, onchange: () => { type = value; fields.repeat.control.value = value === 'payment' ? 'monthly' : 'none'; update(); refresh(); fillVisitDate(); } }),
+    h('input', { type: 'radio', name: 'type', value, checked: value === type, onchange: () => { pickType(value); voiceNote.hidden = true; } }),
     kindIcon(value), h('span', {}, label)));
   const typeHint = h('p', { class: 'hint type-hint' }, '납부는 관리비·공과금·보험·통신비·세금처럼 기한까지 내는 돈입니다. 병원비는 병원 방문에 적습니다.');
   const typeArea = previous
@@ -80,6 +89,8 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
   const billPaste = createBillPaste({
     onAmount: (amount) => setField('amount', groupDigits(amount)), onDate: (date) => setField('dueDate', date),
   });
+  const voiceNote = h('p', { class: 'panel voice-note', role: 'status', tabindex: '-1', hidden: true });
+  const voiceEntry = previous ? null : createVoiceEntry({ loadData, onToggle: (shown) => { inputs.hidden = shown; }, onFill: fillSpoken });
   const allFields = { ...fields, ...period.fields };
 
   fields.clinicId.element.append(button('새 병원 추가', async () => {
@@ -150,7 +161,8 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
       onCancel ? button('돌아가기', onCancel) : null,
       onDelete ? button('삭제', onDelete, { class: 'danger' }) : null));
 
-  const form = h('form', { novalidate: true, oninput: () => update(), onsubmit: (event) => { event.preventDefault(); save(onSave); } }, typeArea, details);
+  const inputs = h('div', {}, typeArea, voiceNote, details); // 말하는 동안에는 숨긴다.
+  const form = h('form', { novalidate: true, oninput: () => update(), onsubmit: (event) => { event.preventDefault(); save(onSave); } }, voiceEntry, inputs);
 
   function values() {
     const texts = Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.control.value]));
@@ -248,6 +260,26 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
       fields.startDate.setError(null);
     }
     update();
+  }
+
+  // 말한 것만 넣는다. 말하지 않은 칸은 그대로 두고, 꼭 필요한데 빈 칸은 그 자리에서 알린다.
+  function fillSpoken({ type: spokenType, values: spoken, missing, notes }) {
+    if (spokenType !== type) {
+      typeArea.querySelector(`[value="${spokenType}"]`).checked = true;
+      pickType(spokenType);
+    }
+    for (const field of Object.values(allFields)) field.setError(null);
+    for (const name of ['clinicId', 'payeeId', 'dueDate', 'time']) if (spoken[name]) fields[name].control.value = spoken[name];
+    if (spoken.amount !== undefined) fields.amount.control.value = groupDigits(spoken.amount);
+    if (spoken.repeat) {
+      fields.repeat.control.value = spoken.repeat.kind;
+      fields.months.control.value = spoken.repeat.months ?? '';
+    }
+    for (const [name, message] of Object.entries(missing)) if (!fields[name].control.value) fields[name].setError(message);
+    update();
+    voiceNote.textContent = ['말한 내용을 칸에 넣었습니다. 맞는지 확인하고 맨 아래의 등록을 누르세요.', ...notes].join(' ');
+    voiceNote.hidden = false;
+    voiceNote.focus();
   }
 
   // 날짜와 시간은 매번 다르므로 복사하지 않는다. 약의 시작일은 병원의 최근 방문일로 채운다.

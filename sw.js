@@ -34,6 +34,7 @@ const FILES = [
   './js/rules/pastpayments.js',
   './js/rules/payments.js',
   './js/rules/paystats.js',
+  './js/rules/speech.js',
   './js/rules/theme.js',
   './js/rules/words.js',
   './js/storage/store.js',
@@ -72,6 +73,7 @@ const FILES = [
   './js/ui/settings.js',
   './js/ui/theme.js',
   './js/ui/toast.js',
+  './js/ui/voice-entry.js',
 ];
 
 const FILE_URLS = new Set(FILES.map((file) => new URL(file, self.registration.scope).href));
