@@ -9,12 +9,12 @@ import { monthOf, monthPayments } from '../rules/payments.js';
 import { paidBySeries, seriesOf, yearCompare, yearPayments, yearSplit, yearTotals } from '../rules/paystats.js';
 import { statusTag } from './card.js';
 import { button, h } from './dom.js';
-import { createFoldState, foldLine, foldText } from './fold.js';
+import { createFoldState } from './fold.js';
 import { METHOD_LABEL, formatAmount, formatDate, formatMoney, formatRelative, formatVisitCost } from './format.js';
-import { icon, iconBadge } from './icon.js';
+import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
 import { changeLine, monthBelow, pairBars } from './pay-compare.js';
-import { amountText, formatPeriod, rankSection, stackBar, yearChart, yearRow, yearSection, withYear } from './paystats.js';
+import { amountText, formatPeriod, monthList, rankSection, stackBar, yearChart, yearRow, yearSection, withYear } from './paystats.js';
 import { storageProblem } from './problem.js';
 
 const GROUPS = [['check', '확인 필요'], ['planned', '납부 예정'], ['done', '납부 완료'], ['skipped', '건너뜀']];
@@ -166,7 +166,7 @@ export function createPayments({ load, actions }) {
     const { months, paid, left, paidMonths, average, missing, count } = yearPayments(data.items, year);
     const years = yearList(data, year, today, count > 0);
     if (count === 0) return [h('p', { class: 'none' }, `이 해의 지출 기록이 없습니다.${year <= today.slice(0, 4) ? ' 낸 것이 있으면 납부 대상 관리의 지난 납부 넣기로 넣으세요.' : ''}`), years.element];
-    const filled = months.filter((month) => month.paid + month.left > 0).reverse();
+    const hasAmount = paid + left > 0;
     // 종류별과 분류별을 바꾸면 막대의 색도 따라 바뀐다. 고른 달은 그대로 둔다.
     const chart = h('div');
     let picked = null;
@@ -174,7 +174,21 @@ export function createPayments({ load, actions }) {
       const split = yearSplit(data, year, today, rankView.by);
       chart.replaceChildren(...yearChart(split.months, { split, picked, onPick: (index) => { picked = index; }, below: monthBelow(split, today, compareView, { onFill: actions.payees }) }).filter(Boolean));
     }
-    if (filled.length > 0) drawChart();
+    const monthArea = h('div');
+    function drawMonths() {
+      const slots = seriesOf(data, year, today, rankView.by);
+      monthArea.replaceChildren(...[monthList(monthFold, months, {
+        tone: 'payment', leftName: '납부할 금액', rowsOf: ({ month }) => paidBySeries(data, month, slots, rankView.by),
+        onOpen: (month) => {
+          byYear = false;
+          move(month);
+          window.scrollTo(0, 0);
+          element.querySelector('h1').focus({ preventScroll: true });
+        },
+      })].filter(Boolean));
+    }
+    drawMonths();
+    if (hasAmount) drawChart();
     return [
       h('section', { class: 'sheet pay-year', 'aria-label': '합계' },
         h('p', {}, year === today.slice(0, 4) ? '올해 지출 금액' : '지출 금액'),
@@ -182,21 +196,10 @@ export function createPayments({ load, actions }) {
         paidMonths > 1 ? h('p', {}, `월평균 지출 금액 ${formatMoney(average)} (지출한 ${paidMonths}개월 기준)`) : null,
         left > 0 ? h('p', {}, `납부할 금액 ${formatMoney(left)}`) : null,
         missingNote(missing),
-        filled.length > 0 ? chart : null),
+        hasAmount ? chart : null),
       years.element,
-      rankSection(data, year, today, rankView, { onOpen: (rank) => openRank(year, rank), onFill: actions.payees, onMode: () => { drawChart(); years.draw(); } }),
-      filled.length > 0 ? h('div', { class: 'group sheet' }, monthFold.fold('months',
-        [iconBadge('calendar', 'payment'), foldText('달마다', foldLine(`기록이 있는 ${filled.length}개월의 금액`))],
-        h('div', { class: 'fold-box' }, filled.map((month) => button([
-          h('span', { class: 'row-text' },
-            h('span', { class: 'pay-line' }, h('strong', {}, `${Number(month.month.slice(5))}월`), h('strong', { class: 'pay-amount' }, formatMoney(month.paid))),
-            month.left > 0 ? h('span', { class: 'row-note' }, `납부할 금액 ${formatMoney(month.left)}`) : null),
-          icon('next', 'row-mark')], () => {
-          byYear = false;
-          move(month.month);
-          window.scrollTo(0, 0);
-          element.querySelector('h1').focus({ preventScroll: true });
-        }, { class: 'row' }))), { level: 'h2' })) : null,
+      rankSection(data, year, today, rankView, { onOpen: (rank) => openRank(year, rank), onFill: actions.payees, onMode: () => { drawChart(); years.draw(); drawMonths(); } }),
+      monthArea,
     ];
   }
 

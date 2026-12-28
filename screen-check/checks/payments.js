@@ -33,6 +33,7 @@ export default async function check(open) {
   assert.equal(await months.getAttribute('aria-expanded'), 'false');
   await months.click();
   await app.look('2-months');
+  assert.equal((await colorsIn(button(/^11월 [\d,]+원/))).length, 4);
   await months.click();
   await page.evaluate(() => window.scrollTo(0, 0));
   assert.deepEqual(await colorsIn(ranks.locator('.row', { hasText: '휴대폰' })), phone);
