@@ -120,6 +120,15 @@ export default async function check(open) {
   await button('3개만 보기').click();
   await button(/^2025년/).click();
   await app.has('360,000원');
+  await app.has('지금 보는 해', years.locator('.year-shown', { hasText: '2025년' }));
+  // 기록이 없는 해로 옮겨도 목록에 그 해가 나온다.
+  for (let count = 0; count < 3; count += 1) await button('이전 해').click();
+  await app.has('이 해의 입금 기록이 없습니다.');
+  await app.has('2022년 기록 없음 지금 보는 해', years);
+  await app.look('7-empty');
+  await button('올해로').click();
+  await button('다음 해').click();
+  await app.has('2027년 아직 받은 것 없음 지금 보는 해', years);
 
   // 입금 등록에서 연금을 골라 확인한다.
   await app.settle();
