@@ -104,7 +104,7 @@ export function createTodayDoses(actions) {
         nameOf(entry), h('span', { class: 'hint' }, entry.next ? ` · 다음 ${formatDate(entry.next, today)}` : ' · 남은 기간에 예정 없음')))) : null,
       h('div', { class: 'sheet' },
         slots.map(({ slot, entries, state }) => {
-          const body = h('div', { class: 'fold-body', id: `dose-${slot}` }, doseRows(today, slot, entries, actions));
+          const body = h('div', { class: 'fold-body', id: `dose-${slot}` }, h('div', { class: 'fold-box' }, doseRows(today, slot, entries, actions)));
           const toggle = h('button', { type: 'button', class: 'fold-button', 'aria-controls': body.id, onclick: () => {
             toggled.set(slot, body.hidden);
             setOpen(body.hidden);

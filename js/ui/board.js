@@ -87,7 +87,7 @@ export function createBoard({ load, loadLastBackup, actions }) {
       const isMixed = months.some((month) => month !== today.slice(0, 7));
       return months.flatMap((month) => [
         isMixed ? h('h4', { class: 'fold-month' }, `${formatMonth(month)}${ending}`) : null,
-        h('ul', { class: 'cards' }, entries.filter(({ date }) => date.startsWith(month)).map(({ card }) => card)),
+        h('ul', { class: 'cards fold-box' }, entries.filter(({ date }) => date.startsWith(month)).map(({ card }) => card)),
       ]);
     }
 
@@ -134,11 +134,11 @@ export function createBoard({ load, loadLastBackup, actions }) {
         h('div', { class: 'choices', role: 'group', 'aria-label': '보는 기간' }, pick(false, '이번 달'), pick(true, '모두')),
         h('div', { class: 'sheet' },
           FOLDS.map((fold) => createGroup(fold,
-            groups[fold.group].map((item) => ({ date: item.dueDate, card: boardCard(item, result.data, today, actions) })),
+            groups[fold.group].map((item) => ({ date: item.dueDate, card: boardCard(item, result.data, today, actions, { inFold: true }) })),
             waiting.filter(({ type }) => type === fold.type).map(({ dueDate }) => dueDate),
             { later: fold.type === 'payment' ? laterDate : null, notes: foldNotes(fold.group) })),
           pensions.length > 0 ? createGroup(PENSION_FOLD,
-            deposits.planned.map((entry) => ({ date: entry.date, card: depositCard(entry, today, actions) })),
+            deposits.planned.map((entry) => ({ date: entry.date, card: depositCard(entry, today, actions, { inFold: true }) })),
             deposits.check.map(({ date }) => date)) : null));
     }
 
