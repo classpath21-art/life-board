@@ -53,8 +53,13 @@ export function statusTag(item, data, today) {
   return h('span', { class: `tag tag-${status}${status === 'planned' ? ` tag-${item.type}` : ''}` }, formatStatus(item.type, status, isAuto));
 }
 
-/** 현황판 카드. 일정이나 그 병원, 납부 대상이 이름 숨기기이면 종류와 숨김 표시만 보여준다. */
-export function boardCard(item, data, today, actions) {
+/**
+ * 현황판 카드. 일정이나 그 병원, 납부 대상이 이름 숨기기이면 종류와 숨김 표시만 보여준다.
+ * inFold는 묶음을 펼친 안에 있을 때다. 묶음의 제목에 있는 그림과 상태, 달 제목에 있는 연도를 되풀이하지 않는다. 약의 그림은 알아보는 데 필요해 남긴다.
+ */
+export function boardCard(item, data, today, actions, { inFold = false } = {}) {
+  const isMedicine = item.type === 'medicine';
+  const date = formatDate(item.dueDate, inFold ? item.dueDate : today);
   const hidden = isHidden(item, data);
   const name = hidden ? `${TYPE_LABEL[item.type]} (이름 숨김)` : itemTitle(item, data);
   const extras = hidden ? [] : subtitles(item, data);
@@ -62,10 +67,10 @@ export function boardCard(item, data, today, actions) {
     h('div', { class: 'card-main' },
       h('p', { class: 'card-meta' },
         h('span', { class: 'badge' }, formatRelative(item.dueDate, today)),
-        statusTag(item, data, today)),
-      h('h3', { class: 'card-title' }, badgeOf(item, data, hidden), h('span', {}, name)),
+        inFold && !(isMedicine && itemStatus(item, today) === 'planned') ? null : statusTag(item, data, today)),
+      h('h3', { class: 'card-title' }, inFold && !isMedicine ? null : badgeOf(item, data, hidden), h('span', {}, name)),
       extras.map((text) => h('p', {}, text)),
-      h('p', {}, labeled(DUE_LABEL[item.type], formatDate(item.dueDate, today))),
+      h('p', {}, labeled(DUE_LABEL[item.type], h('span', { class: 'keep' }, date))),
       h('p', { class: 'card-detail' }, detailText(item, data, today))),
     doneButton(item, name, actions));
 }

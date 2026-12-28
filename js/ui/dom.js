@@ -25,5 +25,5 @@ export function button(label, onclick, props = {}) {
 
 /** "항목: 내용" 한 줄에 넣을 글자. 항목은 흐리게 보여 내용과 구분한다. */
 export function labeled(label, value) {
-  return [h('span', { class: 'item-label' }, `${label}:`), ` ${value}`];
+  return [h('span', { class: 'item-label' }, `${label}:`), ' ', value];
 }

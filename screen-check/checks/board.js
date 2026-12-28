@@ -43,6 +43,14 @@ export default async function check(open) {
   await button('모두').click();
   await button(/^방문 예정 1건/).click();
   await app.has('2027년 1월');
+  // 펼친 내용은 바탕색이 다른 상자에 들어 있고 제목의 그림과 연도를 되풀이하지 않는다.
+  const box = page.locator('#fold-visits .fold-box');
+  const colorOf = (locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+  assert.notEqual(await colorOf(box), await colorOf(page.locator('.board-next .sheet')));
+  assert.equal(await box.locator('svg, .tag').count(), 0);
+  await app.has('방문일: 1월 8일 (금)', box);
+  await button(/^복용 중인 약/).click();
+  assert.ok(await page.locator('#fold-medicines .fold-box svg').count() > 0);
   assert.equal((await app.main.innerText()).includes('[object'), false);
   await app.look('4-all');
   await app.has('이름 숨김');
