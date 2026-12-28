@@ -35,7 +35,7 @@ function recentLabel(item, data) {
  * loadData()는 최근 등록과 목록에 쓸 데이터를, onAddClinic(), onAddMedicine(), onAddPayee()는 새로 추가한 항목이나 null을 돌려준다.
  * onSave(fields)와, 약을 이어서 등록하는 onSaveMore(fields)는 저장 결과를 돌려준다. onSave는 등록을 그만두면 null을 돌려줄 수 있다. 실패해도 입력한 내용은 그대로 남는다.
  */
-export function createForm({ previous = null, initial = null, loadData, onAddClinic, onAddMedicine, onAddPayee, onSave, onSaveMore, onCancel, onDelete }) {
+export function createForm({ previous = null, initial = null, loadData, loadDirectVoice, onAddClinic, onAddMedicine, onAddPayee, onSave, onSaveMore, onCancel, onDelete }) {
   let type = previous?.type ?? initial?.type ?? '';
 
   function pickType(value) {
@@ -90,7 +90,7 @@ export function createForm({ previous = null, initial = null, loadData, onAddCli
     onAmount: (amount) => setField('amount', groupDigits(amount)), onDate: (date) => setField('dueDate', date),
   });
   const voiceNote = h('p', { class: 'panel voice-note', role: 'status', tabindex: '-1', hidden: true });
-  const voiceEntry = previous ? null : createVoiceEntry({ loadData, onToggle: (shown) => { inputs.hidden = shown; }, onFill: fillSpoken });
+  const voiceEntry = previous ? null : createVoiceEntry({ loadData, loadDirectVoice, onToggle: (shown) => { inputs.hidden = shown; }, onFill: fillSpoken });
   const allFields = { ...fields, ...period.fields };
 
   fields.clinicId.element.append(button('새 병원 추가', async () => {

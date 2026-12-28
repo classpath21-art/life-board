@@ -22,7 +22,7 @@ import { createClinicForm } from './ui/clinic-form.js';
 import { createClinicList } from './ui/clinics.js';
 import {
   askExisting, askFollowUp, askMedicine, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisitCosts, askVisited, confirmBackup, confirmClear, confirmDelete,
-  confirmDeleteEntry, confirmEarly, confirmRestore, showPhoto,
+  confirmDeleteEntry, confirmDirectVoice, confirmEarly, confirmRestore, showPhoto,
 } from './ui/dialogs.js';
 import { createDoseTimesScreen } from './ui/dose-times.js';
 import { createDoseHistory } from './ui/doses.js';
@@ -39,6 +39,7 @@ import { createPayKindList, createPayeeList } from './ui/payees.js';
 import { createPastPayments } from './ui/past-payments.js';
 import { createPayCategory } from './ui/paystats.js';
 import { createPayments } from './ui/payments.js';
+import { cancelListening } from './ui/listen.js';
 import { createSettings } from './ui/settings.js';
 import { applyTheme } from './ui/theme.js';
 import { showToast } from './ui/toast.js';
@@ -202,6 +203,11 @@ const actions = {
     if (result.ok) applyTheme(themeAt(theme, timeLocal()));
     return result;
   },
+  /** 켤 때는 동의를 받는다. 그만두면 null을 돌려준다. */
+  async changeDirectVoice(isOn) {
+    if (isOn && !await confirmDirectVoice()) return null;
+    return store.saveDirectVoice(isOn);
+  },
   doses: () => navigate('doses'),
   doseTimes: () => navigate('doseTimes'),
   undoComplete: (id) => undoCompletion(id),
@@ -285,7 +291,7 @@ const actions = {
   },
 };
 
-const context = { load: store.load, loadLastBackup: store.loadLastBackup, loadTheme: store.loadTheme, actions };
+const context = { load: store.load, loadLastBackup: store.loadLastBackup, loadTheme: store.loadTheme, loadDirectVoice: store.loadDirectVoice, actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
   clinics: createClinicList(context), medicines: createMedicineList(context), doses: createDoseHistory(context),
@@ -322,6 +328,7 @@ function createAddForm(initial = null) {
   return createForm({
     initial,
     loadData,
+    loadDirectVoice: store.loadDirectVoice,
     onAddClinic,
     onAddMedicine,
     onAddPayee,
@@ -504,6 +511,7 @@ const PARENT_VIEW = {
 };
 
 function show(name, id) {
+  cancelListening(); // 다른 화면으로 가면 마이크를 끈다.
   let view = views[name];
   if (name === 'add') view = addForm ??= createAddForm();
   if (name === 'edit') view = createEditForm(id);
@@ -542,7 +550,10 @@ for (const element of navButtons) {
 window.addEventListener('popstate', (event) => show(event.state?.name ?? 'board', event.state?.id));
 
 // 앱으로 돌아오거나 자정이 지나거나 약 먹을 때가 되면 날짜와 때를 다시 계산한다. 입력 화면은 다시 그리지 않는다.
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) cancelListening();
+  else refresh();
+});
 window.addEventListener('pageshow', (event) => { if (event.persisted) refresh(); });
 setInterval(() => { if (moment() !== shownMoment) refresh(); }, DAY_CHECK_MS);
 

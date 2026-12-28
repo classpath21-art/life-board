@@ -1,4 +1,4 @@
-// 말로 등록. 음성을 글자로 바꾸는 일은 휴대폰 키보드의 마이크가 한다. 앱은 글자에서 값을 찾아 칸에 넣기만 하고, 글자는 저장하지 않는다.
+// 말로 등록. 음성을 글자로 바꾸는 일은 휴대폰 키보드의 마이크가 한다. 설정에서 한 번 눌러 말하기를 켰으면 listen.js로 바로 듣는다. 앱은 글자에서 값을 찾아 칸에 넣기만 하고, 글자는 저장하지 않는다.
 
 import { findEntry } from '../rules/catalog.js';
 import { todayLocal } from '../rules/dates.js';
@@ -8,6 +8,7 @@ import { createField } from './field.js';
 import { DUE_LABEL, TYPE_LABEL, formatFullDate, formatMoney, formatRepeat, formatTime } from './format.js';
 import { icon } from './icon.js';
 import { kindIcon } from './kind.js';
+import { canListen, cancelListening, listen } from './listen.js';
 
 const EXAMPLES = ['다음 주 화요일 오후 2시 예시의원', '관리비 10만 원 25일까지'];
 
@@ -55,15 +56,20 @@ function describe(speech, type, data) {
 }
 
 /** onToggle(열렸는지)은 열거나 닫을 때 부른다. onFill({ type, values, missing, notes })은 찾은 값을 등록 칸에 넣는다. */
-export function createVoiceEntry({ loadData, onToggle, onFill }) {
+export function createVoiceEntry({ loadData, loadDirectVoice, onToggle, onFill }) {
   const text = createField('voice-text', '여기에 말하세요', h('textarea', { rows: '3', autocomplete: 'off' }));
   const examples = h('p', { class: 'hint' }, `예: ${EXAMPLES.map((example) => `"${example}"`).join(', ')}`);
   const status = h('p', { class: 'hint', role: 'status' });
   const results = h('div', { class: 'voice-results' });
   const guide = h('p', {}, '키보드의 ', h('strong', {}, '마이크'), '를 누르고 말하세요. 삼성 휴대폰은 화면 맨 아래 왼쪽에 있습니다.');
+  const listening = h('p', { class: 'voice-state', role: 'status' });
+  const listenLabel = h('span', {}, '다시 말하기');
+  const listenButton = button([icon('mic'), listenLabel], () => (stop ? stop() : start()), { class: 'voice-toggle' });
+  const direct = h('div', { class: 'voice-direct', hidden: true }, listening, listenButton);
   const area = h('div', { class: 'paste', id: 'voice-area', hidden: true },
-    guide, text.element,
+    guide, direct, text.element,
     examples, status, results);
+  let stop = null; // 듣는 중이면 그만 듣는 함수.
   let picked = null; // 직접 고른 종류. 다시 말해도 그대로 둔다.
 
   function typeChoices(type) {
@@ -75,12 +81,49 @@ export function createVoiceEntry({ loadData, onToggle, onFill }) {
       }, { 'aria-pressed': String(value === type) })));
   }
 
+  // 바로 듣는다. 듣는 동안에는 글자만 보여주고 끝난 뒤에 값을 찾는다.
+  function start() {
+    // 연 뒤에 설정에서 껐으면 듣지 않는다.
+    if (!loadDirectVoice()) {
+      useKeyboard();
+      return;
+    }
+    const before = text.control.value;
+    text.control.value = '';
+    update();
+    guide.hidden = true;
+    listening.textContent = '듣고 있습니다. 말하세요. 목소리는 음성 인식 서버(크롬은 구글)로 전송됩니다.';
+    listenLabel.textContent = '그만 듣기';
+    direct.classList.add('is-listening');
+    let isEnded = false;
+    const finish = listen({
+      onText: (heard) => { text.control.value = heard; },
+      onEnd(problem) {
+        isEnded = true;
+        stop = null;
+        direct.classList.remove('is-listening');
+        listenLabel.textContent = '다시 말하기';
+        listening.textContent = problem ? `확인: ${problem} 아래 칸을 누르고 키보드로 적거나 키보드의 마이크를 써도 됩니다.` : '';
+        if (text.control.value === '') text.control.value = before;
+        update();
+      },
+    });
+    if (!isEnded) stop = finish;
+  }
+
+  function useKeyboard() {
+    direct.hidden = true;
+    guide.hidden = text.control.value.trim() !== '';
+    text.control.focus();
+  }
+
   function update() {
     const said = text.control.value.trim();
     if (said === '') picked = null;
     // 말한 뒤에는 결과가 키보드에 덜 가리게 안내를 치우고 말한 칸을 화면 위로 올린다.
-    const hasStarted = said !== '' && !guide.hidden;
-    for (const element of [guide, examples]) element.hidden = said !== '';
+    const hasStarted = said !== '' && !examples.hidden;
+    guide.hidden = said !== '' || !direct.hidden;
+    examples.hidden = said !== '';
     area.classList.toggle('has-text', said !== '');
     if (hasStarted) requestAnimationFrame(() => text.element.scrollIntoView({ block: 'start' }));
     const data = loadData();
@@ -97,7 +140,7 @@ export function createVoiceEntry({ loadData, onToggle, onFill }) {
       return;
     }
     const { values, found, missing, notes } = describe(speech, type, data);
-    status.textContent = '키보드를 내리면 결과가 보입니다.';
+    status.textContent = direct.hidden ? '키보드를 내리면 결과가 보입니다.' : '이렇게 알아들었습니다. 틀리면 글자를 고치거나 다시 말하세요.';
     results.replaceChildren(typeChoices(type),
       h('ul', { class: 'panel voice-found' },
         found.map(([label, value]) => h('li', {}, labeled(label, value))),
@@ -107,7 +150,15 @@ export function createVoiceEntry({ loadData, onToggle, onFill }) {
         onFill({ type, values, missing, notes });
       }, { class: 'primary wide', disabled: found.length === 0 }));
   }
-  text.control.addEventListener('input', update);
+  // 듣는 동안 직접 고치면 그만 듣는다.
+  text.control.addEventListener('input', () => {
+    if (stop) {
+      const typed = text.control.value;
+      cancelListening();
+      text.control.value = typed;
+    }
+    update();
+  });
 
   function toggle(shown) {
     area.hidden = !shown;
@@ -115,9 +166,13 @@ export function createVoiceEntry({ loadData, onToggle, onFill }) {
     toggleLabel.textContent = shown ? '말로 등록 닫기' : '말로 등록';
     toggleButton.setAttribute('aria-expanded', String(shown));
     if (shown) {
-      text.control.focus();
+      direct.hidden = !(loadDirectVoice() && canListen());
+      if (direct.hidden) useKeyboard();
+      else start();
       return;
     }
+    if (stop) cancelListening();
+    listening.textContent = '';
     text.control.value = '';
     update();
   }
