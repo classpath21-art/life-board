@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createItem, emptyData, validateData } from '../js/rules/items.js';
-import { paidByCategory, rankSpending, yearPayments } from '../js/rules/paystats.js';
+import { kindTrend, paidByCategory, rankSpending, yearPayments, yearTotals } from '../js/rules/paystats.js';
 import { parseForm } from '../js/rules/form.js';
 import { groupDigits } from '../js/ui/format.js';
 
@@ -98,4 +98,48 @@ test('올해는 이번 달까지를 지난해 같은 기간과 견준다', () =>
   assert.deepEqual(rankOf(items, '2027', '2027-02-15'), [['kind-care', 1230, 1000, ['more', 30]], ['kind-gas', 20, 0, ['few']]]);
   assert.deepEqual(rankOf(items, '2026', '2027-02-15').map(([key, , , change]) => [key, change]), [['kind-care', ['none']], ['kind-gas', ['none']]]);
   assert.deepEqual(rankSpending(data, '2027-09', '2027-09-01', 'kind'), []);
+});
+
+test('종류 하나의 12개월을 지난해 같은 달과 견준다', () => {
+  const items = [
+    pay('0', 'a', '2026-01-31', 7), pay('1', 'a', '2026-02-28', 60), pay('2', 'a', '2026-03-31', 10), pay('3', 'b', '2026-12-05', 30),
+    pay('4', 'a', '2027-02-28', 80, { completedAt: null }), pay('5', 'a', '2027-01-31', null), pay('6', 'c', '2027-02-10', 500),
+    pay('7', 'a', '2027-02-01', 900, { skipped: true }), pay('8', 'b', '2027-02-02', 900, { sensitive: true }), pay('9', 'a', '2027-03-31', 40, { completedAt: null }),
+  ];
+  const trend = (period, today = '2027-02-15', own = items) => kindTrend({ ...data, items: own }, 'gas', period, today);
+  const now = trend('2027-02');
+  assert.deepEqual([now.months.length, now.months[0].month, now.months[11].month], [12, '2026-03', '2027-02']);
+  assert.deepEqual(now.months.filter(({ count }) => count > 0), [
+    { month: '2026-03', paid: 10, left: 0, count: 1, missing: 0 }, { month: '2026-12', paid: 30, left: 0, count: 1, missing: 0 },
+    { month: '2027-01', paid: 0, left: 0, count: 1, missing: 1 }, { month: '2027-02', paid: 0, left: 80, count: 1, missing: 0 },
+  ]);
+  assert.deepEqual([now.total, now.left, now.missing, now.average, now.averageMonths], [120, 80, 1, 40, 3]);
+  assert.deepEqual([now.most, now.least], [{ month: '2027-02', amount: 80 }, { month: '2026-03', amount: 10 }]);
+  assert.deepEqual(now.yearChange, { month: '2027-02', before: '2026-02', state: 'more', change: 20 });
+  assert.deepEqual(now.payees.map(({ payee: { id }, total, items: own }) => [id, total, own.map((item) => item.id)]), [['a', 90, ['4', '5', '2']], ['b', 30, ['3']]]);
+  // 올해는 이번 달까지, 지난해는 12월까지다.
+  assert.equal(trend('2027').months[11].month, '2027-02');
+  const last = trend('2026');
+  assert.deepEqual([last.months[0].month, last.months[11].month, last.yearChange.month, last.yearChange.state], ['2026-01', '2026-12', '2026-12', 'none']);
+  assert.equal(trend('2027-03').yearChange, null);
+});
+
+test('종류 하나의 기록이 적거나 막혔으면 평균과 비교를 만들지 않는다', () => {
+  const trend = (items) => kindTrend({ ...data, items }, 'gas', '2027-02', '2027-02-15');
+  const one = trend([pay('1', 'a', '2027-02-28', 80)]);
+  assert.deepEqual([one.average, one.most, one.least, one.yearChange.state], [null, null, null, 'none']);
+  const none = trend([]);
+  assert.deepEqual([none.total, none.yearChange, none.payees], [0, null, []]);
+  const waiting = trend([pay('1', 'a', '2026-02-28', 80), pay('2', 'a', '2027-01-31', 80, { completedAt: null, repeat }), pay('3', 'b', '2027-02-10', 5)]);
+  assert.equal(waiting.yearChange.state, 'overdue');
+  const missing = trend([pay('1', 'a', '2026-02-28', null), pay('2', 'a', '2027-02-28', 80)]);
+  assert.equal(missing.yearChange.state, 'missing');
+});
+
+test('해마다의 지출 금액을 가까운 해부터 보여준다', () => {
+  const items = [...data.items, visit('v', '2025-03-02', 40), visit('w', '2024-03-02', null), pay('x', 'a', '2028-01-31', 5, { completedAt: null })];
+  assert.deepEqual(yearTotals(items), [
+    { year: '2027', paid: 6427, paidMonths: 5, average: 1285 }, { year: '2026', paid: 9, paidMonths: 1, average: 9 }, { year: '2025', paid: 40, paidMonths: 1, average: 40 },
+  ]);
+  assert.deepEqual(yearTotals([]), []);
 });

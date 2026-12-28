@@ -131,3 +131,72 @@ export function rankSpending(data, period, today, by) {
     };
   }).filter(({ count }) => count > 0).sort(byTotal);
 }
+
+/**
+ * 종류 하나의 12개월. period가 달이면 그 달까지, 지난해나 뒤의 해면 그 해 12월까지, 올해면 이번 달까지다.
+ * 낸 것과 아직 내지 않은 것을 함께 세고, 이름을 숨긴 납부와 건너뛴 납부는 세지 않는다.
+ * { months: [{ month, paid, left, count, missing }], total, left, missing, average, averageMonths, most, least, yearChange, payees }
+ * average, most, least는 기록이 있고 금액을 모두 적은 달로만 정하고, 그런 달이 둘보다 적으면 null이다.
+ * yearChange는 기록이 있는 마지막 달을 지난해 같은 달과 견준 { month, before, state, change }이다. 앞으로 올 달이면 null이다.
+ * payees는 [{ payee, total, items }]로 많이 낸 순서이고, items는 납부기한이 늦은 것부터다.
+ */
+export function kindTrend(data, kindId, period, today) {
+  const thisMonth = monthOf(today);
+  let last = period;
+  if (period.length === 4) last = thisMonth.startsWith(period) ? thisMonth : `${period}-12`;
+  const back = (month, count) => monthOf(addMonths(`${month}-01`, -count) ?? '0000-00');
+  const own = data.items.filter((item) => item.type === 'payment' && !item.skipped && !isHidden(item, data)
+    && payKindOf(data, findEntry(data.payees, item.payeeId))?.id === kindId);
+  const isPaid = (item) => item.completedAt !== null;
+  const isMissing = ({ amount }) => amount === null;
+  const inMonth = (month) => own.filter((item) => monthOf(item.dueDate) === month);
+
+  const months = Array.from({ length: 12 }, (_, index) => {
+    const month = back(last, 11 - index);
+    const items = inMonth(month);
+    return { month, paid: total(items.filter(isPaid)), left: total(items.filter((item) => !isPaid(item))), count: items.length, missing: items.filter(isMissing).length };
+  });
+  const shown = own.filter((item) => monthOf(item.dueDate) >= months[0].month && monthOf(item.dueDate) <= last)
+    .sort((a, b) => (a.dueDate < b.dueDate ? 1 : -1));
+
+  const known = months.filter(({ count, missing }) => count > 0 && missing === 0)
+    .map(({ month, paid, left }) => ({ month, amount: paid + left }));
+  const enough = known.length > 1;
+  // 금액이 같은 달이 여럿이면 가까운 달을 고른다.
+  const pick = (isBetter) => (enough ? known.reduce((best, entry) => (isBetter(entry.amount, best.amount) ? entry : best)) : null);
+
+  const recent = months.findLast(({ count }) => count > 0)?.month ?? null;
+  let yearChange = null;
+  if (recent !== null && recent <= thisMonth) {
+    const before = back(recent, 12);
+    const entries = (month) => inMonth(month).map(({ dueDate, amount }) => ({ date: dueDate, amount }));
+    const blocked = own.some((item) => !isPaid(item) && item.repeat !== null && monthOf(item.dueDate) < recent);
+    yearChange = { month: recent, before, ...compare(entries(recent), entries(before), blocked) };
+  }
+
+  return {
+    months,
+    total: total(shown),
+    left: total(shown.filter((item) => !isPaid(item))),
+    missing: shown.filter(isMissing).length,
+    average: enough ? Math.round(total(known) / known.length) : null,
+    averageMonths: known.length,
+    most: pick((amount, best) => amount >= best),
+    least: pick((amount, best) => amount <= best),
+    yearChange,
+    payees: groupBy(shown, (item) => item.payeeId)
+      .map(([payeeId, items]) => ({ payee: findEntry(data.payees, payeeId), total: total(items), items })).sort(byTotal),
+  };
+}
+
+/** 지출 금액이 있는 해마다의 합계를 가까운 해부터 돌려준다. [{ year, paid, paidMonths, average }] */
+export function yearTotals(items) {
+  const years = new Set([
+    ...items.filter((item) => item.type === 'payment' && item.completedAt !== null).map((item) => item.dueDate.slice(0, 4)),
+    ...visitedIn(items, '').map((visit) => visitDate(visit).slice(0, 4)),
+  ]);
+  return [...years].sort().reverse().map((year) => {
+    const { paid, paidMonths, average } = yearPayments(items, year);
+    return { year, paid, paidMonths, average };
+  }).filter(({ paid }) => paid > 0);
+}

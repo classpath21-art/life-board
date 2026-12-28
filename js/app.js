@@ -40,6 +40,7 @@ import { createPayKindForm, createPayeeForm } from './ui/payee-form.js';
 import { createPayKindList, createPayeeList } from './ui/payees.js';
 import { createPastPayments } from './ui/past-payments.js';
 import { createPayCategory } from './ui/paystats.js';
+import { createPayTrend } from './ui/pay-trend.js';
 import { createPayments } from './ui/payments.js';
 import { cancelListening } from './ui/listen.js';
 import { createSettings } from './ui/settings.js';
@@ -279,6 +280,7 @@ const actions = {
   backup: () => navigate('backup'),
   about: () => navigate('about'),
   payCategory: (period, category) => navigate('payCategory', { period, category }),
+  payTrend: (period, kindId) => navigate('payTrend', { period, kindId }),
   payments() {
     views.payments.reset();
     navigate('payments');
@@ -577,7 +579,7 @@ const NAV_ICON = { list: 'calendar', payments: 'wallet' };
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
   theme: 'settings', voice: 'settings', backup: 'settings', about: 'settings', help: 'settings',
-  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'board', flow: 'list', payCategory: 'payments',
+  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'board', flow: 'list', payCategory: 'payments', payTrend: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };
 
@@ -588,6 +590,7 @@ function show(name, id) {
   if (name === 'edit') view = createEditForm(id);
   if (name === 'pastPayments') view = openPastPayments(id);
   if (name === 'payCategory') view = createPayCategory(context, id);
+  if (name === 'payTrend') view = createPayTrend(context, id);
   if (name === 'doseTimes') view = createDoseTimesEditor();
   if (EDITORS[name]) view = createEntryEditor(EDITORS[name], id);
   if (!view) {
