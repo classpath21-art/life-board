@@ -477,7 +477,7 @@ summary { padding-block: 0.75rem; min-height: 3rem; color: var(--accent); font-w
 .month-steps { display: grid; grid-template-columns: auto 1fr auto; align-items: center; margin-bottom: 0.75rem; text-align: center; }
 .month-steps button { display: flex; align-items: center; justify-content: center; gap: 0.25rem; padding-inline: 0.75rem; }
 .month-steps .back { transform: rotate(180deg); }
-.rank-more { width: 100%; margin-top: 0.75rem; }
+.rank-more, .rank-fill { width: 100%; margin-top: 0.75rem; }
 .month-now { width: 100%; margin-bottom: 0.75rem; }
 .pay-period { margin-bottom: 0.75rem; }
 .pay-year { padding-block: 1rem; margin-bottom: 1.25rem; color: var(--muted); }

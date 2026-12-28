@@ -105,9 +105,10 @@ function beforeName(period, today) {
 
 /**
  * 금액이 큰 순서. 종류별과 분류별을 바꿔 보고, 누르면 onOpen(category)로 분류 안을 연다.
+ * 연별에 견줄 기록이 모자라면 onFill로 가는 버튼을 둔다.
  * view는 { by, all }이고 화면을 다시 그려도 남는다.
  */
-export function rankSection(data, period, today, view, onOpen) {
+export function rankSection(data, period, today, view, onOpen, onFill) {
   const element = h('section', { class: 'group', 'aria-label': '금액이 큰 순서' });
   const isYear = period.length === 4;
   const leftName = !isYear && period < today.slice(0, 7) ? '미납' : (isYear ? '납부할 금액' : '납부 예정');
@@ -117,9 +118,8 @@ export function rankSection(data, period, today, view, onOpen) {
     const all = ranks.reduce((sum, { total }) => sum + total, 0);
     const shown = view.all ? ranks : ranks.slice(0, RANK_SHORT);
     const before = beforeName(period, today);
-    // 견줄 기록이 하나도 없으면 줄마다 되풀이하지 않고 한 번만 알린다.
-    const compared = ranks.filter(({ change }) => change);
-    const noRecord = compared.length > 0 && compared.every(({ change }) => change.state === 'none');
+    // 의료비는 지난 납부로 채울 수 없다.
+    const canFill = isYear && ranks.some(({ category, change }) => category !== 'medical' && ['none', 'few'].includes(change?.state));
     const nameOf = ({ category, kind, hidden }) => (hidden ? '납부 (이름 숨김)' : kind?.name ?? categoryName(category));
     const pick = (by, label) => button(label, () => {
       view.by = by;
@@ -130,7 +130,6 @@ export function rankSection(data, period, today, view, onOpen) {
     element.replaceChildren(
       h('h2', { class: 'section-title' }, '금액이 큰 순서'),
       h('div', { class: 'choices rank-modes', role: 'group', 'aria-label': '묶는 방법' }, pick('kind', '종류별'), pick('category', '분류별')),
-      ...(noRecord ? [h('p', { class: 'hint group-note' }, `${before} 기록이 없어 비교하지 않았습니다. 납부 대상 관리의 지난 납부 넣기로 채울 수 있습니다.`)] : []),
       h('div', { class: 'sheet' }, shown.map((rank, index) => {
         const percent = all > 0 ? (rank.total / all) * 100 : 0;
         const content = [
@@ -139,7 +138,7 @@ export function rankSection(data, period, today, view, onOpen) {
               h('span', { class: 'pay-amount' }, `${formatMoney(rank.total)} · ${percent > 0 && percent < 1 ? '1% 미만' : `${Math.round(percent)}%`}`)),
             bar(rank.total, all),
             rank.left > 0 ? h('span', { class: 'row-note' }, `${leftName} ${formatMoney(rank.left)} 포함`) : null,
-            rank.change && !noRecord ? h('span', { class: 'row-note' }, rankChange(rank.change, before)) : null)];
+            rank.change ? h('span', { class: 'row-note' }, rankChange(rank.change, before)) : null)];
         // 숨긴 납부는 어느 분류인지 알리지 않으므로 열 곳이 없다.
         return rank.hidden ? h('div', { class: 'row' }, content) : button([...content, icon('next', 'row-mark')], () => onOpen(rank.category), { class: 'row' });
       })),
@@ -147,7 +146,8 @@ export function rankSection(data, period, today, view, onOpen) {
         view.all = !view.all;
         draw();
         element.querySelector('.rank-more').focus();
-      }, { class: 'rank-more' })] : []));
+      }, { class: 'rank-more' })] : []),
+      ...(canFill ? [button('지난 납부 채우기', onFill, { class: 'rank-fill' })] : []));
     return ranks.length > 0;
   }
 
