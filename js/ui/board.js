@@ -59,7 +59,7 @@ export function createBoard({ load, loadLastBackup, actions }) {
   function refresh() {
     const today = todayLocal();
     const header = h('header', { class: 'page-head' },
-      h('p', { class: 'brand' }, '하루챙김'),
+      h('p', { class: 'brand' }, '하루챙김', h('span', { class: 'brand-en', lang: 'en' }, 'Life Board')),
       h('h1', { tabindex: '-1' }, '현황판'),
       h('p', { class: 'today-date' }, `오늘 ${formatFullDate(today)}`));
     const result = load();

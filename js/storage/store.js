@@ -1,4 +1,4 @@
-// 저장소. 저장 방식(localStorage)을 아는 유일한 파일이다.
+// 저장소. 저장 방식(localStorage, 백업 폴더만 IndexedDB)을 아는 유일한 파일이다.
 // 다른 방식으로 바꿀 때는 아래 함수들의 약속을 지키며 이 파일만 바꾼다.
 
 import { isValidDate } from '../rules/dates.js';
@@ -198,4 +198,45 @@ export function createStore(backend = browserBackend) {
   }
 
   return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadDirectVoice, saveDirectVoice };
+}
+
+/**
+ * 고른 백업 폴더. 폴더는 글자가 아니라서 localStorage에 넣을 수 없어 이것만 IndexedDB에 둔다.
+ * 일정은 여기에 넣지 않는다. 읽지 못하면 고르지 않은 것으로 본다.
+ */
+export function createFolderStore(getDatabase = () => indexedDB) {
+  const NAME = 'lifeboard:folder';
+  const TABLE = 'folder';
+
+  const run = (mode, act) => new Promise((resolve, reject) => {
+    const opening = getDatabase().open(NAME, 1);
+    opening.onupgradeneeded = () => opening.result.createObjectStore(TABLE);
+    opening.onerror = () => reject(opening.error);
+    opening.onsuccess = () => {
+      const database = opening.result;
+      const transaction = database.transaction(TABLE, mode);
+      const request = act(transaction.objectStore(TABLE));
+      transaction.oncomplete = () => { database.close(); resolve(request.result); };
+      transaction.onabort = () => { database.close(); reject(transaction.error); };
+    };
+  });
+
+  return {
+    async load() {
+      try {
+        return await run('readonly', (table) => table.get('backup')) ?? null;
+      } catch {
+        return null;
+      }
+    },
+    /** null이면 고른 폴더를 잊는다. 폴더와 그 안의 파일은 그대로 둔다. */
+    async save(folder) {
+      try {
+        await run('readwrite', (table) => (folder ? table.put(folder, 'backup') : table.delete('backup')));
+        return { ok: true };
+      } catch {
+        return failure('write-failed', '백업 폴더 설정을 저장하지 못했습니다. 다시 시도해 주세요.');
+      }
+    },
+  };
 }

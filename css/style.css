@@ -102,7 +102,8 @@ button.danger { border-color: var(--danger); color: var(--danger); }
 main { max-width: 70rem; margin: 0 auto; padding: 1rem 1rem calc(var(--nav-height) + 9rem + env(safe-area-inset-bottom)); }
 .narrow { max-width: 40rem; margin: 0 auto; }
 .page-head { margin-bottom: 1rem; }
-.brand { display: flex; color: var(--accent); font-weight: 700; }
+.brand { display: flex; gap: 0.5rem; color: var(--accent); font-weight: 700; }
+.brand-en { color: var(--muted); font-weight: 400; }
 .today-date { font-size: 1.125rem; color: var(--muted); }
 
 .nav {
