@@ -20,7 +20,7 @@ export function backupFileDate(name) {
   return isValidDate(date) ? date : null;
 }
 
-const COUNTED = ['items', 'clinics', 'medicines', 'payees', 'doses'];
+const COUNTED = ['items', 'clinics', 'medicines', 'payees', 'pensions', 'deposits', 'doses'];
 
 /** 삭제와 복원 전에 보여줄 수. */
 export function countData(data) {
@@ -68,8 +68,8 @@ export function parseBackup(text) {
   return problem ? invalid(problem) : { ok: true, data };
 }
 
-/** 일정이 있는데 백업한 적이 없거나 마지막 백업이 14일을 넘었으면 true. */
-export function needsBackup(items, lastBackup, today) {
-  if (items.length === 0) return false;
+/** 일정이나 연금이 있는데 백업한 적이 없거나 마지막 백업이 14일을 넘었으면 true. */
+export function needsBackup(entries, lastBackup, today) {
+  if (entries.length === 0) return false;
   return lastBackup === null || daysBetween(lastBackup, today) > BACKUP_REMIND_DAYS;
 }

@@ -1,4 +1,4 @@
-// 설정, 첫 사용 안내처럼 그림, 제목, 설명을 한 줄에 담은 버튼.
+// 전체 화면, 첫 사용 안내처럼 그림, 제목, 설명을 한 줄에 담은 버튼.
 
 import { button, h } from './dom.js';
 import { icon, iconBadge } from './icon.js';

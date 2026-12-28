@@ -1,4 +1,4 @@
-// 설정 목록에서 들어가는 화면: 화면 밝기, 말로 등록, 백업과 복원, 알아 두세요.
+// 전체 화면에서 들어가는 화면: 화면 밝기, 말로 등록, 백업과 복원, 알아 두세요.
 
 import { canPickFolder } from './backup-folder.js';
 import { button, h } from './dom.js';
@@ -8,11 +8,11 @@ import { row } from './row.js';
 import { createThemePicker } from './theme.js';
 import { createVoiceSetting } from './voice-setting.js';
 
-/** 설정에서 들어가는 화면의 틀. */
+/** 전체에서 들어가는 화면의 틀. */
 export const page = (title, actions, ...children) => h('div', { class: 'narrow' },
   h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, title)),
   h('div', { class: 'settings' }, children),
-  h('div', { class: 'form-actions' }, button('설정으로', actions.settings)));
+  h('div', { class: 'form-actions' }, button('전체로', actions.settings)));
 
 const sheet = (...children) => h('div', { class: 'sheet' }, h('div', { class: 'sheet-body' }, children));
 
@@ -76,7 +76,7 @@ export function createBackupPage({ load, loadLastBackup, getBackupFolder, action
         h('p', {}, '최근 파일 하나는 PC나 USB에도 복사해 두세요.')),
       // 잘못 누르지 않게 맨 아래에 따로 둔다.
       h('section', {}, h('h2', { class: 'section-title' }, '모두 지우기'), h('div', { class: 'sheet' },
-        row('trash', 'danger', '전체 삭제', '모든 일정, 병원, 약, 납부 대상, 복용 기록을 지웁니다', actions.clearAll)))),
+        row('trash', 'danger', '전체 삭제', '모든 일정, 병원, 약, 납부 대상, 연금, 복용 기록을 지웁니다', actions.clearAll)))),
     refresh,
   };
 }
@@ -92,7 +92,7 @@ export function createAboutPage({ load, getKeepState, actions }) {
   const keep = h('p');
   function refresh() {
     const result = load();
-    state.textContent = result.ok ? `저장 상태: 정상 · 일정 ${result.data.items.length}건` : '저장 상태: 확인이 필요합니다.';
+    state.textContent = result.ok ? `저장 상태: 정상 · 일정 ${result.data.items.length}건, 연금 ${result.data.pensions.length}개` : '저장 상태: 확인이 필요합니다.';
     getKeepState().then((value) => { keep.textContent = KEEP_TEXT[value]; });
   }
   return {

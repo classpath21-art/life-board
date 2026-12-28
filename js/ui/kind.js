@@ -5,7 +5,7 @@ import { icon, iconBadge } from './icon.js';
 
 /** 화면에 보여주는 종류의 순서. */
 export const KIND_ORDER = ['visit', 'medicine', 'payment'];
-export const KIND_ICON = { visit: 'hospital', medicine: 'pill', payment: 'card' };
+export const KIND_ICON = { visit: 'hospital', medicine: 'pill', payment: 'card', pension: 'bank' };
 
 export const kindIcon = (type) => icon(KIND_ICON[type], `kind-icon kind-${type}`);
 export const kindBadge = (type) => iconBadge(KIND_ICON[type], type);

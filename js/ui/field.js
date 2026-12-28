@@ -46,6 +46,7 @@ export function createChoiceField(id, label, options, iconName) {
 
 export const textInput = (props = {}) => h('input', { type: 'text', autocomplete: 'off', ...props });
 export const dateInput = () => h('input', { type: 'date', max: '9999-12-31' });
+export const monthInput = () => h('input', { type: 'month', max: '9999-12', placeholder: '예: 2027-01' });
 export const numberInput = () => h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off' });
 
 /** 금액 칸. 치는 동안 천 단위 쉼표를 넣고, 커서 뒤의 숫자 개수를 세어 커서를 제자리에 둔다. */

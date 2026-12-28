@@ -13,6 +13,7 @@ import { payKindCatalog, payeeCatalog } from './rules/payees.js';
 import { isHidden, itemTitle } from './rules/names.js';
 import { addPastPayments, removePastPayments } from './rules/pastpayments.js';
 import { previousPayment } from './rules/payments.js';
+import { findDeposit, nextPendingMonth, payDate, pensionCatalog, removeDeposit, restoreDeposit, saveDeposit, undoSaveDeposit } from './rules/pensions.js';
 import { themeAt } from './rules/theme.js';
 import { particle } from './rules/words.js';
 import { createFolderStore, createKeeper, createStore } from './storage/store.js';
@@ -21,6 +22,7 @@ import { createBoard } from './ui/board.js';
 import { createCatalogScreen } from './ui/catalog.js';
 import { createClinicForm } from './ui/clinic-form.js';
 import { createClinicList } from './ui/clinics.js';
+import { askDeposit } from './ui/deposit.js';
 import {
   askBackupFolder, askExisting, askFollowUp, askMedicine, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisitCosts, askVisited, confirmBackup, confirmClear, confirmDelete,
   confirmDeleteEntry, confirmDirectVoice, confirmEarly, confirmRestore, showPhoto,
@@ -42,6 +44,8 @@ import { createPastPayments } from './ui/past-payments.js';
 import { createPayCategory } from './ui/pay-category.js';
 import { createPayTrend } from './ui/pay-trend.js';
 import { createPayments } from './ui/payments.js';
+import { createPensionForm } from './ui/pension-form.js';
+import { createPensions } from './ui/pensions.js';
 import { cancelListening } from './ui/listen.js';
 import { createSettings } from './ui/settings.js';
 import { createAboutPage, createBackupPage, createThemePage, createVoicePage } from './ui/settings-pages.js';
@@ -55,9 +59,11 @@ const store = createStore();
 const folderStore = createFolderStore();
 const keeper = createKeeper();
 const container = document.getElementById('view');
+const addButton = document.getElementById('add');
 const navButtons = [...document.querySelectorAll('.nav button')];
 
 let current = null;
+let shownName = null;
 let editFrom = 'list'; // 수정을 마치면 돌아갈 화면
 let doseTimes = emptyData().doseTimes;
 let shownMoment = null;
@@ -211,7 +217,51 @@ async function settlePayment(item) {
   afterChange(`${answer === 'paid' ? '납부 완료로 기록했습니다.' : '이번 납부를 건너뛰었습니다.'}${more}`, () => undoCompletion(item.id, null, item));
 }
 
+// 확인하거나 건너뛴 뒤 다음 입금 예정일을 알린다. message는 무엇을 했는지이다.
+function afterDeposit(result, pensionId, message) {
+  const pension = findEntry(result.data.pensions, pensionId);
+  const next = nextPendingMonth(result.data, pension);
+  const more = next === null ? ' 받을 입금을 모두 확인했습니다.' : ` 다음 예정일: ${formatDate(payDate(pension, next).date, todayLocal())}`;
+  afterChange(`${message}${more}`, () => {
+    const undone = change((data) => undoSaveDeposit(data, result));
+    if (undone.ok) afterChange('입금 확인을 되돌렸습니다.');
+    else reportFailure(undone);
+  });
+}
+
+function cancelDeposit(record) {
+  const result = change((data) => removeDeposit(data, record.id));
+  if (!result.ok) {
+    reportFailure(result);
+    return;
+  }
+  const more = result.returns ? '확인할 입금에 다시 나옵니다.' : '지금의 받는 기간이나 주기에 없는 달이라 확인할 입금에는 나오지 않습니다.';
+  afterChange(`${record.skipped ? '건너뛰기를' : '입금 확인을'} 취소했습니다. ${more}`, () => {
+    const restored = change((data) => restoreDeposit(data, result.removed));
+    if (restored.ok) afterChange('기록을 다시 넣었습니다.');
+    else reportFailure(restored);
+  });
+}
+
 const actions = {
+  /** 그 달의 입금을 확인하거나, 이미 확인했으면 고친다. */
+  async openDeposit(pensionId, month) {
+    if (isDoubleTap()) return;
+    const data = loadData();
+    const entry = findDeposit(data, pensionId, month, todayLocal());
+    if (!entry) return;
+    let result = null;
+    const answer = await askDeposit(entry, data, (fields, keepAmount) => {
+      result = change((latest) => saveDeposit(latest, pensionId, month, fields, keepAmount));
+      return result;
+    });
+    if (answer === 'edit') actions.editPension(pensionId);
+    if (answer === 'cancel') cancelDeposit(entry.record);
+    if (answer === 'skip') result = change((latest) => saveDeposit(latest, pensionId, month, { receivedDate: null, amount: null, bank: null, memo: '', skipped: true }));
+    if (answer !== 'saved' && answer !== 'skip') return;
+    if (!result.ok) reportFailure(result);
+    else afterDeposit(result, pensionId, answer === 'skip' ? '이번 입금을 건너뛰었습니다.' : entry.record ? '입금 기록을 고쳤습니다.' : '입금을 확인했습니다.');
+  },
   async complete(item) {
     if (isDoubleTap()) return;
     if (item.type === 'payment') {
@@ -287,6 +337,12 @@ const actions = {
     views.payments.reset();
     navigate('payments');
   },
+  pensions() {
+    views.pensions.reset();
+    navigate('pensions');
+  },
+  addPension: () => navigate('pension'),
+  editPension: (id) => navigate('pension', id),
   clinics: () => navigate('clinics'),
   addClinic: () => navigate('clinic'),
   editClinic: (id) => navigate('clinic', id),
@@ -345,7 +401,7 @@ const actions = {
     const previous = store.load();
     const replaced = store.replaceAll(parsed.data);
     if (!replaced.ok) return replaced;
-    afterChange(`백업 파일의 내용으로 바꿨습니다. 일정 ${parsed.data.items.length}건, 병원 ${parsed.data.clinics.length}곳, 약 ${parsed.data.medicines.length}종, 납부 대상 ${parsed.data.payees.length}개.`,
+    afterChange(`백업 파일의 내용으로 바꿨습니다. 일정 ${parsed.data.items.length}건, 병원 ${parsed.data.clinics.length}곳, 약 ${parsed.data.medicines.length}종, 납부 대상 ${parsed.data.payees.length}개, 연금 ${parsed.data.pensions.length}개.`,
       previous.ok ? () => undoReplace(previous.data, parsed.data) : null, true);
     return { ok: true };
   },
@@ -370,6 +426,7 @@ const views = {
   theme: createThemePage(context), voice: createVoicePage(context), backup: createBackupPage(context), about: createAboutPage(context), help: createHelp(context),
   clinics: createClinicList(context), medicines: createMedicineList(context), doses: createDoseHistory(context),
   payees: createPayeeList(context), payKinds: createPayKindList(context), payments: createPayments(context),
+  pensions: createPensions(context),
 };
 
 // 다른 메뉴를 보고 와도 쓰던 내용이 남도록 등록할 때까지 같은 화면을 쓴다.
@@ -481,7 +538,7 @@ function createEditForm(id) {
   });
 }
 
-// 병원, 약, 납부 대상, 납부 종류의 추가·수정 화면. list는 저장 데이터의 목록 이름이자 돌아갈 화면이다.
+// 병원, 약, 납부 대상, 납부 종류, 연금의 추가·수정 화면. list는 저장 데이터의 목록 이름이자 돌아갈 화면이다.
 function createEntryEditor({ list, label, catalog, createEntry }, id) {
   const loaded = store.load();
   const previous = id && loaded.ok ? findEntry(loaded.data[list], id) : null;
@@ -528,6 +585,7 @@ const EDITORS = {
   medicine: { list: 'medicines', label: '약', catalog: medicineCatalog, createEntry: (options) => createMedicineForm({ ...options, data: loadData() }) },
   payee: { list: 'payees', label: '납부 대상', catalog: payeeCatalog, createEntry: (options) => createPayeeForm({ ...options, loadData, onAddKind }) },
   payKind: { list: 'payKinds', label: '납부 종류', catalog: payKindCatalog, createEntry: createPayKindForm },
+  pension: { list: 'pensions', label: '연금', catalog: pensionCatalog, createEntry: (options) => createPensionForm({ ...options, loadData }) },
 };
 
 function openPastPayments(id) {
@@ -576,12 +634,18 @@ function createDoseTimesEditor() {
 }
 
 // 메뉴 이름과 다른 그림을 쓰는 메뉴.
-const NAV_ICON = { list: 'calendar', payments: 'wallet' };
+const NAV_ICON = { list: 'calendar', payments: 'wallet', pensions: 'bank', settings: 'list' };
+
+// 오른쪽 아래의 버튼. 화면마다 가장 자주 하는 일 하나이고, 여기에 없는 화면에서는 보이지 않는다.
+const ADD_BUTTON = {
+  board: ['등록', () => actions.add()], list: ['등록', () => actions.add()], flow: ['등록', () => actions.add()],
+  payments: ['납부 등록', () => actions.start('payment')], pensions: ['연금 추가', () => actions.addPension()],
+};
 
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
   theme: 'settings', voice: 'settings', backup: 'settings', about: 'settings', help: 'settings',
-  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'board', flow: 'list', payCategory: 'payments', payTrend: 'payments',
+  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'settings', add: 'board', pension: 'pensions', flow: 'list', payCategory: 'payments', payTrend: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };
 
@@ -608,14 +672,21 @@ function show(name, id) {
     if (active) element.setAttribute('aria-current', 'page');
     else element.removeAttribute('aria-current');
   }
+  const add = ADD_BUTTON[name];
+  addButton.hidden = !add;
+  if (add) addButton.replaceChildren(icon('add'), add[0]);
+  shownName = name;
   window.scrollTo(0, 0);
   focusHeading();
   askToKeep();
 }
 
-// 지킬 일정이 생기면 앱을 열 때마다 한 번 저장 보호를 요청한다. 처음 연 빈 앱에서는 묻지 않는다.
+addButton.addEventListener('click', () => ADD_BUTTON[shownName][1]());
+
+// 지킬 일정이나 연금이 생기면 앱을 열 때마다 한 번 저장 보호를 요청한다. 처음 연 빈 앱에서는 묻지 않는다.
 function askToKeep() {
-  if (keepAsked || loadData().items.length === 0) return;
+  const { items, pensions } = loadData();
+  if (keepAsked || items.length + pensions.length === 0) return;
   keepAsked = true;
   keeper.request();
 }
@@ -628,8 +699,8 @@ function navigate(name, id = null, replace = false) {
 for (const element of navButtons) {
   const { view } = element.dataset;
   element.prepend(icon(NAV_ICON[view] ?? view));
-  // 지출은 메뉴에서 열 때마다 이번 달부터 보여준다.
-  element.addEventListener('click', () => (view === 'payments' ? actions.payments() : navigate(view)));
+  // 지출과 연금은 메뉴에서 열 때마다 이번 달부터 보여준다.
+  element.addEventListener('click', () => (view === 'payments' || view === 'pensions' ? actions[view]() : navigate(view)));
 }
 window.addEventListener('popstate', (event) => show(event.state?.name ?? 'board', event.state?.id));
 

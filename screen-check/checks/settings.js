@@ -19,19 +19,19 @@ function fakeStorage() {
 export default async function check(open) {
   const app = await open({ data: sampleData(), init: fakeStorage });
   const { page, button } = app;
-  await app.menu('설정');
+  await app.menu('전체');
   await app.look('1-settings');
   const pages = [
-    ['병원 관리'], ['약 관리'], ['납부 대상 관리'], ['복용 시간 정하기', '복용 시간'], ['복용 기록 보기', '복용 기록'],
+    ['병원 관리'], ['약 관리'], ['납부 대상 관리'], ['복용 시간 정하기', '복용 시간'], ['복용 기록'],
     ['화면 밝기'], ['말로 등록'], ['백업과 복원'], ['사용 방법'], ['알아 두세요'],
   ];
-  assert.equal(await page.locator('.settings .row').count(), pages.length);
+  assert.equal(await page.locator('.settings .row, .settings .tool').count(), pages.length);
   for (const [label, title = label] of pages) {
     await button(new RegExp(`^${label}`)).click();
     assert.equal(await app.title(), title);
     await app.look(`2-${label.replaceAll(' ', '')}`);
     await page.goBack();
-    assert.equal(await app.title(), '설정');
+    assert.equal(await app.title(), '전체');
   }
 
   await button(/^화면 밝기/).click();
@@ -39,7 +39,7 @@ export default async function check(open) {
   await app.look('3-dark');
   await button('밝게').click();
   await app.look('4-light');
-  await button('설정으로').click();
+  await button('전체로').click();
 
   // 질문마다 답이 펼쳐지고 바로 가기가 다른 화면을 연다.
   await button(/^사용 방법/).click();
@@ -63,12 +63,12 @@ export default async function check(open) {
     window.keepAsked = 0;
     Object.defineProperty(navigator, 'storage', { value: { persisted: async () => false, persist: async () => { window.keepAsked += 1; return false; } } });
   } });
-  await empty.menu('설정');
+  await empty.menu('전체');
   assert.equal(await empty.page.evaluate(() => window.keepAsked), 0);
   await empty.page.evaluate((text) => localStorage.setItem('lifeboard:data', text), JSON.stringify(sampleData()));
   await empty.menu('현황판');
   assert.equal(await empty.page.evaluate(() => window.keepAsked), 1);
-  await empty.menu('설정');
+  await empty.menu('전체');
   await empty.button(/^알아 두세요/).click();
   await empty.page.getByText('저장 보호: 아직 꺼짐').waitFor();
   await empty.look('5-not-kept');

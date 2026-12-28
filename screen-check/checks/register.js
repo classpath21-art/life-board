@@ -21,7 +21,7 @@ export default async function check(open) {
   await page.locator('#dueDate').fill('2027-01-05');
   // 다른 메뉴에 다녀와도 쓰던 내용이 남는다.
   await app.menu('일정');
-  await app.menu('등록');
+  await app.add();
   assert.equal(await page.locator('#dueDate').inputValue(), '2027-01-05');
   await app.submit();
   await app.toasted('등록했습니다');
@@ -29,7 +29,7 @@ export default async function check(open) {
   await app.menu('일정');
   await app.has('<b>예시 의원</b>'); // 이름은 글자로만 보인다.
 
-  await app.menu('등록');
+  await app.add();
   await page.locator('[value=payment]').check();
   await button('새 납부 대상 추가').click();
   await page.locator('#payee-name').fill('예시 납부');

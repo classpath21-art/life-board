@@ -16,7 +16,7 @@ export default async function check(open) {
   await app.settle();
   await button('예시약 가 건너뛰기').first().click();
   assert.deepEqual((await doses())[0].slice(0, 2), ['morning', 'skipped']);
-  await app.menu('설정');
+  await app.menu('전체');
   await button(/^복용 기록/).click();
   await app.look('2-history');
 }

@@ -9,7 +9,7 @@ import { storageProblem } from './problem.js';
  * list는 저장 데이터의 목록 이름, card(entry, items, today, actions)는 카드의 내용, onAdd는 새로 추가하는 화면 열기다.
  * 묶어서 보여줄 목록은 card 대신 render(data, today)로 전체를 그린다. links는 추가 버튼 옆의 [글자, 동작]이다.
  */
-export function createCatalogList({ load, actions, list, label, card, render = null, onAdd, links = [['설정으로', actions.settings]] }) {
+export function createCatalogList({ load, actions, list, label, card, render = null, onAdd, links = [['전체로', actions.settings]] }) {
   const results = h('div');
   const element = h('div', { class: 'narrow' },
     h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, `${label} 관리`)),

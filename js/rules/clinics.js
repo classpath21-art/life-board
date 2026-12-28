@@ -29,13 +29,16 @@ export function formatPhone(text) {
   return shape ? text.replace(...shape) : text;
 }
 
+/** 숫자와 하이픈 같은 전화번호의 글자로만 되어 있으면 true. */
+export const isPhone = (text) => /^\+?[\d\s()-]+$/.test(text) && /\d/.test(text);
+
 /** 성공: { ok: true, fields }, 실패: { ok: false, errors: { 칸 이름: 쉬운 설명 } } */
 export function parseClinicForm(values) {
   const errors = {};
   const name = values.name.trim();
   const phone = values.phone.trim();
   if (!name) errors.name = '병원 이름을 입력해 주세요.';
-  if (phone && !(/^\+?[\d\s()-]+$/.test(phone) && /\d/.test(phone))) {
+  if (phone && !isPhone(phone)) {
     errors.phone = '전화번호는 숫자와 하이픈(-)으로 입력해 주세요.';
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors };
