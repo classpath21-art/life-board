@@ -111,6 +111,17 @@ const folderReady = folderStore.load().then((folder) => {
   if (folder) refresh();
 });
 
+// 백업을 저장할 폴더를 바꾼다. null이면 다운로드 폴더이다. 예전 폴더와 그 안의 파일은 그대로 둔다.
+async function setBackupFolder(folder, onUndo = null) {
+  const saved = await folderStore.save(folder);
+  if (!saved.ok) {
+    reportFailure(saved);
+    return;
+  }
+  backupFolder = folder;
+  afterChange(`이제 백업을 ${folder ? `${folder.name} 폴더` : '다운로드 폴더'}에 저장합니다.`, onUndo);
+}
+
 // 확인을 받고 고른 폴더나 다운로드 폴더에 백업 파일을 저장한다. 성공하면 message에 저장한 곳을 담고, 그만두면 null.
 async function saveBackupFile() {
   await folderReady;
@@ -306,13 +317,8 @@ const actions = {
       return;
     }
     if (answer === 'pick' && !picked.folder) return;
-    const saved = await folderStore.save(picked.folder);
-    if (!saved.ok) {
-      reportFailure(saved);
-      return;
-    }
-    backupFolder = picked.folder;
-    afterChange(backupFolder ? `이제 백업을 ${backupFolder.name} 폴더에 저장합니다.` : '이제 백업을 다운로드 폴더에 저장합니다.');
+    const previous = backupFolder;
+    await setBackupFolder(picked.folder, () => setBackupFolder(previous));
   },
   /** 파일이 잘못되었으면 오류를 돌려주고 아무것도 바꾸지 않는다. */
   async importFile(file) {
