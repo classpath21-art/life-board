@@ -3,12 +3,12 @@
 import { addMonths, todayLocal } from '../rules/dates.js';
 import { guaranteePeriod, monthDeposits, nextPendingMonth, payDate, remainingCount, yearDeposits, yearTotals } from '../rules/pensions.js';
 import { createCatalogList } from './catalog.js';
-import { changeMark, depositAmount, depositTag, movedText, pensionTitle, portion } from './deposit.js';
-import { button, h, labeled } from './dom.js';
+import { changeMark, changeText, depositAmount, depositTag, movedText, pensionTitle, portion } from './deposit.js';
+import { button, h, labeled, svg } from './dom.js';
 import { HOLIDAY_RULE_LABEL, PENSION_KIND_LABEL, formatDate, formatFullDate, formatGuarantee, formatMoney, formatMonth, formatPensionCycle } from './format.js';
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
-import { bar, formatPeriod, yearChart } from './paystats.js';
+import { bar, formatPeriod, seriesClass, yearChart } from './paystats.js';
 import { storageProblem } from './problem.js';
 
 const monthOf = (date) => date.slice(0, 7);
@@ -28,6 +28,41 @@ function depositRow(entry, today, actions) {
     record?.memo ? h('span', { class: 'row-note' }, record.memo) : null,
     h('span', { class: 'pay-line' }, depositTag(entry), h('span', { class: 'row-edit' }, pending ? '입금 확인' : '수정')))],
   () => actions.openDeposit(pension.id, entry.month), { class: 'row' });
+}
+
+// 연금마다의 몫을 이어 붙인 가로 막대. all의 나머지는 아직 들어오지 않은 만큼 비운다. 색은 그래프와 같다.
+function stackBar(rows, all) {
+  let start = 0;
+  return svg('svg', { class: 'pay-bar', 'aria-hidden': 'true' },
+    svg('rect', { width: '100%', height: '100%', rx: '5', class: 'pay-bar-all' }),
+    rows.filter(({ paid }) => paid > 0).map(({ paid, series }) => {
+      const gap = start > 0 ? 0.8 : 0;
+      const width = (paid / all) * 100;
+      const part = svg('rect', { x: `${start + gap}%`, width: `${Math.max(width - gap, 0.5)}%`, height: '100%', rx: '3', class: `pay-bar-paid ${seriesClass(series)}` });
+      start += width;
+      return part;
+    }));
+}
+
+// 앞 달과 견준 글. 아직 들어오지 않았으면 입금 예정이 대신 알려준다.
+const rowChange = ({ change }, before) => ({
+  more: () => `${before}보다 ${changeText(change)} 많음`, less: () => `${before}보다 ${changeText(change)} 적음`, same: () => `${before}과 같음`,
+  none: () => `${before} 기록 없음`, missing: () => '금액을 적지 않은 입금이 있어 비교하지 않음', open: () => null,
+}[change.state]());
+
+/** 연금마다: 색, 이름, 받은 금액, 비율. noteOf는 줄마다 덧붙일 글이다. */
+function pensionRows(rows, paid, noteOf) {
+  return h('section', { class: 'group' }, h('h2', { class: 'section-title' }, '연금마다'),
+    h('div', { class: 'sheet' }, rows.map((row) => {
+      const percent = paid > 0 ? (row.paid / paid) * 100 : 0;
+      const share = percent > 0 && percent < 1 ? '1% 미만' : `${Math.round(percent)}%`;
+      const amount = row.paid + row.left === 0 && row.missing > 0 ? '금액 미입력' : formatMoney(row.paid);
+      return h('div', { class: 'sheet-body' },
+        h('p', { class: 'pay-line pension-line' }, h('span', { class: `series-name ${seriesClass(row.series)}` }, h('strong', {}, pensionTitle(row))),
+          h('span', { class: 'pay-amount' }, paid > 0 ? `${amount} · ${share}` : amount)),
+        bar(row.paid, paid, row.series),
+        h('p', { class: 'row-note' }, [noteOf(row), row.left > 0 ? `입금 예정 ${formatMoney(row.left)}` : null].filter(Boolean).join(' · ')));
+    })));
 }
 
 /** 견준 글 한 줄. 견줄 것이 없으면 까닭을 쓴다. */
@@ -56,26 +91,28 @@ export function createPensions({ load, actions }) {
   }
 
   function monthContent(data, month, today) {
-    const { entries, paid, left, missing, count, earlier, change, before } = monthDeposits(data, month, today);
+    const { entries, rows: byPension, paid, left, missing, count, earlier, change, before } = monthDeposits(data, month, today);
     const rows = (list) => h('div', { class: 'sheet' }, list.map((entry) => depositRow(entry, today, actions)));
     return [
       h('section', { class: 'hero pay-hero', 'aria-label': '합계' }, h('div', {},
         h('p', {}, month === monthOf(today) ? '이번 달 받은 연금' : '받은 연금'),
         h('p', { class: 'pay-total' }, formatMoney(paid)),
-        bar(paid, paid + left),
+        stackBar(byPension, paid + left),
         left > 0 ? h('p', {}, `입금 예정 ${formatMoney(left)} · 합계 ${formatMoney(paid + left)}`) : null,
         count > 0 ? changeLine(change, formatMonth(before), '아직 다 들어오지 않아 지난달과 비교하지 않음') : null,
         missingNote(missing))),
       earlier.length > 0 ? h('section', { class: 'group' },
         h('h2', { class: 'section-title overdue' }, `앞선 달에 확인하지 않은 입금 ${earlier.length}건`), h('p', { class: 'hint group-note' }, '달을 함께 확인하세요. 위의 합계에는 없습니다.'),
         h('div', { class: 'sheet' }, earlier.map((entry) => h('div', {}, h('p', { class: 'earlier-month' }, portion(entry.month, today)), depositRow(entry, today, actions))))) : null,
+      // 하나뿐이면 아래의 입금과 같은 내용이다.
+      byPension.length > 1 ? pensionRows(byPension, paid, (row) => rowChange(row, `${Number(before.slice(5))}월`)) : null,
       entries.length > 0 ? h('section', { class: 'group' }, h('h2', { class: 'section-title' }, `입금 ${entries.length}건`), rows(entries)) : h('p', { class: 'none' }, '이 달에 받는 연금이 없습니다.'),
       h('p', { class: 'hint' }, '입금은 실제로 들어온 날이 아니라 기본 지급일이 있는 달로 셉니다.'),
     ];
   }
 
   function yearContent(data, year, today) {
-    const { months, rows, paid, left, missing, count } = yearDeposits(data, year, today);
+    const { months, parts, rows, paid, left, missing, count } = yearDeposits(data, year, today);
     const totals = yearTotals(data, today);
     const max = Math.max(...totals.map((entry) => entry.paid), 1);
     return [
@@ -84,12 +121,10 @@ export function createPensions({ load, actions }) {
         h('p', { class: 'pay-total' }, formatMoney(paid)),
         left > 0 ? h('p', {}, `입금 예정 ${formatMoney(left)}`) : null,
         missingNote(missing),
-        paid + left > 0 ? h('div', {}, yearChart(months, { words: { paid: '받은 금액', left: '입금 예정' } })) : null),
-      rows.length > 0 ? h('section', { class: 'group' }, h('h2', { class: 'section-title' }, '연금마다'),
-        h('div', { class: 'sheet' }, rows.map((row) => h('div', { class: 'sheet-body' },
-          h('p', { class: 'pay-line' }, h('strong', {}, pensionTitle(row)), h('strong', { class: 'pay-amount' }, formatMoney(row.paid))),
-          bar(row.paid, Math.max(rows[0].paid, 1)),
-          h('p', { class: 'row-note' }, [PENSION_KIND_LABEL[row.pension.kind], row.left > 0 ? `입금 예정 ${formatMoney(row.left)}` : null].filter(Boolean).join(' · ')))))) : null,
+        paid + left > 0 ? h('div', {}, yearChart(months, {
+          split: { months, parts: parts.map((part) => ({ ...part, name: pensionTitle(part) })) }, words: { paid: '받은 금액', left: '입금 예정' },
+        })) : null),
+      rows.length > 0 ? pensionRows(rows, paid, ({ pension }) => PENSION_KIND_LABEL[pension.kind]) : null,
       totals.length > 0 ? h('section', { class: 'group', 'aria-label': '해마다' }, h('h2', { class: 'section-title' }, '해마다'),
         h('div', { class: 'sheet' }, totals.map((entry) => {
           const range = entry.until > 0 && entry.until < 12 ? ` ${entry.until === 1 ? '1월' : `1~${entry.until}월`}` : '';
@@ -165,6 +200,7 @@ function pensionCard(pension, data, today, actions) {
     line('지급', `${formatPensionCycle(pension.cycle)} ${pension.payDay === 31 ? '말일' : `${pension.payDay}일`} · ${holiday}`),
     line('받는 기간', pension.endMonth === null ? '종신(평생)' : `${formatMonth(pension.endMonth)}까지 · ${remainingCount(data, pension)}번 남음`),
     line('보증 기간', guarantee && `${pension.guaranteeYears}년 · ${formatGuarantee(guarantee)}`),
+    pension.coverage ? h('p', { class: 'coverage' }, labeled('보장 내용', pension.coverage)) : null,
     line('다음 입금', next ? formatDate(payDate(pension, next).date, today) : '모두 받음'),
     line('예상 입금액', pension.amount === null ? '미입력' : formatMoney(pension.amount)),
     line('받는 은행', pension.bank),

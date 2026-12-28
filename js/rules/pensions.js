@@ -125,29 +125,52 @@ function compare(now, before) {
   return { state: change > 0 ? 'more' : 'less', change: Math.abs(change) };
 }
 
-/** 한 달의 입금. 달은 실제로 받은 날이 아니라 기본 지급일이 있는 달이다. earlier는 앞선 달의 확인하지 않은 입금. */
+const SERIES_LIMIT = 4; // 색을 따로 주는 수. 더 많으면 색을 구별하기 어렵다.
+
+/**
+ * 받는 연금마다의 합계. 등록한 순서이고 series는 색의 차례다. 달과 해가 바뀌어도 같은 연금은 같은 색이다.
+ * 다섯째부터는 같은 색을 쓴다.
+ */
+function sumByPension(data, entries) {
+  return data.pensions.map((pension, index) => ({ pension, series: Math.min(index, SERIES_LIMIT), ...sum(entries.filter((entry) => entry.pension === pension)) }))
+    .filter(({ count }) => count > 0);
+}
+
+const byPaid = (a, b) => b.paid - a.paid || b.left - a.left;
+
+/** 한 달의 입금. 달은 실제로 받은 날이 아니라 기본 지급일이 있는 달이다. rows는 연금마다의 합계와 앞 달과의 차이(많은 것부터), earlier는 앞선 달의 확인하지 않은 입금. */
 export function monthDeposits(data, month, today) {
   const entries = entriesBetween(data, month, month, today);
   const before = nextMonth(month, -1);
   const total = sum(entries);
-  const isOpen = entries.some(({ state }) => state !== 'done' && state !== 'skipped');
+  const isOpen = (list) => list.some(({ state }) => state !== 'done' && state !== 'skipped');
+  const old = before === null ? [] : entriesBetween(data, before, before, today);
+  const only = (list, pension) => list.filter((entry) => entry.pension === pension);
   return {
     entries, ...total, before,
+    rows: sumByPension(data, entries).map((row) => ({
+      ...row, change: compare({ ...row, isOpen: isOpen(only(entries, row.pension)) }, sum(only(old, row.pension))),
+    })).sort(byPaid),
     earlier: month === monthOf(today) && before !== null ? entriesBetween(data, '0000-01', before, today).filter(({ record }) => record === null) : [],
-    change: compare({ ...total, isOpen }, before === null ? sum([]) : sum(entriesBetween(data, before, before, today))),
+    change: compare({ ...total, isOpen: isOpen(entries) }, sum(old)),
   };
 }
 
-/** 한 해의 달마다의 합계와 연금마다의 합계(많은 것부터). */
+/**
+ * 한 해의 달마다의 합계와 연금마다의 합계(많은 것부터).
+ * parts는 그래프의 몫으로 등록한 순서의 { pension, series, others }이고, 달마다의 parts도 같은 차례다. 색이 같은 다섯째부터는 하나로 모으고 others가 그 수다.
+ */
 export function yearDeposits(data, year, today) {
   const entries = entriesBetween(data, `${year}-01`, `${year}-12`, today);
+  const rows = sumByPension(data, entries);
+  const groups = [...new Set(rows.map(({ series }) => series))].map((series) => rows.filter((row) => row.series === series));
   const months = Array.from({ length: 12 }, (_, index) => {
     const month = `${year}-${String(index + 1).padStart(2, '0')}`;
-    return { month, ...sum(entries.filter((entry) => entry.month === month)) };
+    const own = entries.filter((entry) => entry.month === month);
+    return { month, ...sum(own), parts: groups.map((group) => sum(own.filter(({ pension }) => group.some((row) => row.pension === pension)))) };
   });
-  const rows = data.pensions.map((pension) => ({ pension, ...sum(entries.filter((entry) => entry.pension === pension)) }))
-    .filter(({ count }) => count > 0).sort((a, b) => b.paid - a.paid || b.left - a.left);
-  return { months, rows, ...sum(entries) };
+  const parts = groups.map((group) => ({ pension: group[0].pension, series: group[0].series, others: group.length > 1 ? group.length : 0 }));
+  return { months, parts, rows: rows.toSorted(byPaid), ...sum(entries) };
 }
 
 /** 받은 기록이 있는 해마다의 합계와 지난해와의 차이. 올해는 다 들어온 달(until)까지만 같은 달끼리 견준다. */
@@ -298,6 +321,7 @@ export function parsePensionForm(values, today, previous = null, pendingMonth = 
     fields: {
       name, kind: values.kind, company: values.company.trim() || null, phone: phone ? formatPhone(phone) : null,
       ...terms, holidayRule: values.holidayRule, startMonth: trackedMonth(terms, today, previous, pendingMonth), guaranteeYears: years ? Number(years) : null,
+      coverage: values.coverage,
       amount: amount.value, bank: values.bank.trim() || null, memo: values.memo, sensitive: values.sensitive,
     },
   };

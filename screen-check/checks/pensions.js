@@ -22,6 +22,7 @@ export default async function check(open) {
   await empty.button('다음 영업일').click();
   await empty.page.locator('#pension-guaranteeYears').fill('10');
   await empty.has('보증 기간: 2031년 3월 24일까지 (4년 2개월 남음)');
+  await empty.page.locator('#pension-coverage').fill('가짜 보장 내용 <b>하나</b>\n둘째 줄');
   await empty.page.locator('#pension-amount').pressSequentially('350000');
   await empty.button('정한 기간').click();
   await empty.page.locator('#pension-endMonth').fill('2027-11');
@@ -34,8 +35,11 @@ export default async function check(open) {
   assert.equal(await empty.title(), '연금 관리');
   await empty.has('연금개시일: 2021년 3월 25일');
   await empty.has('보증 기간: 10년 · 2031년 3월 24일까지');
+  await empty.has('가짜 보장 내용 <b>하나</b>');
+  await empty.look('2-saved');
   await empty.menu('연금');
   await empty.has('입금 예정 350,000원');
+  await empty.hasNot('연금마다');
   await empty.menu('현황판');
   await empty.has('입금 예정 1건');
   await empty.has('오늘 확인할 일이 없습니다.');
@@ -76,6 +80,7 @@ export default async function check(open) {
 
   await app.menu('연금');
   await app.has('이번 달 받은 연금');
+  await app.has('연금마다');
   await app.look('6-month');
   await app.settle();
   await button(/^늦은 연금/).click();
@@ -96,6 +101,11 @@ export default async function check(open) {
   await app.has('올해 받은 연금');
   await app.has('2,290,000원');
   await app.has('2025년 1~11월');
+  await app.has('속이 빈 막대는 입금 예정');
+  assert.match(await page.locator('.pay-chart-detail').innerText(), /^12월\s+311,000원\s+늦은 연금\s+200,000원\s+연금 \(이름 숨김\) \(입금 예정\)\s+111,000원$/);
+  // 그래프와 아래 목록에서 같은 연금은 같은 색이다.
+  const colorOf = (area) => page.locator(`${area} .series-name`, { hasText: '늦은 연금' }).getAttribute('class');
+  assert.equal(await colorOf('.pay-chart-detail'), await colorOf('.pension-line'));
   await app.look('7-year');
   await button(/^2025년/).click();
   await app.has('360,000원');

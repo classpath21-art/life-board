@@ -19,9 +19,10 @@ export function formatRange(months) {
   return `${formatMonth(first)} ~ ${end}`;
 }
 
-/** 몫의 이름. 이름을 숨긴 납부는 종류를 알리지 않는다. */
-export function partName({ key, category, kind, hidden, others = 0 }) {
+/** 몫의 이름. 정해 둔 name이 있으면 그대로 쓰고, 이름을 숨긴 납부는 종류를 알리지 않는다. */
+export function partName({ name = null, key, category, kind, hidden, others = 0 }) {
   if (others > 0) return `그 밖 (${others}개)`;
+  if (name !== null) return name;
   if (key === 'treatment') return '진료비';
   if (key === 'medicine') return '약값';
   return hidden ? '납부 (이름 숨김)' : kind?.name ?? categoryName(category);
@@ -51,6 +52,7 @@ export function bar(part, all, series = null) {
  * 좁은 막대만 누르지 않아도 되도록 그 달의 세로 칸 전체를 누를 수 있다. 달마다의 금액은 아래 목록에도 글자로 있다.
  *
  * split은 { parts, months }로, 막대를 몫마다 다른 색으로 쌓고 고른 달의 몫을 이름과 금액으로도 쓴다. 이 글이 색의 이름표다.
+ * 색은 몫의 차례를 따르고, 몫에 series가 있으면 그것을 쓴다.
  * picked는 처음에 고를 달의 차례, onPick은 달을 고를 때마다 부른다.
  * below는 { element, show(index, detail) }로, 고른 달의 아래에 놓고 달을 고를 때마다 부른다.
  */
@@ -59,6 +61,7 @@ export function yearChart(months, { split = null, picked: start = null, onPick =
   const monthNumber = (index) => Number(months[index].month.slice(5));
   const isOneYear = months[0].month.slice(0, 4) === months[11].month.slice(0, 4);
   const base = PLOT.top + PLOT.height;
+  const colorOf = (slot) => seriesClass(split.parts[slot].series ?? slot);
   // 몫을 아래부터 쌓는다. 붙은 몫은 틈으로 나누고, 아직 내지 않은 금액은 속을 비운다.
   function stack(parts, index) {
     let top = PLOT.height;
@@ -66,7 +69,7 @@ export function yearChart(months, { split = null, picked: start = null, onPick =
       if (amount === 0) return null;
       const height = (amount / max) * PLOT.height;
       top -= height;
-      return svg('rect', { x: `${(index * 100) / 12 + 1.4}%`, width: '5.5%', rx: '2', y: top + gap, height: Math.max(height - gap * 2, 1.5), class: `${name} ${seriesClass(slot)}` });
+      return svg('rect', { x: `${(index * 100) / 12 + 1.4}%`, width: '5.5%', rx: '2', y: top + gap, height: Math.max(height - gap * 2, 1.5), class: `${name} ${colorOf(slot)}` });
     })));
   }
 
@@ -97,8 +100,8 @@ export function yearChart(months, { split = null, picked: start = null, onPick =
 
   function partLine(part, { paid, left, count, missing }, slot) {
     let note = '';
-    if (left > 0) note = paid > 0 ? ` (납부할 금액 ${formatMoney(left)} 포함)` : ' (납부할 금액)';
-    return h('p', { class: 'pay-line' }, h('span', { class: `series-name ${seriesClass(slot)}` }, h('span', {}, `${partName(part)}${note}`)), h('span', { class: 'pay-amount' }, amountText({ paid, left, count, missing }, '없음')));
+    if (left > 0) note = paid > 0 ? ` (${words.left} ${formatMoney(left)} 포함)` : ` (${words.left})`;
+    return h('p', { class: 'pay-line' }, h('span', { class: `series-name ${colorOf(slot)}` }, h('span', {}, `${partName(part)}${note}`)), h('span', { class: 'pay-amount' }, amountText({ paid, left, count, missing }, '없음')));
   }
 
   function pick(index) {
@@ -141,7 +144,7 @@ export function yearChart(months, { split = null, picked: start = null, onPick =
   pick(start ?? (lastPaid >= 0 ? lastPaid : Math.max(months.findIndex(({ left }) => left > 0), 0)));
   const hasLeft = split !== null && months.some(({ left }) => left > 0);
   return [chart, detail, below?.element ?? null,
-    hasLeft ? h('p', { class: 'pay-legend' }, h('span', { class: 'key-empty' }, '속이 빈 막대는 납부할 금액')) : null,
+    hasLeft ? h('p', { class: 'pay-legend' }, h('span', { class: 'key-empty' }, `속이 빈 막대는 ${words.left}`)) : null,
     h('p', { class: 'hint' }, '다른 막대를 누르면 그 달의 금액이 나옵니다.')];
 }
 

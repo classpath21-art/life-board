@@ -26,6 +26,7 @@ export function createPensionForm({ loadData, previous = null, ...options }) {
     period: createChoiceField('pension-period', '받는 기간', [['life', '종신(평생)'], ['fixed', '정한 기간']], 'clock'),
     endMonth: createField('pension-endMonth', '마지막으로 받는 달', monthInput(), 'calendar'),
     guaranteeYears: createField('pension-guaranteeYears', '보증 기간 (년, 선택)', numberInput(), 'clock'),
+    coverage: createField('pension-coverage', '보장 내용 (선택)', h('textarea', { rows: '3' }), 'note'),
     amount: createField('pension-amount', '예상 입금액 (원, 선택)', moneyInput(), 'card'),
     bank: createField('pension-bank', '받는 은행 (선택)', textInput(), 'bank'),
     memo: createField('pension-memo', '메모 (선택)', h('textarea', { rows: '2' }), 'note'),
@@ -36,6 +37,7 @@ export function createPensionForm({ loadData, previous = null, ...options }) {
   hint('startDate', '연금을 받기 시작한 날입니다. 증권이나 지급 안내에서 확인하세요.');
   hint('holidayRule', '상품마다 다릅니다. 모르면 그대로 두고, 통장에 들어온 날을 본 뒤 고치세요.');
   hint('guaranteeYears', '일찍 사망해도 가족이 이어 받는 기간입니다. 10을 적으면 개시일부터 10년을 셉니다.');
+  hint('coverage', '예: 사망하면 남은 보증 기간 동안 가족이 받음. 증권번호와 주민등록번호는 적지 마세요.');
   hint('amount', '세금을 떼고 통장에 들어오는 금액입니다.');
 
   const filled = previous && {

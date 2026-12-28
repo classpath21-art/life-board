@@ -3,7 +3,7 @@
 import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
@@ -28,7 +28,7 @@ const PAYEE_KEYS = ['id', 'name', 'kindId', 'organization', 'method', 'varies', 
 const PAY_KIND_KEYS = ['id', 'category', 'name'];
 
 const PENSION_KEYS = [
-  'id', 'name', 'kind', 'company', 'phone', 'startDate', 'payDay', 'holidayRule', 'startMonth', 'cycle', 'endMonth', 'guaranteeYears', 'amount', 'bank', 'memo', 'sensitive',
+  'id', 'name', 'kind', 'company', 'phone', 'startDate', 'payDay', 'holidayRule', 'startMonth', 'cycle', 'endMonth', 'guaranteeYears', 'coverage', 'amount', 'bank', 'memo', 'sensitive',
 ];
 const DEPOSIT_KEYS = ['id', 'pensionId', 'month', 'dueDate', 'receivedDate', 'amount', 'bank', 'memo', 'skipped'];
 
@@ -211,6 +211,12 @@ function upgradeTo14(data) {
   return { ...data, schemaVersion: 14, pensions };
 }
 
+// 14 → 15: 연금에 보장 내용(coverage)을 더한다.
+function upgradeTo15(data) {
+  if (!Array.isArray(data.pensions)) return data;
+  return { ...data, schemaVersion: 15, pensions: data.pensions.map((pension) => (isObject(pension) ? { ...pension, coverage: '' } : pension)) };
+}
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -228,6 +234,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 11) upgraded = upgradeTo12(upgraded);
   if (upgraded.schemaVersion === 12) upgraded = upgradeTo13(upgraded);
   if (upgraded.schemaVersion === 13) upgraded = upgradeTo14(upgraded);
+  if (upgraded.schemaVersion === 14) upgraded = upgradeTo15(upgraded);
   return upgraded;
 }
 
@@ -431,7 +438,7 @@ function validatePension(pension) {
   if (pension.endMonth !== null && !isMonth(pension.endMonth)) return '연금의 받는 기간이 올바르지 않습니다.';
   if (pension.guaranteeYears !== null && !isGuaranteeYears(pension.guaranteeYears)) return '연금의 보증 기간이 올바르지 않습니다.';
   if (pension.amount !== null && !isAmount(pension.amount)) return '연금의 예상 금액이 올바르지 않습니다.';
-  if (typeof pension.memo !== 'string') return '연금의 메모가 올바르지 않습니다.';
+  if (typeof pension.coverage !== 'string' || typeof pension.memo !== 'string') return '연금의 보장 내용이나 메모가 올바르지 않습니다.';
   if (typeof pension.sensitive !== 'boolean') return '연금의 민감 여부가 올바르지 않습니다.';
   return null;
 }
