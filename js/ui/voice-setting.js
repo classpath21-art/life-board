@@ -3,9 +3,14 @@
 import { button, h } from './dom.js';
 import { canListen } from './listen.js';
 
+const CHOICES = [[false, '키보드 마이크'], [true, '구글 음성 인식']];
+
+/** 지금 쓰는 방법의 이름. 고를 수 없는 브라우저에서는 늘 키보드다. */
+export const voiceLabel = (isDirect) => CHOICES[Number(isDirect && canListen())][1];
+
 /** onChange(구글을 쓸지)는 저장 결과를, 고르기를 그만두면 null을 돌려준다. */
 export function createVoiceSetting({ loadDirectVoice, onChange }) {
-  const choices = [[false, '키보드 마이크'], [true, '구글 음성 인식']].map(([value, label]) => [value, button(label, () => save(value))]);
+  const choices = CHOICES.map(([value, label]) => [value, button(label, () => save(value))]);
   const note = h('p', { class: 'hint' });
   const error = h('p', { class: 'field-error', role: 'alert', hidden: true });
 

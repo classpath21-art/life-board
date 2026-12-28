@@ -71,6 +71,7 @@ const FILES = [
   './js/ui/problem.js',
   './js/ui/schedule-tabs.js',
   './js/ui/schedule.js',
+  './js/ui/settings-pages.js',
   './js/ui/settings.js',
   './js/ui/theme.js',
   './js/ui/toast.js',

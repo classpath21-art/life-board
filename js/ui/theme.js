@@ -9,6 +9,8 @@ const MODES = {
   system: ['phone', '휴대폰 설정대로'], light: ['noon', '밝게'], dark: ['bedtime', '어둡게'], time: ['clock', '시간에 따라'],
 };
 
+export const themeLabel = (mode) => MODES[mode][1];
+
 // 휴대폰 맨 위 줄의 색. index.html에 밝은 색과 어두운 색을 하나씩 적어 두었다.
 const bars = [...document.querySelectorAll('meta[name="theme-color"]')];
 const [lightBar, darkBar] = bars.map((bar) => bar.content);
