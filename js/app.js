@@ -39,7 +39,7 @@ import { createMedicineList } from './ui/medicines.js';
 import { createPayKindForm, createPayeeForm } from './ui/payee-form.js';
 import { createPayKindList, createPayeeList } from './ui/payees.js';
 import { createPastPayments } from './ui/past-payments.js';
-import { createPayCategory } from './ui/paystats.js';
+import { createPayCategory } from './ui/pay-category.js';
 import { createPayTrend } from './ui/pay-trend.js';
 import { createPayments } from './ui/payments.js';
 import { cancelListening } from './ui/listen.js';

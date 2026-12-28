@@ -5,9 +5,9 @@ import { saveVisitCosts, undoCompleteAndAdded, updateItem } from '../js/rules/ch
 import { completeItem, undoComplete } from '../js/rules/completion.js';
 import { parseCosts, parseForm } from '../js/rules/form.js';
 import { createItem, emptyData, upgradeData, validateData } from '../js/rules/items.js';
-import { medicalByClinic } from '../js/rules/medical.js';
+import { medicalByClinic, visitedIn } from '../js/rules/medical.js';
 import { monthPayments } from '../js/rules/payments.js';
-import { paidByCategory, yearPayments } from '../js/rules/paystats.js';
+import { categoryTrend, yearPayments } from '../js/rules/paystats.js';
 
 const clinic = (id, sensitive = false) => ({ id, name: `가짜 의원 ${id}`, phone: null, address: null, memo: '', sensitive });
 const visit = (id, clinicId, dueDate, treatmentCost = null, medicineCost = null, patch = {}) => ({
@@ -57,14 +57,16 @@ test('다녀온 방문의 병원비를 다녀온 달에 더하고, 아직 가지
 });
 
 test('의료비를 병원별로 묶고 숨긴 병원과 방문은 하나로 모은다', () => {
-  const medical = medicalByClinic(data, '2027');
+  const medical = medicalByClinic(data, visitedIn(data.items, '2027'));
   assert.deepEqual([medical.total, medical.treatment, medical.medicine], [49210, 12010, 37200]);
   assert.deepEqual(medical.clinics.map(({ clinic: found, total, visits }) => [found?.id ?? null, total, visits.map(({ id }) => id)]), [
     ['b', 30000, ['3']], ['a', 18010, ['2', '8', '1']], [null, 1200, ['6', '5']],
   ]);
-  assert.equal(medicalByClinic(data, '2026'), null);
-  assert.deepEqual(paidByCategory(data, '2027').map(({ category, total }) => [category, total]), [['medical', 49210], ['housing', 1000]]);
-  assert.deepEqual(paidByCategory(data, '2026'), []);
+  assert.equal(medicalByClinic(data, visitedIn(data.items, '2026')), null);
+  const trend = categoryTrend(data, 'medical', '2027', '2028-01-01');
+  assert.deepEqual([trend.total, trend.parts.map(({ key }) => key), trend.medical], [49210, ['treatment', 'medicine'], medical]);
+  assert.equal(trend.months.reduce((sum, { paid }) => sum + paid, 0), 49210);
+  assert.deepEqual([categoryTrend(data, 'medical', '2026', '2028-01-01').medical, categoryTrend(data, 'medical', '2026', '2028-01-01').total], [null, 0]);
 });
 
 test('병원비 칸을 검사한다', () => {

@@ -44,34 +44,6 @@ function groupBy(items, keyOf) {
 }
 
 /**
- * period는 'YYYY'나 'YYYY-MM'. 낸 납부만 분류, 종류, 대상으로 묶어 많이 낸 순서로 돌려준다.
- * [{ category, total, kinds: [{ kind, hidden, total, payees: [{ payee, total, items }] }] }]
- * 종류를 고르지 않은 납부는 category와 kind가 null이다. 이름을 숨긴 납부는 종류도 대상도 나누지 않고 hidden 하나로 모은다.
- * items는 납부기한이 늦은 것부터다.
- * 병원비가 있으면 { category: 'medical', total, medical }도 넣는다. medical은 medicalByClinic의 결과다.
- */
-export function paidByCategory(data, period) {
-  const paid = data.items
-    .filter((item) => item.type === 'payment' && item.completedAt !== null && !item.skipped && item.dueDate.startsWith(period))
-    .sort((a, b) => (a.dueDate < b.dueDate ? 1 : -1));
-  const kindOf = (item) => payKindOf(data, findEntry(data.payees, item.payeeId)) ?? null;
-  const medical = medicalByClinic(data, period);
-  const payments = groupBy(paid, (item) => kindOf(item)?.category ?? null).map(([category, inCategory]) => ({
-    category,
-    total: total(inCategory),
-    kinds: groupBy(inCategory, (item) => (isHidden(item, data) ? 'hidden' : kindOf(item))).map(([kind, inKind]) => ({
-      kind: kind === 'hidden' ? null : kind,
-      hidden: kind === 'hidden',
-      total: total(inKind),
-      payees: groupBy(inKind, (item) => (kind === 'hidden' ? null : item.payeeId)).map(([payeeId, items]) => ({
-        payee: payeeId === null ? null : findEntry(data.payees, payeeId), total: total(items), items,
-      })).sort(byTotal),
-    })).sort(byTotal),
-  }));
-  return [...payments, ...(medical ? [{ category: 'medical', total: medical.total, medical }] : [])].sort(byTotal);
-}
-
-/**
  * 두 기간을 견준다. 잘못 읽히기 쉬운 때는 금액 대신 견주지 않는 까닭을 돌려준다.
  * 'more', 'less', 'same'이면 change가 차이이고, 'none' 앞 기간의 기록 없음, 'missing' 금액을 적지 않은 납부가 있음,
  * 'overdue' 앞의 납부를 끝내지 않아 이 기간의 납부가 아직 생기지 않았을 수 있음, 'few' 앞 기간의 기록이 있는 달이 더 적음.
@@ -85,6 +57,57 @@ function compare(now, before, blocked) {
   const change = total(now) - total(before);
   if (change === 0) return { state: 'same' };
   return { state: change > 0 ? 'more' : 'less', change: Math.abs(change) };
+}
+
+// 지출 하나하나. key가 같은 것끼리 묶는다. 이름을 숨긴 납부는 종류로 묶을 때 종류와 분류를 비워 하나로 모은다.
+function spendingEntries(data, by) {
+  return [
+    ...data.items.filter((item) => item.type === 'payment' && !item.skipped).map((item) => {
+      const kind = payKindOf(data, findEntry(data.payees, item.payeeId)) ?? null;
+      const hidden = by === 'kind' && isHidden(item, data);
+      const category = kind?.category ?? null;
+      let key = by === 'kind' ? `kind-${kind?.id ?? ''}` : `category-${category ?? ''}`;
+      if (hidden) key = 'hidden';
+      return { key, category: hidden ? null : category, kind: hidden || by !== 'kind' ? null : kind, hidden,
+        date: item.dueDate, amount: item.amount, pending: item.completedAt === null, repeats: item.repeat !== null };
+    }),
+    ...visitedIn(data.items, '').filter(hasCost).map((visit) => ({ key: 'medical', category: 'medical', kind: null, hidden: false,
+      date: visitDate(visit), amount: visitCost(visit), pending: false, repeats: false })),
+  ];
+}
+
+const isPending = ({ pending }) => pending;
+const sums = (entries) => ({
+  paid: total(entries.filter((entry) => !isPending(entry))),
+  left: total(entries.filter(isPending)),
+  count: entries.length,
+  missing: entries.filter(({ amount }) => amount === null).length,
+});
+
+const SPLIT_LIMIT = 4; // 그래프에서 따로 나누는 수. 더 많으면 색을 구별하기 어렵다.
+
+/**
+ * 달마다의 금액을 몫으로 나눈다. ranks는 key가 있는 큰 순서의 목록이다.
+ * 앞의 넷은 하나씩, 나머지는 하나로 모은다: { parts: [{ ...rank, others }], months: [{ month, paid, left, count, missing, parts }] }.
+ * others는 하나로 모은 수이고, 모으지 않은 몫은 0이다. 달의 parts는 위의 parts와 같은 차례다.
+ */
+function splitMonths(entries, months, ranks) {
+  const rest = ranks.slice(SPLIT_LIMIT);
+  const parts = ranks.slice(0, SPLIT_LIMIT + 1).map((rank, index) => ({ ...rank, others: index === SPLIT_LIMIT && rest.length > 1 ? rest.length : 0 }));
+  const slots = new Map(ranks.map(({ key }, index) => [key, Math.min(index, SPLIT_LIMIT)]));
+  return {
+    parts,
+    months: months.map((month) => {
+      const own = entries.filter(({ key, date }) => slots.has(key) && monthOf(date) === month);
+      return { month, ...sums(own), parts: parts.map((_, slot) => sums(own.filter(({ key }) => slots.get(key) === slot))) };
+    }),
+  };
+}
+
+/** 한 해의 달마다의 금액을 종류나 분류로 나눈다. 차례는 rankSpending과 같다. */
+export function yearSplit(data, year, today, by) {
+  const months = Array.from({ length: 12 }, (_, index) => `${year}-${String(index + 1).padStart(2, '0')}`);
+  return splitMonths(spendingEntries(data, by), months, rankSpending(data, year, today, by));
 }
 
 /**
@@ -104,19 +127,7 @@ export function rankSpending(data, period, today, by) {
   const back = (month) => monthOf(addMonths(`${month}-01`, shift) ?? '0000-00');
   const [beforeFrom, beforeUntil] = [back(from), back(until)];
 
-  const entries = [
-    ...data.items.filter((item) => item.type === 'payment' && !item.skipped).map((item) => {
-      const kind = payKindOf(data, findEntry(data.payees, item.payeeId)) ?? null;
-      const hidden = by === 'kind' && isHidden(item, data);
-      const category = kind?.category ?? null;
-      let key = by === 'kind' ? `kind-${kind?.id ?? ''}` : `category-${category ?? ''}`;
-      if (hidden) key = 'hidden';
-      return { key, category: hidden ? null : category, kind: hidden || by !== 'kind' ? null : kind, hidden,
-        date: item.dueDate, amount: item.amount, pending: item.completedAt === null, repeats: item.repeat !== null };
-    }),
-    ...visitedIn(data.items, '').filter(hasCost).map((visit) => ({ key: 'medical', category: 'medical', kind: null, hidden: false,
-      date: visitDate(visit), amount: visitCost(visit), pending: false, repeats: false })),
-  ];
+  const entries = spendingEntries(data, by);
   const between = (own, first, last) => own.filter(({ date }) => monthOf(date) >= first && monthOf(date) <= last);
 
   return groupBy(entries, ({ key }) => key).map(([key, own]) => {
@@ -132,6 +143,21 @@ export function rankSpending(data, period, today, by) {
   }).filter(({ count }) => count > 0).sort(byTotal);
 }
 
+const byLateDue = (a, b) => (a.dueDate < b.dueDate ? 1 : -1);
+const monthsBefore = (month, count) => monthOf(addMonths(`${month}-01`, -count) ?? '0000-00');
+
+// 납부 대상마다 묶어 많이 낸 순서로.
+const byPayee = (data, items) => groupBy(items, (item) => item.payeeId)
+  .map(([payeeId, own]) => ({ payee: findEntry(data.payees, payeeId), total: total(own), items: own })).sort(byTotal);
+
+// period가 달이면 그 달까지, 해면 그 해 12월까지(올해는 이번 달까지)의 열두 달.
+function lastMonths(period, today) {
+  const thisMonth = monthOf(today);
+  let last = period;
+  if (period.length === 4) last = thisMonth.startsWith(period) ? thisMonth : `${period}-12`;
+  return Array.from({ length: 12 }, (_, index) => monthsBefore(last, 11 - index));
+}
+
 /**
  * 종류 하나의 12개월. period가 달이면 그 달까지, 지난해나 뒤의 해면 그 해 12월까지, 올해면 이번 달까지다.
  * 낸 것과 아직 내지 않은 것을 함께 세고, 이름을 숨긴 납부와 건너뛴 납부는 세지 않는다.
@@ -142,22 +168,18 @@ export function rankSpending(data, period, today, by) {
  */
 export function kindTrend(data, kindId, period, today) {
   const thisMonth = monthOf(today);
-  let last = period;
-  if (period.length === 4) last = thisMonth.startsWith(period) ? thisMonth : `${period}-12`;
-  const back = (month, count) => monthOf(addMonths(`${month}-01`, -count) ?? '0000-00');
+  const window = lastMonths(period, today);
   const own = data.items.filter((item) => item.type === 'payment' && !item.skipped && !isHidden(item, data)
     && payKindOf(data, findEntry(data.payees, item.payeeId))?.id === kindId);
   const isPaid = (item) => item.completedAt !== null;
   const isMissing = ({ amount }) => amount === null;
   const inMonth = (month) => own.filter((item) => monthOf(item.dueDate) === month);
 
-  const months = Array.from({ length: 12 }, (_, index) => {
-    const month = back(last, 11 - index);
+  const months = window.map((month) => {
     const items = inMonth(month);
     return { month, paid: total(items.filter(isPaid)), left: total(items.filter((item) => !isPaid(item))), count: items.length, missing: items.filter(isMissing).length };
   });
-  const shown = own.filter((item) => monthOf(item.dueDate) >= months[0].month && monthOf(item.dueDate) <= last)
-    .sort((a, b) => (a.dueDate < b.dueDate ? 1 : -1));
+  const shown = own.filter((item) => window.includes(monthOf(item.dueDate))).sort(byLateDue);
 
   const known = months.filter(({ count, missing }) => count > 0 && missing === 0)
     .map(({ month, paid, left }) => ({ month, amount: paid + left }));
@@ -168,7 +190,7 @@ export function kindTrend(data, kindId, period, today) {
   const recent = months.findLast(({ count }) => count > 0)?.month ?? null;
   let yearChange = null;
   if (recent !== null && recent <= thisMonth) {
-    const before = back(recent, 12);
+    const before = monthsBefore(recent, 12);
     const entries = (month) => inMonth(month).map(({ dueDate, amount }) => ({ date: dueDate, amount }));
     const blocked = own.some((item) => !isPaid(item) && item.repeat !== null && monthOf(item.dueDate) < recent);
     yearChange = { month: recent, before, ...compare(entries(recent), entries(before), blocked) };
@@ -184,8 +206,41 @@ export function kindTrend(data, kindId, period, today) {
     most: pick((amount, best) => amount >= best),
     least: pick((amount, best) => amount <= best),
     yearChange,
-    payees: groupBy(shown, (item) => item.payeeId)
-      .map(([payeeId, items]) => ({ payee: findEntry(data.payees, payeeId), total: total(items), items })).sort(byTotal),
+    payees: byPayee(data, shown),
+  };
+}
+
+/**
+ * 분류 하나의 12개월을 종류로 나눈다. 기간은 kindTrend와 같다. category가 null이면 종류를 고르지 않은 납부다.
+ * { months, parts, total, left, missing, kinds, payees, hidden, medical }. months와 parts는 splitMonths의 결과다.
+ * kinds는 [{ key, kind, hidden, total, left }]로 큰 순서이고, 이름을 숨긴 납부는 종류를 알리지 않고 하나로 모은다.
+ * payees는 종류를 고르지 않은 납부의 대상들이고, hidden은 이름을 숨긴 납부 { payee: null, total, items }이거나 null이다.
+ * 의료비면 진료비와 약값으로 나누고 kinds가 비며, medical은 medicalByClinic의 결과다.
+ */
+export function categoryTrend(data, category, period, today) {
+  const window = lastMonths(period, today);
+  if (category === 'medical') {
+    const visits = visitedIn(data.items, '').filter((visit) => window.includes(monthOf(visitDate(visit))));
+    const medical = medicalByClinic(data, visits);
+    const entries = visits.flatMap((visit) => [['treatment', visit.treatmentCost], ['medicine', visit.medicineCost]]
+      .filter(([, amount]) => amount !== null).map(([key, amount]) => ({ key, date: visitDate(visit), amount, pending: false })));
+    const ranks = medical ? ['treatment', 'medicine'].filter((key) => medical[key] > 0).map((key) => ({ key, total: medical[key] })) : [];
+    return { ...splitMonths(entries, window, ranks), total: medical?.total ?? 0, left: 0, missing: 0, kinds: [], payees: [], hidden: null, medical };
+  }
+
+  const items = data.items.filter((item) => item.type === 'payment' && !item.skipped && window.includes(monthOf(item.dueDate))
+    && (payKindOf(data, findEntry(data.payees, item.payeeId))?.category ?? null) === category).sort(byLateDue);
+  const entries = spendingEntries({ ...data, items }, 'kind');
+  const kinds = groupBy(entries, ({ key }) => key).map(([key, own]) => ({
+    key, kind: own[0].kind, hidden: own[0].hidden, total: total(own), left: total(own.filter(isPending)),
+  })).sort(byTotal);
+  const hidden = items.filter((item) => isHidden(item, data));
+  const { paid, left, missing } = sums(entries);
+  return {
+    ...splitMonths(entries, window, kinds), total: paid + left, left, missing, kinds,
+    payees: category === null ? byPayee(data, items.filter((item) => !isHidden(item, data))) : [],
+    hidden: hidden.length > 0 ? { payee: null, total: total(hidden), items: hidden } : null,
+    medical: null,
   };
 }
 
