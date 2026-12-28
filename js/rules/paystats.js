@@ -228,6 +228,26 @@ export function paidBySeries(data, period, slots, by) {
   return sorted.map(([series, own]) => ({ series, paid: total(own) })).filter(({ paid }) => paid > 0).sort((a, b) => a.series - b.series);
 }
 
+const BAR_GAP = 0.8; // 이어 붙인 막대에서 몫 사이의 틈(%)
+const BAR_LEAST = 1; // 아무리 작은 금액도 보이게 하는 너비(%)
+
+/** 이어 붙인 가로 막대의 자리(%). 아주 작은 몫도 보이게 하고, 그만큼 가장 큰 몫을 줄여 전체 길이를 지킨다. [{ series, start, width }] */
+export function barParts(rows, all) {
+  const shown = rows.filter(({ paid }) => paid > 0);
+  if (shown.length === 0 || all <= 0) return [];
+  const widths = shown.map(({ paid }) => Math.max((paid / all) * 100, BAR_LEAST));
+  const full = (total(shown.map(({ paid }) => ({ amount: paid }))) / all) * 100;
+  const excess = widths.reduce((sum, width) => sum + width, 0) + BAR_GAP * (shown.length - 1) - full;
+  const largest = widths.indexOf(Math.max(...widths));
+  widths[largest] = Math.max(widths[largest] - excess, BAR_LEAST);
+  let start = 0;
+  return shown.map(({ series }, index) => {
+    const part = { series, start, width: widths[index] };
+    start += widths[index] + BAR_GAP;
+    return part;
+  });
+}
+
 const byLateDue = (a, b) => (a.dueDate < b.dueDate ? 1 : -1);
 const monthsBefore = (month, count) => monthOf(addMonths(`${month}-01`, -count) ?? '0000-00');
 

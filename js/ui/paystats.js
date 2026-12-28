@@ -1,7 +1,7 @@
 // 지출 통계의 그림과 목록: 달마다 막대그래프, 금액이 큰 순서, 납부 대상마다 낸 것.
 
 import { previousPayment } from '../rules/payments.js';
-import { rankSpending, seriesOf } from '../rules/paystats.js';
+import { barParts, rankSpending, seriesOf } from '../rules/paystats.js';
 import { button, h, svg } from './dom.js';
 import { CATEGORY_LABEL, formatAmount, formatDate, formatMoney, formatMonth } from './format.js';
 import { icon } from './icon.js';
@@ -47,16 +47,9 @@ export function bar(part, all, series = null) {
 
 /** 몫을 이어 붙인 가로 막대. rows는 [{ paid, series }]이고 all의 나머지는 비운다. 색은 그래프의 몫과 같다. */
 export function stackBar(rows, all) {
-  let start = 0;
   return svg('svg', { class: 'pay-bar', 'aria-hidden': 'true' },
     svg('rect', { width: '100%', height: '100%', rx: '5', class: 'pay-bar-all' }),
-    rows.filter(({ paid }) => paid > 0).map(({ paid, series }) => {
-      const gap = start > 0 ? 0.8 : 0;
-      const width = (paid / all) * 100;
-      const part = svg('rect', { x: `${start + gap}%`, width: `${Math.max(width - gap, 0.5)}%`, height: '100%', rx: '3', class: `pay-bar-paid ${seriesClass(series)}` });
-      start += width;
-      return part;
-    }));
+    barParts(rows, all).map(({ series, start, width }) => svg('rect', { x: `${start}%`, width: `${width}%`, height: '100%', rx: '3', class: `pay-bar-paid ${seriesClass(series)}` })));
 }
 
 /**

@@ -5,7 +5,7 @@ import { completeItem } from '../js/rules/completion.js';
 import { weekday } from '../js/rules/dates.js';
 import { parseForm } from '../js/rules/form.js';
 import { createItem, validateItem } from '../js/rules/items.js';
-import { boardCounts, filterItems, groupBoard } from '../js/rules/lists.js';
+import { filterItems, groupBoard } from '../js/rules/lists.js';
 
 const payee = { id: 'p', name: '가짜 납부', kindId: null, organization: null, method: null, varies: false, endDate: null, memo: '', sensitive: false };
 const doseDefaults = { doseTimes: { morning: '08:00', noon: '12:30', evening: '19:00', bedtime: '22:00' }, doses: [], payees: [payee], payKinds: [], pensions: [], deposits: [] };
@@ -124,16 +124,4 @@ test('현황판은 지남과 오늘을 먼저 모으고 나머지를 종류별�
     overdue: ['지난 방문'], today: ['오늘 납부', '마지막 날'], visits: ['방문', '먼 방문'], medicines: ['복용 중', '시작 전', '긴 약'], payments: ['납부'],
   });
   assert.equal(laterPayments, 1);
-});
-
-test('현황판의 숫자는 다니는 병원과 복용 중인 약만 센다', () => {
-  const today = '2027-01-10';
-  const visit = (id, clinicId, extra = {}) => ({ ...createItem({ type: 'visit', clinicId, dueDate: '2027-02-01' }, id), ...extra });
-  const medicine = (id, clinicId, startDate, days, extra = {}) => ({ ...createItem({ type: 'medicine', medicineId: id, clinicId, startDate, days }, id), ...extra });
-  assert.deepEqual(boardCounts([
-    visit('1', 'a'), visit('2', 'a'), visit('끝난 방문', 'b', { completedAt: today }),
-    medicine('복용 중', 'c', today, 5), medicine('소진일 지남', 'a', '2027-01-01', 2), medicine('병원 없음', null, '2027-01-01', 90),
-    medicine('시작 전', 'd', '2027-01-11', 5), medicine('끝난 약', 'e', '2027-01-01', 5, { completedAt: today }),
-  ], today), { clinics: 2, medicines: 3 });
-  assert.deepEqual(boardCounts([], today), { clinics: 0, medicines: 0 });
 });

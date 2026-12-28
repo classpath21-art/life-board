@@ -2,7 +2,7 @@
 
 import { BACKUP_REMIND_DAYS, needsBackup } from '../rules/backup.js';
 import { classifyDueDate, remainingPaymentTotal, todayLocal } from '../rules/dates.js';
-import { boardCounts, groupBoard, itemStatus } from '../rules/lists.js';
+import { groupBoard, itemStatus } from '../rules/lists.js';
 import { boardDeposits } from '../rules/pensions.js';
 import { boardCard } from './card.js';
 import { depositCard } from './deposit.js';
@@ -15,11 +15,11 @@ import { storageProblem } from './problem.js';
 import { row } from './row.js';
 
 const FOLDS = [
-  { group: 'visits', type: 'visit', title: '방문 예정', first: '가장 빠른 방문' },
-  { group: 'medicines', type: 'medicine', title: '복용 중인 약', first: '가장 빠른 소진일' },
-  { group: 'payments', type: 'payment', title: '납부 예정', first: '가장 빠른 납부' },
+  { group: 'visits', type: 'visit', title: '방문 예정' },
+  { group: 'medicines', type: 'medicine', title: '복용 중인 약', before: '소진 ' },
+  { group: 'payments', type: 'payment', title: '납부 예정' },
 ];
-const PENSION_FOLD = { group: 'pensions', type: 'pension', title: '입금 예정' };
+const PENSION_FOLD = { group: 'pensions', type: 'pension', title: '연금 입금 예정' };
 
 // 등록한 일정이 없을 때의 첫 사용 안내. 하나라도 등록하면 사라진다.
 function createWelcome(actions) {
@@ -42,8 +42,8 @@ export function createBoard({ load, loadLastBackup, actions }) {
   const opened = new Set();
   const todayDoses = createTodayDoses(actions);
 
-  function createFold({ group, type, title }, members, lines, cards) {
-    const body = h('div', { class: 'fold-body', id: `fold-${group}` }, members.length > 0
+  function createFold({ group, type, title }, members, lines, cards, note = null) {
+    const body = h('div', { class: 'fold-body', id: `fold-${group}` }, note ? h('p', { class: 'hint' }, note) : null, members.length > 0
       ? h('ul', { class: 'cards' }, cards)
       : h('p', { class: 'none' }, '일정이 없습니다.'));
     const toggle = h('button', { type: 'button', class: 'fold-button', 'aria-controls': body.id, onclick: () => setOpen(!opened.has(group)) },
@@ -75,23 +75,25 @@ export function createBoard({ load, loadLastBackup, actions }) {
     const deposits = boardDeposits(result.data, today);
     const isEmpty = items.length + pensions.length === 0;
     const { groups, laterPayments } = groupBoard(items, today);
-    const counts = boardCounts(items, today);
     const cards = (members) => members.map((item) => boardCard(item, result.data, today, actions));
 
-    // 접혀 있어도 보이는 글. 이름은 넣지 않는다.
-    function foldLines({ group, first }) {
+    // 접혀 있어도 보이는 글. 짧게 가장 빠른 날짜와 이번 달에 남은 납부액만 쓴다. 이름은 넣지 않는다.
+    function foldLines({ group, before = '' }) {
       const [next] = groups[group];
-      const line = (text, soon = false) => h('span', { class: `fold-line${soon ? ' soon' : ''}` }, text);
-      const notStarted = groups.medicines.filter((item) => itemStatus(item, today) === 'planned').length;
+      const left = group === 'payments' ? remainingPaymentTotal(items, today) : 0;
       return [
-        group === 'visits' ? line(`다니는 병원 ${counts.clinics}곳`) : null,
-        group === 'medicines' ? line(`지금 먹는 약 ${counts.medicines}종`) : null,
-        next ? line([`${first} `, h('span', { class: 'keep' }, `${formatShortDate(next.dueDate, today)} · ${formatRelative(next.dueDate, today)}`)],
-          classifyDueDate(next.dueDate, today) === 'within7') : null,
-        group === 'medicines' && notStarted > 0 ? line(`아직 시작하지 않은 약 ${notStarted}건 포함`) : null,
-        group === 'payments' ? line(`이번 달 남은 납부액 ${formatMoney(remainingPaymentTotal(items, today))}`) : null,
-        group === 'payments' && laterPayments > 0 ? line(`납부기한이 30일보다 뒤인 ${laterPayments}건은 일정에서 볼 수 있습니다.`) : null,
+        next ? h('span', { class: `fold-line${classifyDueDate(next.dueDate, today) === 'within7' ? ' soon' : ''}` },
+          `${before}${formatShortDate(next.dueDate, today)} · ${formatRelative(next.dueDate, today)}`) : null,
+        left > 0 ? h('span', { class: 'fold-line' }, '이번 달 ', h('span', { class: 'keep' }, formatMoney(left))) : null,
       ];
+    }
+
+    // 펼쳤을 때 카드 위에 나오는 설명.
+    function foldNote(group) {
+      const notStarted = groups.medicines.filter((item) => itemStatus(item, today) === 'planned').length;
+      if (group === 'medicines' && notStarted > 0) return `아직 시작하지 않은 약 ${notStarted}건 포함`;
+      if (group === 'payments' && laterPayments > 0) return `납부기한이 30일보다 뒤인 ${laterPayments}건은 일정에서 볼 수 있습니다.`;
+      return null;
     }
 
     const lastBackup = loadLastBackup();
@@ -115,7 +117,7 @@ export function createBoard({ load, loadLastBackup, actions }) {
     // 연금마다 다음 입금 하나씩 보여준다.
     function pensionFold() {
       const [next] = deposits.planned;
-      const line = next ? h('span', { class: 'fold-line' }, '가장 빠른 입금 ', h('span', { class: 'keep' }, `${formatShortDate(next.date, today)} · ${formatRelative(next.date, today)}`)) : null;
+      const line = next ? h('span', { class: 'fold-line' }, `${formatShortDate(next.date, today)} · ${formatRelative(next.date, today)}`) : null;
       return createFold(PENSION_FOLD, deposits.planned, line, deposits.planned.map((entry) => depositCard(entry, today, actions)));
     }
 
@@ -129,7 +131,7 @@ export function createBoard({ load, loadLastBackup, actions }) {
       ]),
       ...(isEmpty ? [] : [h('section', { class: 'board-next' },
         h('h2', { class: 'section-title' }, '다가오는 일정'),
-        h('div', { class: 'sheet' }, FOLDS.map((fold) => createFold(fold, groups[fold.group], foldLines(fold), cards(groups[fold.group]))),
+        h('div', { class: 'sheet' }, FOLDS.map((fold) => createFold(fold, groups[fold.group], foldLines(fold), cards(groups[fold.group]), foldNote(fold.group))),
           pensions.length > 0 ? pensionFold() : null))]));
   }
 

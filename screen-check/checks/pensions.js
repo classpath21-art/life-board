@@ -41,7 +41,7 @@ export default async function check(open) {
   await empty.has('입금 예정 350,000원');
   await empty.hasNot('연금마다');
   await empty.menu('현황판');
-  await empty.has('입금 예정 1건');
+  await empty.has('연금 입금 예정 1건');
   await empty.has('오늘 확인할 일이 없습니다.');
 
   const app = await open({ data: sampleData((data) => {
