@@ -95,7 +95,12 @@ export function yearChart(months, { split = null, picked: start = null, onPick =
     value.setAttribute('x', `${(index * 100) / 12 + { start: 1.4, middle: 4.15, end: 6.9 }[anchor]}%`);
     value.setAttribute('y', base - ((paid + left) / max) * PLOT.height - 8);
     value.setAttribute('text-anchor', anchor);
-    value.textContent = formatMoney(paid + left);
+    // 글자가 옆 달의 더 높은 막대와 겹치면 쓰지 않는다. 같은 금액이 바로 아래에 있다.
+    const text = formatMoney(paid + left);
+    const wide = text.length > 8 ? 1 : 0;
+    const [before, after] = { start: [0, 2 + wide], middle: [1 + wide, 1 + wide], end: [2 + wide, 0] }[anchor];
+    const tallest = Math.max(...months.slice(Math.max(index - before, 0), index + after + 1).map((month) => month.paid + month.left));
+    value.textContent = ((tallest - paid - left) / max) * PLOT.height > 6 ? '' : text;
   }
 
   function partLine(part, { paid, left, count, missing }, slot) {
@@ -228,6 +233,28 @@ export function rankSection(data, period, today, view, { onOpen, onFill, onMode 
   }
 
   return draw() ? element : null;
+}
+
+const YEARS_SHORT = 3; // 처음에 보여주는 해의 수
+
+/**
+ * 해마다의 목록. entries는 가까운 해부터이고, 처음에는 보는 해(year)를 넣어 이어진 셋만 보여준다. rowOf(entry)는 해 하나의 줄이다.
+ * view는 { all }이고 화면을 다시 그려도 남는다. draw는 줄을 다시 그린다.
+ */
+export function yearSection(entries, year, view, rowOf) {
+  const element = h('section', { class: 'group', 'aria-label': '해마다' });
+  function draw() {
+    const start = Math.max(0, Math.min(entries.findIndex((entry) => entry.year === year), entries.length - YEARS_SHORT));
+    const shown = view.all ? entries : entries.slice(start, start + YEARS_SHORT);
+    element.replaceChildren(h('h2', { class: 'section-title' }, '해마다'), h('div', { class: 'sheet' }, shown.map(rowOf)),
+      ...(entries.length > YEARS_SHORT ? [button(view.all ? `${YEARS_SHORT}개만 보기` : `모두 보기 (${entries.length}개)`, () => {
+        view.all = !view.all;
+        draw();
+        element.querySelector('.rank-more').focus();
+      }, { class: 'rank-more' })] : []));
+  }
+  draw();
+  return { element, draw };
 }
 
 // 가장 최근에 낸 금액이 그 앞에 낸 것과 얼마나 다른지.

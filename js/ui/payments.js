@@ -13,7 +13,7 @@ import { METHOD_LABEL, formatAmount, formatDate, formatMoney, formatRelative, fo
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
 import { changeLine, monthBelow, pairBars } from './pay-compare.js';
-import { amountText, bar, formatPeriod, rankSection, yearChart } from './paystats.js';
+import { amountText, bar, formatPeriod, rankSection, yearChart, yearSection } from './paystats.js';
 import { storageProblem } from './problem.js';
 
 const GROUPS = [['check', '확인 필요'], ['planned', '납부 예정'], ['done', '납부 완료'], ['skipped', '건너뜀']];
@@ -59,6 +59,7 @@ export function createPayments({ load, actions }) {
   let rankView = { by: 'kind', all: false };
   let compareView = { mode: 'none' };
   let yearOpen = false;
+  let yearView = { all: false };
   const element = h('div', { class: 'narrow' });
 
   function move(month) {
@@ -72,7 +73,7 @@ export function createPayments({ load, actions }) {
     element.querySelector('.pay-modes [aria-pressed="true"]').focus();
   }
 
-  // 첫 번째는 합계이고 나머지는 그 아래에 보여줄 것이다. 연별도 같다.
+  // 첫 번째는 합계이고 나머지는 납부 대상 관리 버튼 아래에 보여줄 것이다. 연별은 두 번째인 해마다까지 버튼 위에 둔다.
   function monthContent(data, month, today) {
     const current = monthOf(today);
     const { groups, visits, paid, left, missing, earlier, earlierTotal } = monthPayments(data.items, month, today);
@@ -129,29 +130,32 @@ export function createPayments({ load, actions }) {
   }
 
   // 해마다의 합계. 보는 해는 지난해와 견주고, 다른 해를 누르면 그 해로 간다.
-  function yearList(data, year, today, redraw) {
+  function yearList(data, year, today) {
     const totals = yearTotals(data.items);
     // 보는 해에 아직 낸 것이 없어도 견줄 수 있게 넣는다.
     const years = totals.some((entry) => entry.year === year) ? totals
       : [...totals, { year, paid: 0, paidMonths: 0, average: 0 }].sort((a, b) => (a.year < b.year ? 1 : -1));
     const max = Math.max(...years.map(({ paid }) => paid), 1);
-    return [
-      h('h2', { class: 'section-title' }, '해마다'),
-      h('div', { class: 'sheet' }, years.map((entry) => {
-        const text = [
-          h('span', { class: 'pay-line' }, h('strong', {}, `${Number(entry.year)}년`), h('strong', { class: 'pay-amount' }, formatMoney(entry.paid))),
-          bar(entry.paid, max),
-          h('span', { class: 'row-note' }, entry.paidMonths > 0 ? `월평균 ${formatMoney(entry.average)} · 지출한 ${entry.paidMonths}개월` : '아직 낸 것이 없음')];
-        if (entry.year === year) return h('div', { class: 'sheet-body year-shown' }, text, h('span', { class: 'row-note' }, '지금 보는 해'), h('div', { class: 'year-compare' }, yearComparison(data, year, today, redraw)));
-        const change = yearCompare(data, entry.year, today, rankView.by);
-        return button([
-          h('span', { class: 'row-text' }, text, change && change.state !== 'none' ? changeLine(change, `${Number(change.before)}년`, 'span') : null),
-          icon('next', 'row-mark')], () => {
-          move(`${entry.year}-${(shown ?? monthOf(todayLocal())).slice(5)}`);
-          window.scrollTo(0, 0);
-          element.querySelector('h1').focus({ preventScroll: true });
-        }, { class: 'row' });
-      }))];
+    const list = yearSection(years, year, yearView, (entry) => {
+      const redraw = () => {
+        list.draw();
+        list.element.querySelector('.year-toggle').focus();
+      };
+      const text = [
+        h('span', { class: 'pay-line' }, h('strong', {}, `${Number(entry.year)}년`), h('strong', { class: 'pay-amount' }, formatMoney(entry.paid))),
+        bar(entry.paid, max),
+        h('span', { class: 'row-note' }, entry.paidMonths > 0 ? `월평균 ${formatMoney(entry.average)} · 지출한 ${entry.paidMonths}개월` : '아직 낸 것이 없음')];
+      if (entry.year === year) return h('div', { class: 'sheet-body year-shown' }, text, h('span', { class: 'row-note' }, '지금 보는 해'), h('div', { class: 'year-compare' }, yearComparison(data, year, today, redraw)));
+      const change = yearCompare(data, entry.year, today, rankView.by);
+      return button([
+        h('span', { class: 'row-text' }, text, change && change.state !== 'none' ? changeLine(change, `${Number(change.before)}년`, 'span') : null),
+        icon('next', 'row-mark')], () => {
+        move(`${entry.year}-${(shown ?? monthOf(todayLocal())).slice(5)}`);
+        window.scrollTo(0, 0);
+        element.querySelector('h1').focus({ preventScroll: true });
+      }, { class: 'row' });
+    });
+    return list;
   }
 
   function yearContent(data, year, today) {
@@ -166,12 +170,7 @@ export function createPayments({ load, actions }) {
       chart.replaceChildren(...yearChart(split.months, { split, picked, onPick: (index) => { picked = index; }, below: monthBelow(split, today, compareView, { onFill: actions.payees }) }).filter(Boolean));
     }
     if (filled.length > 0) drawChart();
-    const yearGroup = h('section', { class: 'group', 'aria-label': '해마다' });
-    const drawYears = () => yearGroup.replaceChildren(...yearList(data, year, today, () => {
-      drawYears();
-      yearGroup.querySelector('.year-toggle').focus();
-    }));
-    drawYears();
+    const years = yearList(data, year, today);
     return [
       h('section', { class: 'sheet pay-year', 'aria-label': '합계' },
         h('p', {}, year === today.slice(0, 4) ? '올해 지출 금액' : '지출 금액'),
@@ -180,7 +179,8 @@ export function createPayments({ load, actions }) {
         left > 0 ? h('p', {}, `납부할 금액 ${formatMoney(left)}`) : null,
         missingNote(missing),
         filled.length > 0 ? chart : null),
-      rankSection(data, year, today, rankView, { onOpen: (rank) => openRank(year, rank), onFill: actions.payees, onMode: () => { drawChart(); drawYears(); } }),
+      years.element,
+      rankSection(data, year, today, rankView, { onOpen: (rank) => openRank(year, rank), onFill: actions.payees, onMode: () => { drawChart(); years.draw(); } }),
       filled.length > 0 ? h('section', { class: 'group' },
         h('h2', { class: 'section-title' }, '달마다'),
         h('div', { class: 'sheet' }, filled.map((month) => button([
@@ -193,7 +193,6 @@ export function createPayments({ load, actions }) {
           window.scrollTo(0, 0);
           element.querySelector('h1').focus({ preventScroll: true });
         }, { class: 'row' })))) : null,
-      yearGroup,
     ];
   }
 
@@ -221,17 +220,17 @@ export function createPayments({ load, actions }) {
       }, { 'aria-label': name, disabled: target === null });
     };
     const isCurrent = byYear ? year === current.slice(0, 4) : month === current;
-    const [summary, ...details] = byYear ? yearContent(result.data, year, today) : monthContent(result.data, month, today);
+    const details = byYear ? yearContent(result.data, year, today) : monthContent(result.data, month, today);
     element.replaceChildren(...header,
       h('div', { class: 'month-steps' }, step(-1, [icon('next', 'back'), '이전']), h('h2', { role: 'status' }, formatPeriod(byYear ? year : month)), step(1, ['다음', icon('next')])),
       ...[
         isCurrent ? null : button(byYear ? '올해로' : '이번 달로', () => move(current), { class: 'month-now' }),
-        summary,
+        ...details.splice(0, byYear ? 2 : 1),
         button('납부 대상 관리', actions.payees, { class: 'month-now' }),
         ...details,
         h('p', { class: 'hint' }, '납부는 납부기한이 있는 달로, 병원비는 다녀온 달로 셉니다.'),
       ].filter(Boolean));
   }
 
-  return { element, refresh, reset() { shown = null; byYear = false; rankView = { by: 'kind', all: false }; compareView = { mode: 'none' }; yearOpen = false; } };
+  return { element, refresh, reset() { shown = null; byYear = false; rankView = { by: 'kind', all: false }; compareView = { mode: 'none' }; yearOpen = false; yearView = { all: false }; } };
 }

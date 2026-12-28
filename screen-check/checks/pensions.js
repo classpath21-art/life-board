@@ -46,7 +46,7 @@ export default async function check(open) {
 
   const app = await open({ data: sampleData((data) => {
     data.pensions.push(pension('late', '늦은 연금', { startDate: '2025-11-24', guaranteeYears: 10, startMonth: '2025-11', payDay: 24, amount: 200000 }), pension('hidden', '비밀 연금', { payDay: 24, startMonth: '2026-12', sensitive: true }));
-    data.deposits.push(deposit('late', '2025-11', 180000), deposit('late', '2025-12', 180000));
+    data.deposits.push(deposit('late', '2023-11', 170000), deposit('late', '2024-11', 170000), deposit('late', '2025-11', 180000), deposit('late', '2025-12', 180000));
     for (let month = 1; month <= 11; month += 1) data.deposits.push(deposit('late', `2026-${String(month).padStart(2, '0')}`, 190000));
   }) });
   const { page, dialog, button } = app;
@@ -107,6 +107,17 @@ export default async function check(open) {
   const colorOf = (area) => page.locator(`${area} .series-name`, { hasText: '늦은 연금' }).getAttribute('class');
   assert.equal(await colorOf('.pay-chart-detail'), await colorOf('.pension-line'));
   await app.look('7-year');
+  // 해마다는 관리 버튼 위에 있고, 처음에는 세 해만 보여준다.
+  const years = page.locator('section[aria-label="해마다"]');
+  assert.ok((await years.boundingBox()).y < (await button('연금 관리').boundingBox()).y);
+  assert.equal(await colorOf('.pay-chart-detail'), 'series-name series-1');
+  assert.equal(await years.locator('.year-shown .series-1').count(), 1);
+  const [now, other] = [await years.locator('.year-shown > .pay-bar').boundingBox(), await years.locator('button .pay-bar').first().boundingBox()];
+  assert.ok(Math.abs(now.width - other.width) < 1, `막대의 너비가 다릅니다: ${now.width}, ${other.width}`);
+  assert.equal(await button(/^2023년/).count(), 0);
+  await button('모두 보기 (4개)').click();
+  await button(/^2023년/).waitFor();
+  await button('3개만 보기').click();
   await button(/^2025년/).click();
   await app.has('360,000원');
 
@@ -127,7 +138,7 @@ export default async function check(open) {
   await button('늦은 연금 수정').click();
   await app.look('9-edit');
   await button('삭제').click();
-  await app.toasted('입금 기록 14건');
+  await app.toasted('입금 기록 16건');
   await button('수정 저장').click();
   assert.equal((await app.stored()).pensions.find(({ id }) => id === 'late').startMonth, '2025-11');
   await button('예시 연금보험 수정').click();

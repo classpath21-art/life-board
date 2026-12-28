@@ -26,6 +26,12 @@ export default async function check(open) {
   await app.look('2-year');
 
   // 달 비교. 다른 달을 골라도 비교가 남고, 해를 넘겨 견준다.
+  // 옆 달의 높은 막대와 겹치는 금액은 막대 위에 쓰지 않는다.
+  const value = page.locator('.pay-chart-value');
+  await pickMonth(4);
+  assert.equal(await value.textContent(), '');
+  await pickMonth(3);
+  assert.notEqual(await value.textContent(), '');
   await pickMonth(11);
   await app.has('10월보다', compare);
   await button('이전 달').click();
@@ -45,6 +51,11 @@ export default async function check(open) {
   await button('종류마다 비교').click();
   await app.has('2025년 175,000원', years);
   await app.look('4-years');
+  // 해마다는 관리 버튼 위에 있고, 보는 해의 막대도 다른 해와 너비가 같다.
+  const placeOf = async (target) => target.boundingBox();
+  assert.ok((await placeOf(years)).y < (await placeOf(button('납부 대상 관리'))).y);
+  const [now, other] = [await placeOf(years.locator('.year-shown > .pay-bar')), await placeOf(years.locator('button .pay-bar').first())];
+  assert.ok(Math.abs(now.width - other.width) < 1, `막대의 너비가 다릅니다: ${now.width}, ${other.width}`);
 
   await openRank('관리비');
   assert.equal(await app.title(), '관리비');
