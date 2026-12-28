@@ -3,9 +3,9 @@
 import { previousPayment } from '../rules/payments.js';
 import { barParts, rankSpending, seriesOf } from '../rules/paystats.js';
 import { button, h, svg } from './dom.js';
-import { createFoldState } from './fold.js';
+import { createFoldState, foldLine, foldText } from './fold.js';
 import { CATEGORY_LABEL, formatAmount, formatDate, formatMoney, formatMonth } from './format.js';
-import { icon } from './icon.js';
+import { icon, iconBadge } from './icon.js';
 
 const PLOT = { top: 28, height: 132 };
 export const categoryName = (category) => CATEGORY_LABEL[category] ?? '종류를 고르지 않은 납부';
@@ -292,6 +292,24 @@ function changeText(items, latest) {
   const change = latest.amount - before.amount;
   if (change === 0) return '가장 최근 금액은 그 앞에 낸 것과 같습니다.';
   return `가장 최근 금액은 그 앞에 낸 것보다 ${formatMoney(Math.abs(change))} ${change > 0 ? '많습니다' : '적습니다'}.`;
+}
+
+/**
+ * 접어 두는 달마다의 금액. 가까운 달부터이고 누르면 그 달로 간다. months는 [{ month, paid, left }], state는 createFoldState의 결과다.
+ * rowsOf(달)은 색마다의 [{ series, paid }]이고, 막대의 길이는 그 해의 가장 많은 달과 견준 것이다. 보여줄 달이 없으면 null이다.
+ */
+export function monthList(state, months, { tone, leftName, rowsOf, onOpen }) {
+  const filled = months.filter(({ paid, left }) => paid + left > 0).reverse();
+  if (filled.length === 0) return null;
+  const most = Math.max(...filled.map(({ paid, left }) => paid + left));
+  return h('div', { class: 'group sheet' }, state.fold('months',
+    [iconBadge('calendar', tone), foldText('달마다', foldLine(`기록이 있는 ${filled.length}개월의 금액`))],
+    h('div', { class: 'fold-box' }, filled.map((month) => button([
+      h('span', { class: 'row-text' },
+        h('span', { class: 'pay-line' }, h('strong', {}, `${Number(month.month.slice(5))}월`), h('strong', { class: 'pay-amount' }, formatMoney(month.paid))),
+        stackBar(rowsOf(month), most),
+        month.left > 0 ? h('span', { class: 'row-note' }, `${leftName} ${formatMoney(month.left)}`) : null),
+      icon('next', 'row-mark')], () => onOpen(month.month), { class: 'row' }))), { level: 'h2' }));
 }
 
 /** 누르면 낸 것을 하나씩 펼치는 줄. 화면을 다시 그려도 펼친 것이 남도록 화면마다 한 번 만든다. */

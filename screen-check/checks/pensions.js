@@ -115,6 +115,19 @@ export default async function check(open) {
   assert.equal(await years.locator('.year-shown .series-1').count(), 1);
   const [now, other] = [await years.locator('.year-shown > .pay-bar').boundingBox(), await years.locator('button .pay-bar').first().boundingBox()];
   assert.ok(Math.abs(now.width - other.width) < 1, `막대의 너비가 다릅니다: ${now.width}, ${other.width}`);
+  // 달마다는 접혀 있고, 펼치면 달마다 받은 금액을 그래프와 같은 색으로 보여준다. 누르면 그 달로 간다.
+  const months = button(/^달마다/);
+  assert.equal(await months.getAttribute('aria-expanded'), 'false');
+  await months.click();
+  const december = button(/^12월 200,000원/);
+  await app.has('입금 예정 111,000원', december);
+  assert.equal(await december.locator('.series-1').count(), 1);
+  await app.look('7-months');
+  await december.click();
+  await app.has('2026년 12월');
+  await button('연별').click();
+  await months.click();
+  await page.evaluate(() => window.scrollTo(0, 0));
   assert.equal(await button(/^2023년/).count(), 0);
   await app.has('월평균 190,833원 · 받은 12개월 지금 보는 해 2025년 1~11월보다', years);
   await button('모두 보기 (4개)').click();

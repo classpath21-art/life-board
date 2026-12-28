@@ -5,10 +5,11 @@ import { guaranteePeriod, monthDeposits, nextPendingMonth, payDate, remainingCou
 import { createCatalogList } from './catalog.js';
 import { changeMark, changeText, depositAmount, depositTag, movedText, pensionTitle, portion } from './deposit.js';
 import { button, h, labeled } from './dom.js';
+import { createFoldState } from './fold.js';
 import { HOLIDAY_RULE_LABEL, PENSION_KIND_LABEL, formatDate, formatFullDate, formatGuarantee, formatMoney, formatMonth, formatPensionCycle, formatShortDate } from './format.js';
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
-import { bar, formatPeriod, seriesClass, stackBar, yearChart, yearRow, yearSection, withYear } from './paystats.js';
+import { bar, formatPeriod, monthList, seriesClass, stackBar, yearChart, yearRow, yearSection, withYear } from './paystats.js';
 import { storageProblem } from './problem.js';
 
 const monthOf = (date) => date.slice(0, 7);
@@ -64,6 +65,7 @@ export function createPensions({ load, actions }) {
   let shown = null; // 보고 있는 달. null이면 이번 달이다. 연별은 이 달의 해를 보여준다.
   let mode = 'month';
   let yearView = { all: false };
+  const monthFold = createFoldState();
   const element = h('div', { class: 'narrow pensions' });
 
   function move(month) {
@@ -124,6 +126,10 @@ export function createPensions({ load, actions }) {
         })) : null),
       yearSection(totals, year, yearView, rowOf).element,
       rows.length > 0 ? pensionRows(rows, paid, ({ pension }) => PENSION_KIND_LABEL[pension.kind]) : null,
+      monthList(monthFold, months, {
+        tone: 'pension', leftName: '입금 예정', rowsOf: (month) => month.parts.map((part, index) => ({ series: parts[index].series, paid: part.paid })),
+        onOpen: (month) => openAt(month, 'month'),
+      }),
       h('p', { class: 'hint' }, MONTH_HINT),
     ];
   }
@@ -171,7 +177,7 @@ export function createPensions({ load, actions }) {
     ].filter(Boolean));
   }
 
-  return { element, refresh, reset() { shown = null; mode = 'month'; yearView = { all: false }; } };
+  return { element, refresh, reset() { shown = null; mode = 'month'; monthFold.reset(); yearView = { all: false }; } };
 }
 
 function pensionCard(pension, data, today, actions) {
