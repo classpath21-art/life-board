@@ -38,7 +38,13 @@ export default async function check(open) {
   assert.equal((await item(paid.nextId)).dueDate, '2027-01-28');
 
   // 이름을 숨긴 병원은 종류만 보인다.
+  // 이번 달에는 다음 달 일정 대신 다음 날짜만 나온다.
+  await app.has('방문 예정 이번 달 더 없음 · 다음 1월 8일');
+  await button('모두').click();
   await button(/^방문 예정 1건/).click();
+  await app.has('2027년 1월');
+  assert.equal((await app.main.innerText()).includes('[object'), false);
+  await app.look('4-all');
   await app.has('이름 숨김');
   assert.ok(!(await app.main.innerHTML()).includes('비밀 의원'));
 
