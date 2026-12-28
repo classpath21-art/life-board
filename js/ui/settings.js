@@ -4,6 +4,7 @@ import { todayLocal } from '../rules/dates.js';
 import { button, h } from './dom.js';
 import { formatShortDate } from './format.js';
 import { iconBadge } from './icon.js';
+import { lockLabel } from './lock-setting.js';
 import { storageProblem } from './problem.js';
 import { row } from './row.js';
 import { themeLabel } from './theme.js';
@@ -12,9 +13,9 @@ import { voiceLabel } from './voice-setting.js';
 const section = (title, ...rows) => h('section', {}, h('h2', { class: 'section-title' }, title), h('div', { class: 'sheet' }, rows));
 const tool = (iconName, tone, title, note, onclick) => button([iconBadge(iconName, tone), h('strong', {}, title), h('span', { class: 'row-note' }, note)], onclick, { class: 'tool' });
 
-export function createSettings({ load, loadLastBackup, loadTheme, loadDirectVoice, actions }) {
+export function createSettings({ load, loadLastBackup, loadTheme, loadDirectVoice, loadLock, actions }) {
   const status = h('div');
-  const [clinicNote, medicineNote, payeeNote, pensionNote, themeNote, voiceNote, backupNote] = Array.from({ length: 7 }, () => h('span'));
+  const [clinicNote, medicineNote, payeeNote, pensionNote, themeNote, voiceNote, backupNote, lockNote] = Array.from({ length: 8 }, () => h('span'));
 
   const element = h('div', { class: 'narrow' },
     h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, '전체')),
@@ -33,6 +34,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadDirectVoic
         row('clock', 'noon', '복용 시간 정하기', '아침, 점심, 저녁, 자기 전', actions.doseTimes),
         row('noon', 'morning', '화면 밝기', themeNote, actions.theme),
         row('mic', 'evening', '말로 등록', voiceNote, actions.voice),
+        row('lock', 'medicine', '앱 잠금', lockNote, actions.lock),
         row('info', 'visit', '알아 두세요', '저장되는 곳, 알림', actions.about))));
 
   function refresh() {
@@ -46,6 +48,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadDirectVoic
     pensionNote.textContent = result.ok ? `${result.data.pensions.length}개 · 회사, 개시일, 보증 기간` : '회사, 개시일, 보증 기간';
     themeNote.textContent = themeLabel(loadTheme().mode);
     voiceNote.textContent = voiceLabel(loadDirectVoice());
+    lockNote.textContent = lockLabel(loadLock());
     backupNote.textContent = date ? formatShortDate(date, todayLocal()) : '아직 안 함';
   }
 

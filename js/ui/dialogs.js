@@ -12,6 +12,7 @@ import { DUE_LABEL, MEDICINE_COST_HINT, TYPE_LABEL, formatAmount, formatDate, fo
 import { createClinicForm } from './clinic-form.js';
 import { createField, dateInput, moneyInput, showErrors, textInput, timeInput } from './field.js';
 import { icon } from './icon.js';
+import { untilOpen } from './lock.js';
 import { createMedicineForm } from './medicine-form.js';
 import { createPayKindForm, createPayeeForm } from './payee-form.js';
 import { createPeriod, medicinePreview } from './period.js';
@@ -20,7 +21,8 @@ import { photoCanvas } from './photo.js';
 let opened = 0; // 창 위에 창을 열 수 있어 제목의 id를 다르게 한다.
 
 /** 창을 연다. build(close)가 내용을 만들고, close(답)으로 닫는다. */
-export function open(title, build) {
+export async function open(title, build) {
+  await untilOpen();
   return new Promise((resolve) => {
     let answer = null;
     const close = (value) => { answer = value; dialog.close(); };
@@ -29,7 +31,16 @@ export function open(title, build) {
     const dialog = h('dialog', { 'aria-labelledby': titleId },
       h('h2', { id: titleId }, title), build(close));
     // 뒤로 가기나 Esc로 닫으면 답은 null이다.
-    dialog.addEventListener('close', () => { dialog.remove(); resolve(answer); });
+    dialog.addEventListener('close', () => {
+      // 잠긴 화면에서 누른 뒤로 가기가 아래에 있는 이 창까지 닫으면, 쓰던 내용이 남도록 열린 뒤 다시 띄운다.
+      const waiting = answer === null && untilOpen();
+      if (waiting) {
+        waiting.then(() => dialog.showModal());
+        return;
+      }
+      dialog.remove();
+      resolve(answer);
+    });
     document.body.append(dialog);
     dialog.showModal();
   });
@@ -263,6 +274,37 @@ export function confirmDirectVoice() {
   ], '동의하고 사용', { danger: false });
 }
 
+/** 앱 잠금을 켜기 전에 한계를 알리고 백업을 권한다. */
+export function confirmLock({ lastBackup, onBackup }) {
+  const last = h('p');
+  const showLast = (date) => last.replaceChildren(...labeled('마지막 백업', date ? formatAgo(date) : '없음'));
+  showLast(lastBackup);
+  return confirm('앱 잠금을 켤까요?', [
+    '숫자 6자리를 정하고, 숫자를 잊었을 때 쓸 복구 번호를 받습니다. 종이와 펜을 준비해 주세요.',
+    '화면을 가리는 잠금입니다. 기록과 백업 파일을 암호로 바꾸지는 않습니다.',
+    '숫자, 지문, 복구 번호를 모두 쓸 수 없으면 기록을 지우고 백업 파일로 되살려야 합니다. 먼저 백업해 두면 안전합니다.',
+    last,
+    backupFirst(onBackup, () => showLast(todayLocal())),
+  ], '숫자 정하기', { danger: false });
+}
+
+/** 지문을 켜면 밖으로 나갈 수 있는 것을 알리고 동의를 받는다. */
+export function confirmFinger() {
+  return confirm('지문으로 열기를 켤까요?', [
+    '지문은 휴대폰이 확인합니다. 지문, 숫자, 기록은 이 앱이 밖으로 보내지 않습니다.',
+    '대신 휴대폰의 비밀번호 관리에 이 앱을 여는 "열쇠"(패스키)가 하나 생깁니다. 이 열쇠는 구글이나 삼성 계정에 저장되어 같은 계정을 쓰는 다른 기기로 옮겨질 수 있습니다.',
+    '지문 창에서 휴대폰의 화면 잠금 번호로 대신 열 수 있으면, 그 번호를 아는 사람도 이 앱을 열 수 있습니다.',
+    '언제든 여기에서 끌 수 있습니다. 남은 열쇠는 휴대폰의 비밀번호 관리에서 "하루챙김"을 찾아 지웁니다.',
+  ], '동의하고 켜기', { danger: false });
+}
+
+export function confirmUnlock(hasFinger) {
+  return confirm('앱 잠금을 끌까요?', [
+    '앱을 여는 사람은 누구나 내용을 볼 수 있습니다. 기록은 그대로 남습니다.',
+    hasFinger ? '지문으로 열기도 꺼집니다. 남은 열쇠는 휴대폰의 비밀번호 관리에서 "하루챙김"을 찾아 지울 수 있습니다.' : null,
+  ].filter(Boolean), '끄기', { danger: false });
+}
+
 /** folderName은 고른 백업 폴더의 이름이고, 고르지 않았으면 null이다. 브라우저가 알려 주지 않아 전체 경로는 보여줄 수 없다. */
 export function confirmBackup({ folderName, fileName }) {
   return confirm('백업 파일을 저장할까요?', [
@@ -344,6 +386,7 @@ export function confirmClear({ current, lastBackup, onBackup }) {
   showLast(lastBackup);
   return confirm('모두 지우기 전에 확인해 주세요', [
     h('p', {}, labeled('지워지는 것', current ? countText(countData(current)) : '저장된 모든 내용(읽을 수 없어 수는 알 수 없습니다)')),
+    h('p', {}, '앱 잠금을 켰으면 잠금도 함께 꺼집니다.'),
     h('p', {}, labeled('남는 것', '내려받은 백업 파일')),
     last,
     h('p', { class: 'warning' }, '주의: 지운 뒤에는 되돌릴 수 없습니다.'),

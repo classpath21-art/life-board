@@ -34,9 +34,12 @@ import { downloadText } from './ui/download.js';
 import { createHelp } from './ui/help.js';
 import { createFlow } from './ui/flow.js';
 import { createForm } from './ui/form.js';
-import { SLOT_LABEL, formatDate } from './ui/format.js';
+import { SLOT_LABEL, formatDate, formatFullDate } from './ui/format.js';
 import { icon } from './ui/icon.js';
 import { createList } from './ui/list.js';
+import { createLock } from './ui/lock.js';
+import { createLockKeys } from './ui/lock-keys.js';
+import { createLockPage } from './ui/lock-setting.js';
 import { createMedicineForm } from './ui/medicine-form.js';
 import { createMedicineList } from './ui/medicines.js';
 import { createPayKindForm, createPayeeForm } from './ui/payee-form.js';
@@ -244,6 +247,17 @@ function cancelDeposit(record) {
   });
 }
 
+// 저장한 것과 쓰던 내용을 모두 지운다. 앱 잠금도 꺼진다.
+async function eraseAll() {
+  const result = store.clearAll();
+  if (!result.ok) return result;
+  await folderStore.save(null);
+  backupFolder = null;
+  addForm = null;
+  pastForm = null;
+  return result;
+}
+
 const actions = {
   /** 그 달의 입금을 확인하거나, 이미 확인했으면 고친다. */
   async openDeposit(pensionId, month) {
@@ -342,6 +356,9 @@ const actions = {
   voice: () => navigate('voice'),
   backup: () => navigate('backup'),
   about: () => navigate('about'),
+  lock: () => navigate('lock'),
+  saveBackup: saveBackupFile,
+  notify: (message) => afterChange(message),
   payCategory: (period, category) => navigate('payCategory', { period, category }),
   payTrend: (period, kindId) => navigate('payTrend', { period, kindId }),
   payments() {
@@ -421,22 +438,16 @@ const actions = {
   async clearAll() {
     const shown = store.load();
     if (!await confirmClear({ current: shown.ok ? shown.data : null, lastBackup: store.loadLastBackup(), onBackup: saveBackupFile })) return;
-    const result = store.clearAll();
-    if (!result.ok) {
-      reportFailure(result);
-      return;
-    }
-    await folderStore.save(null);
-    backupFolder = null;
-    addForm = null;
-    afterChange('모든 일정을 삭제했습니다.');
+    const result = await eraseAll();
+    if (result.ok) afterChange('모든 일정을 삭제했습니다.');
+    else reportFailure(result);
   },
 };
 
-const context = { load: store.load, loadLastBackup: store.loadLastBackup, getKeepState: keeper.state, getBackupFolder: () => backupFolder, loadTheme: store.loadTheme, loadDirectVoice: store.loadDirectVoice, actions };
+const context = { load: store.load, loadLastBackup: store.loadLastBackup, getKeepState: keeper.state, getBackupFolder: () => backupFolder, loadTheme: store.loadTheme, loadDirectVoice: store.loadDirectVoice, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
-  theme: createThemePage(context), voice: createVoicePage(context), backup: createBackupPage(context), about: createAboutPage(context), help: createHelp(context),
+  theme: createThemePage(context), voice: createVoicePage(context), backup: createBackupPage(context), about: createAboutPage(context), lock: createLockPage(context), help: createHelp(context),
   clinics: createClinicList(context), medicines: createMedicineList(context), doses: createDoseHistory(context),
   payees: createPayeeList(context), payKinds: createPayKindList(context), payments: createPayments(context),
   pensions: createPensions(context), pensionList: createPensionList(context),
@@ -664,7 +675,7 @@ const ADD_BUTTON = {
 
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
-  theme: 'settings', voice: 'settings', backup: 'settings', about: 'settings', help: 'settings',
+  theme: 'settings', voice: 'settings', backup: 'settings', about: 'settings', lock: 'settings', help: 'settings',
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'settings', add: 'board', pension: 'pensions', pensionList: 'pensions', pastDeposits: 'pensions', flow: 'list', payCategory: 'payments', payTrend: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };
@@ -724,14 +735,38 @@ for (const element of navButtons) {
 }
 window.addEventListener('popstate', (event) => show(event.state?.name ?? 'board', event.state?.id));
 
+const lock = createLock({
+  ...context,
+  backupInfo() {
+    const date = store.loadLastBackup();
+    return { place: backupFolder ? `${backupFolder.name} 폴더` : '다운로드 폴더', last: date && formatFullDate(date) };
+  },
+  /** 잠긴 화면의 초기화. 열려 있던 창과 화면을 닫고 백업 파일을 고를 수 있는 화면으로 간다. */
+  async onReset() {
+    const result = await eraseAll();
+    if (!result.ok) return result;
+    for (const dialog of document.querySelectorAll('dialog:not(.lock)')) dialog.close();
+    navigate('backup', null, true);
+    showToast('초기화했습니다. 백업 파일이 있으면 아래의 백업 파일에서 복원을 눌러 되살리세요.', { keep: true });
+    return result;
+  },
+  onOpen: () => { if (!document.querySelector('dialog')) focusHeading(); },
+});
+
 // 앱으로 돌아오거나 자정이 지나거나 약 먹을 때가 되면 날짜와 때를 다시 계산한다. 입력 화면은 다시 그리지 않는다.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) cancelListening();
-  else refresh();
+  if (document.hidden) {
+    cancelListening();
+    lock.leave();
+  } else {
+    lock.back();
+    refresh();
+  }
 });
-window.addEventListener('pageshow', (event) => { if (event.persisted) refresh(); });
+window.addEventListener('pageshow', (event) => { if (event.persisted) { lock.back(); refresh(); } });
 setInterval(() => { if (moment() !== shownMoment) refresh(); }, DAY_CHECK_MS);
 
+lock.start();
 navigate('board', null, true);
 
 // 오프라인 실행. 등록하지 못해도 앱은 그대로 쓸 수 있다.
