@@ -39,6 +39,7 @@ const FILES = [
   './js/rules/words.js',
   './js/storage/store.js',
   './js/ui/bill-paste.js',
+  './js/ui/backup-folder.js',
   './js/ui/board.js',
   './js/ui/card.js',
   './js/ui/catalog.js',

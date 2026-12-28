@@ -15,13 +15,14 @@ import { addPastPayments, removePastPayments } from './rules/pastpayments.js';
 import { previousPayment } from './rules/payments.js';
 import { themeAt } from './rules/theme.js';
 import { particle } from './rules/words.js';
-import { createStore } from './storage/store.js';
+import { createFolderStore, createStore } from './storage/store.js';
+import { pickFolder, saveToFolder } from './ui/backup-folder.js';
 import { createBoard } from './ui/board.js';
 import { createCatalogScreen } from './ui/catalog.js';
 import { createClinicForm } from './ui/clinic-form.js';
 import { createClinicList } from './ui/clinics.js';
 import {
-  askExisting, askFollowUp, askMedicine, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisitCosts, askVisited, confirmBackup, confirmClear, confirmDelete,
+  askBackupFolder, askExisting, askFollowUp, askMedicine, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisitCosts, askVisited, confirmBackup, confirmClear, confirmDelete,
   confirmDeleteEntry, confirmDirectVoice, confirmEarly, confirmRestore, showPhoto,
 } from './ui/dialogs.js';
 import { createDoseTimesScreen } from './ui/dose-times.js';
@@ -50,6 +51,7 @@ const DAY_CHECK_MS = 15000;
 const DOUBLE_TAP_MS = 700;
 
 const store = createStore();
+const folderStore = createFolderStore();
 const container = document.getElementById('view');
 const navButtons = [...document.querySelectorAll('.nav button')];
 
@@ -102,17 +104,35 @@ function afterChange(message, onUndo = null, keep = false) {
   showToast(message, { onUndo, keep });
 }
 
-// 확인을 받고 백업 파일을 저장한다. 그만두면 null.
+// 고른 백업 폴더. 고르지 않았으면 null.
+let backupFolder = null;
+const folderReady = folderStore.load().then((folder) => {
+  backupFolder = folder;
+  if (folder) refresh();
+});
+
+// 확인을 받고 고른 폴더나 다운로드 폴더에 백업 파일을 저장한다. 성공하면 message에 저장한 곳을 담고, 그만두면 null.
 async function saveBackupFile() {
   if (!await confirmBackup()) return null;
   const loaded = store.load();
   if (!loaded.ok) return loaded;
   const now = new Date();
   const today = todayLocal(now);
-  downloadText(backupFileName(today, timeLocal(now)), serializeBackup(loaded.data));
+  const name = backupFileName(today, timeLocal(now));
+  const text = serializeBackup(loaded.data);
+  await folderReady;
+  const folder = backupFolder;
+  let message = '백업 파일을 다운로드 폴더에 내려받습니다.';
+  if (folder && await saveToFolder(folder, name, text)) {
+    message = `${folder.name} 폴더에 저장하고 내용을 확인했습니다.`;
+  } else {
+    downloadText(name, text);
+    if (folder) message = `${folder.name} 폴더에 저장하지 못해 다운로드 폴더에 내려받습니다. 백업과 복원에서 백업 폴더를 다시 골라 주세요.`;
+  }
   const saved = store.saveLastBackup(today);
-  if (saved.ok) refresh();
-  return saved;
+  if (!saved.ok) return saved;
+  refresh();
+  return { ok: true, message };
 }
 
 // 교체한 뒤 다른 변경이 없을 때만 교체 전 데이터로 돌아간다.
@@ -273,8 +293,26 @@ const actions = {
   },
   async exportFile() {
     const result = await saveBackupFile();
-    if (result?.ok) afterChange('백업 파일을 내려받습니다. 다운로드 폴더에서 확인해 주세요.');
+    if (result?.ok) afterChange(result.message, null, true);
     else if (result) reportFailure(result);
+  },
+  async chooseBackupFolder() {
+    await folderReady;
+    const answer = await askBackupFolder(backupFolder);
+    if (!answer) return;
+    const picked = answer === 'pick' ? await pickFolder() : { ok: true, folder: null };
+    if (!picked.ok) {
+      reportFailure(picked);
+      return;
+    }
+    if (answer === 'pick' && !picked.folder) return;
+    const saved = await folderStore.save(picked.folder);
+    if (!saved.ok) {
+      reportFailure(saved);
+      return;
+    }
+    backupFolder = picked.folder;
+    afterChange(backupFolder ? `이제 백업을 ${backupFolder.name} 폴더에 저장합니다.` : '이제 백업을 다운로드 폴더에 저장합니다.');
   },
   /** 파일이 잘못되었으면 오류를 돌려주고 아무것도 바꾸지 않는다. */
   async importFile(file) {
@@ -309,12 +347,14 @@ const actions = {
       reportFailure(result);
       return;
     }
+    await folderStore.save(null);
+    backupFolder = null;
     addForm = null;
     afterChange('모든 일정을 삭제했습니다.');
   },
 };
 
-const context = { load: store.load, loadLastBackup: store.loadLastBackup, loadTheme: store.loadTheme, loadDirectVoice: store.loadDirectVoice, actions };
+const context = { load: store.load, loadLastBackup: store.loadLastBackup, getBackupFolder: () => backupFolder, loadTheme: store.loadTheme, loadDirectVoice: store.loadDirectVoice, actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
   theme: createThemePage(context), voice: createVoicePage(context), backup: createBackupPage(context), about: createAboutPage(context), help: createHelp(context),

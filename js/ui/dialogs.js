@@ -6,6 +6,7 @@ import { buildItem } from '../rules/changes.js';
 import { parseCosts, parseForm } from '../rules/form.js';
 import { hasCost } from '../rules/medical.js';
 import { particle } from '../rules/words.js';
+import { FOLDER_NAME } from './backup-folder.js';
 import { button, h, labeled } from './dom.js';
 import { DUE_LABEL, MEDICINE_COST_HINT, TYPE_LABEL, formatAmount, formatDate, formatFullDate, formatMoney, formatRelative, formatRepeat, formatTime, groupDigits } from './format.js';
 import { createClinicForm } from './clinic-form.js';
@@ -269,6 +270,19 @@ export function confirmBackup() {
   ], '파일 저장', { danger: false });
 }
 
+/** 백업 폴더를 정한다. folder는 지금 고른 폴더나 null이다. 답은 'pick', 'reset', 그만두면 null이다. */
+export function askBackupFolder(folder) {
+  return open('백업 폴더 정하기', (close) => h('div', {},
+    folder ? h('p', {}, labeled('지금 폴더', folder.name)) : null,
+    h('p', {}, '폴더 고르기가 열리면 새 폴더를 만들고 그 폴더를 골라 허용합니다. 이름은 ', h('strong', { lang: 'en' }, FOLDER_NAME), '을 권합니다.'),
+    h('p', {}, '앱은 고른 폴더의 파일만 볼 수 있습니다. 사진이나 문서가 든 폴더 말고 빈 새 폴더를 고르세요.'),
+    h('p', {}, '휴대폰 안의 폴더를 고르세요. 구글 드라이브 같은 클라우드 폴더를 고르면 백업 파일이 인터넷으로 올라갈 수 있습니다.'),
+    h('div', { class: 'form-actions' },
+      button(folder ? '다른 폴더 고르기' : '폴더 고르기', () => close('pick'), { class: 'primary wide' }),
+      folder ? button('다운로드 폴더로 되돌리기', () => close('reset'), { class: 'wide' }) : null,
+      button('취소', () => close(null), { class: 'wide', autofocus: true }))));
+}
+
 const COUNT_LABEL = { items: ['일정', '건'], clinics: ['병원', '곳'], medicines: ['약', '종'], payees: ['납부 대상', '개'], doses: ['복용 기록', '건'] };
 const countText = (counts) => Object.entries(counts).map(([name, count]) => `${COUNT_LABEL[name][0]} ${count}${COUNT_LABEL[name][1]}`).join(', ');
 
@@ -285,7 +299,7 @@ function backupFirst(onBackup, onDone = () => {}) {
     button([icon('save'), h('span', {}, '지금 내용 먼저 백업하기')], async () => {
       const result = await onBackup();
       if (!result) return;
-      note.textContent = result.ok ? '백업 파일을 내려받습니다. 다운로드 폴더에 있는지 확인한 뒤 계속하세요.' : result.error.message;
+      note.textContent = result.ok ? `${result.message} 파일이 있는지 확인한 뒤 계속하세요.` : result.error.message;
       note.hidden = false;
       if (result.ok) onDone();
     }),

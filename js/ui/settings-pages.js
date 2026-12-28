@@ -1,5 +1,6 @@
 // 설정 목록에서 들어가는 화면: 화면 밝기, 말로 등록, 백업과 복원, 알아 두세요.
 
+import { canPickFolder } from './backup-folder.js';
 import { button, h } from './dom.js';
 import { formatFullDate } from './format.js';
 import { storageProblem } from './problem.js';
@@ -28,9 +29,10 @@ export function createVoicePage({ loadDirectVoice, actions }) {
   };
 }
 
-export function createBackupPage({ load, loadLastBackup, actions }) {
+export function createBackupPage({ load, loadLastBackup, getBackupFolder, actions }) {
   const status = h('div');
   const lastBackup = h('span');
+  const folderNote = h('span');
   const exportButton = row('save', 'medicine', '백업 파일 저장', lastBackup, actions.exportFile);
   const fileError = h('p', { class: 'field-error', role: 'alert', hidden: true });
   const picker = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-label': '백업 파일 고르기' });
@@ -54,6 +56,8 @@ export function createBackupPage({ load, loadLastBackup, actions }) {
     status.replaceChildren(...(result.ok ? [] : [storageProblem(result, actions)]));
     status.hidden = result.ok;
     lastBackup.textContent = `마지막 백업: ${date ? formatFullDate(date) : '없음'}`;
+    const folder = getBackupFolder();
+    folderNote.textContent = folder ? `${folder.name} 폴더에 저장합니다` : '정하지 않음 (다운로드 폴더에 저장)';
     exportButton.disabled = !result.ok;
   }
 
@@ -63,6 +67,8 @@ export function createBackupPage({ load, loadLastBackup, actions }) {
       h('div', { class: 'sheet' },
         exportButton,
         row('restore', 'visit', '백업 파일에서 복원', '지금 내용을 파일의 내용으로 모두 바꿉니다', () => picker.click()),
+        // 폴더를 고를 수 없는 브라우저에서는 보이지 않는다.
+        canPickFolder() ? row('folder', 'morning', '백업 폴더', folderNote, actions.chooseBackupFolder) : null,
         picker,
         fileError),
       h('div', { class: 'backup-tips' },
@@ -83,6 +89,7 @@ export function createAboutPage({ load, actions }) {
   }
   return {
     element: page('알아 두세요', actions, sheet(
+      h('p', {}, '하루챙김 (', h('span', { lang: 'en' }, 'Life Board'), ')'),
       state,
       h('p', {}, '일정은 이 기기의 이 브라우저에만 있습니다. 브라우저 데이터를 지우거나 기기를 바꾸면 사라지며, 다른 기기와 맞춰지지 않습니다.'),
       h('p', {}, '백업 파일은 암호화되지 않으니 안전한 곳에 보관해 주세요. 전체 삭제를 해도 내려받은 백업 파일은 지워지지 않습니다.'),
