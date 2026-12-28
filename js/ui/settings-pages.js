@@ -76,7 +76,7 @@ export function createBackupPage({ load, loadLastBackup, getBackupFolder, action
         h('p', {}, '최근 파일 하나는 PC나 USB에도 복사해 두세요.')),
       // 잘못 누르지 않게 맨 아래에 따로 둔다.
       h('section', {}, h('h2', { class: 'section-title' }, '모두 지우기'), h('div', { class: 'sheet' },
-        row('trash', 'danger', '전체 삭제', '모든 일정, 병원, 약, 납부 대상, 연금, 복용 기록을 지웁니다', actions.clearAll)))),
+        row('trash', 'danger', '전체 삭제', '모든 일정, 병원, 약, 납부 대상, 연금, 복용 기록을 지우고 앱 잠금도 끕니다', actions.clearAll)))),
     refresh,
   };
 }
@@ -102,6 +102,7 @@ export function createAboutPage({ load, getKeepState, actions }) {
       keep,
       h('p', {}, '일정은 이 기기의 이 브라우저에만 있습니다. 브라우저 데이터를 지우거나 기기를 바꾸면 사라지며, 다른 기기와 맞춰지지 않습니다.'),
       h('p', {}, '백업 파일은 암호화되지 않으니 안전한 곳에 보관해 주세요. 전체 삭제를 해도 내려받은 백업 파일은 지워지지 않습니다.'),
+      h('p', {}, '앱 잠금은 화면을 가리는 잠금입니다. 기록을 암호로 바꾸지는 않으니 휴대폰의 화면 잠금도 함께 쓰세요.'),
       h('p', {}, '알림은 울리지 않습니다. 앱을 열어 현황판을 직접 확인해 주세요.'))),
     refresh,
   };

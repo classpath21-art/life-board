@@ -386,6 +386,7 @@ export function confirmClear({ current, lastBackup, onBackup }) {
   showLast(lastBackup);
   return confirm('모두 지우기 전에 확인해 주세요', [
     h('p', {}, labeled('지워지는 것', current ? countText(countData(current)) : '저장된 모든 내용(읽을 수 없어 수는 알 수 없습니다)')),
+    h('p', {}, '앱 잠금을 켰으면 잠금도 함께 꺼집니다.'),
     h('p', {}, labeled('남는 것', '내려받은 백업 파일')),
     last,
     h('p', { class: 'warning' }, '주의: 지운 뒤에는 되돌릴 수 없습니다.'),
