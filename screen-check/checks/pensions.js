@@ -1,4 +1,4 @@
-// 연금: 처음 안내, 추가, 현황판의 확인할 일, 입금 확인과 되돌리기, 건너뛰기, 연별, 내 연금, 떠 있는 버튼.
+// 연금: 처음 안내, 기본 정보와 보증 기간, 현황판의 확인할 일, 입금 확인과 되돌리기, 건너뛰기, 연별, 입금 등록, 연금 관리, 지난 입금 넣기, 떠 있는 버튼.
 import assert from 'node:assert/strict';
 import { pension, sampleData } from '../data.js';
 
@@ -17,9 +17,11 @@ export default async function check(open) {
   await empty.look('1-errors');
   await empty.page.locator('#pension-kind').selectOption('insurance');
   await empty.page.locator('#pension-name').fill('예시 연금');
-  await empty.page.locator('#pension-payDay').selectOption('25');
+  await empty.page.locator('#pension-startDate').fill('2021-03-25');
+  assert.equal(await empty.page.locator('#pension-payDay').inputValue(), '25', '지급일은 개시일과 같은 날로 채운다');
   await empty.button('다음 영업일').click();
-  await empty.page.locator('#pension-startMonth').fill('2026-12');
+  await empty.page.locator('#pension-guaranteeYears').fill('10');
+  await empty.has('보증 기간: 2031년 3월 24일까지 (4년 2개월 남음)');
   await empty.page.locator('#pension-amount').pressSequentially('350000');
   await empty.button('정한 기간').click();
   await empty.page.locator('#pension-endMonth').fill('2027-11');
@@ -29,14 +31,17 @@ export default async function check(open) {
   await empty.look('2-form');
   await empty.submit();
   await empty.toasted('연금을 추가했습니다');
-  assert.equal(await empty.title(), '연금');
+  assert.equal(await empty.title(), '연금 관리');
+  await empty.has('연금개시일: 2021년 3월 25일');
+  await empty.has('보증 기간: 10년 · 2031년 3월 24일까지');
+  await empty.menu('연금');
   await empty.has('입금 예정 350,000원');
   await empty.menu('현황판');
   await empty.has('입금 예정 1건');
   await empty.has('오늘 확인할 일이 없습니다.');
 
   const app = await open({ data: sampleData((data) => {
-    data.pensions.push(pension('late', '늦은 연금', { startMonth: '2025-11', payDay: 24, amount: 200000 }), pension('hidden', '비밀 연금', { payDay: 24, startMonth: '2026-12', sensitive: true }));
+    data.pensions.push(pension('late', '늦은 연금', { startDate: '2025-11-24', guaranteeYears: 10, startMonth: '2025-11', payDay: 24, amount: 200000 }), pension('hidden', '비밀 연금', { payDay: 24, startMonth: '2026-12', sensitive: true }));
     data.deposits.push(deposit('late', '2025-11', 180000), deposit('late', '2025-12', 180000));
     for (let month = 1; month <= 11; month += 1) data.deposits.push(deposit('late', `2026-${String(month).padStart(2, '0')}`, 190000));
   }) });
@@ -95,12 +100,22 @@ export default async function check(open) {
   await button(/^2025년/).click();
   await app.has('360,000원');
 
-  // 내 연금에서 고치고 지운다. 입금 기록이 있으면 지우지 않는다.
-  await button('내 연금').click();
+  // 입금 등록에서 연금을 골라 확인한다.
+  await app.settle();
+  await app.add();
+  await app.has('늦은 연금 2027년 1월분 입금 예정', dialog);
+  await app.look('8-pick');
+  await dialog.getByRole('button', { name: /이름 숨김/ }).click();
+  await page.locator('#deposit-amount').waitFor();
+  await app.has('12월분 · 예정일 12월 24일', dialog);
+  await dialog.getByRole('button', { name: '닫기' }).click();
+
+  // 연금 관리에서 고치고 지운다. 입금 기록이 있으면 지우지 않는다.
+  await app.menu('전체');
+  await button(/^연금 관리/).click();
   await app.look('8-list');
   await button('늦은 연금 수정').click();
   await app.look('9-edit');
-  assert.equal(await page.locator('#pension-startMonth').inputValue(), '2027-01');
   await button('삭제').click();
   await app.toasted('입금 기록 14건');
   await button('수정 저장').click();
@@ -112,14 +127,41 @@ export default async function check(open) {
   await app.undo();
   assert.equal((await app.stored()).pensions.length, 3);
 
+  // 지난 입금: 빈 달을 같은 금액으로 채우고 한 달만 고쳐 넣은 뒤 되돌린다. 이미 있는 달과 처음 받은 달보다 앞은 넣지 않는다.
+  const count = async () => (await app.stored()).deposits.length;
+  const before = await count();
+  await button('예시 연금보험 지난 입금 넣기').click();
+  await app.has('2026년');
+  assert.equal(await page.locator('.past-amount input').count(), 11, '12월분은 아직 예정일 전이다');
+  assert.equal(await page.locator('#past-usual').inputValue(), '111,000');
+  await page.locator('.past-amount input').first().fill('100000');
+  await button('빈 달 채우기').click();
+  assert.equal(await page.locator('.past-amount input').first().inputValue(), '100,000');
+  assert.equal(await page.locator('.past-amount input').nth(1).inputValue(), '111,000');
+  await app.look('10-past');
+  await button('이전 해').click();
+  assert.equal(await page.locator('.past-amount input').count(), 2);
+  assert.equal(await button('이전 해').isDisabled(), true);
+  await app.submit();
+  await app.toasted('지난 입금 11건을 넣었습니다');
+  assert.equal(await count(), before + 11);
+  await app.undo();
+  assert.equal(await count(), before);
+
   // 화면마다 떠 있는 버튼의 글자가 다르고, 누르면 그 등록 화면이 열린다.
-  for (const [menu, label, title] of [['현황판', '등록', '등록'], ['일정', '등록', '등록'], ['지출', '납부 등록', '등록'], ['연금', '연금 추가', '새 연금 추가']]) {
+  for (const [menu, label, title] of [['현황판', '등록', '등록'], ['일정', '등록', '등록'], ['지출', '납부 등록', '등록'], ]) {
     await app.menu(menu);
     assert.equal(await page.locator('#add').innerText(), label);
     await app.add();
     assert.equal(await app.title(), title);
     assert.equal(await page.locator('#add').isVisible(), false);
   }
+  await app.menu('연금');
+  assert.equal(await page.locator('#add').innerText(), '입금 등록');
+  await app.add();
+  await dialog.getByRole('button', { name: '새 연금 추가' }).click();
+  await page.locator('#pension-kind').waitFor();
+  assert.equal(await app.title(), '새 연금 추가');
   await app.menu('전체');
   assert.equal(await page.locator('#add').isVisible(), false);
 }

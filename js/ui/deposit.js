@@ -1,11 +1,12 @@
 // 입금 확인: 확인 창, 현황판의 카드와 한 줄. 연금 화면과 현황판이 함께 쓴다.
 
 import { classifyDueDate, todayLocal } from '../rules/dates.js';
-import { parseDepositForm, previousDeposit } from '../rules/pensions.js';
+import { findDeposit, nextPendingMonth, parseDepositForm, previousDeposit } from '../rules/pensions.js';
 import { open } from './dialogs.js';
 import { button, h, labeled } from './dom.js';
 import { createField, dateInput, moneyInput, showErrors, textInput } from './field.js';
 import { formatDate, formatMoney, formatRelative, groupDigits } from './format.js';
+import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
 
 const STATE_LABEL = { planned: '입금 예정', today: '오늘 입금', check: '입금 확인 필요', done: '입금됨', skipped: '건너뜀' };
@@ -20,6 +21,8 @@ export const depositAmount = ({ state, amount }) => {
 export const portion = (month, today) => `${month.slice(0, 4) === today.slice(0, 4) ? '' : `${Number(month.slice(0, 4))}년 `}${Number(month.slice(5))}월분`;
 export const depositTag = ({ state }) => h('span', { class: `tag tag-${state === 'planned' ? 'pension' : state}` }, STATE_LABEL[state]);
 
+export const recordTag = ({ skipped }) => depositTag({ state: skipped ? 'skipped' : 'done' });
+
 /** 쉬는 날이라 옮겨졌으면 그 까닭. 아니면 null. */
 export function movedText({ base, date }, today) {
   if (base === null || base === date) return null;
@@ -28,6 +31,22 @@ export function movedText({ base, date }, today) {
 
 /** 받는 돈이라 늘고 주는 것에 빨강과 파랑을 쓰지 않는다. */
 export const changeMark = ({ state, change }) => h('strong', { class: 'pay-amount' }, `${CHANGE_MARK[state]} ${formatMoney(change)}`);
+
+/** 입금을 적을 연금을 고르는 창. 고르면 { pensionId, month }, 새로 추가하려면 'add', 그만두면 null이다. */
+export function askPension(data) {
+  const today = todayLocal();
+  const entries = data.pensions.toSorted((a, b) => a.name.localeCompare(b.name, 'ko')).map((pension) => {
+    const month = nextPendingMonth(data, pension);
+    return month === null ? { pension, month } : findDeposit(data, pension.id, month, today);
+  });
+  return open('어느 연금의 입금인가요?', (close) => h('div', {},
+    h('div', { class: 'pension-pick' }, entries.map((entry) => button([kindBadge('pension'), h('span', { class: 'row-text' },
+      h('strong', {}, pensionTitle(entry)),
+      h('span', { class: 'row-note' }, entry.month === null ? '모두 받음' : `${portion(entry.month, today)} ${STATE_LABEL[entry.state]} · ${depositAmount(entry)}`)),
+    icon('next', 'row-mark')], () => close({ pensionId: entry.pension.id, month: entry.month }), { class: 'row', disabled: entry.month === null }))),
+    h('p', { class: 'hint' }, '지난 입금은 연금 관리의 지난 입금 넣기에서 한꺼번에 넣을 수 있습니다.'),
+    h('div', { class: 'form-actions' }, button('새 연금 추가', () => close('add')), button('닫기', () => close(null)))));
+}
 
 /** 현황판의 카드. */
 export function depositCard(entry, today, actions) {
@@ -41,7 +60,7 @@ export function depositCard(entry, today, actions) {
       h('p', {}, labeled('입금 예정일', formatDate(entry.date, today))),
       h('p', { class: 'card-detail' }, depositAmount(entry)),
       entry.more > 0 ? h('p', { class: 'row-note' }, `확인할 입금이 ${entry.more}건 더 있습니다.`) : null),
-    button('입금 확인', () => actions.openDeposit(pension.id, entry.month), { class: entry.state === 'planned' ? '' : 'primary', 'aria-label': `${title} 입금 확인` }));
+    button('입금 확인', () => actions.openDeposit(pension.id, entry.month), { class: entry.state === 'planned' ? '' : 'complete tone-pension', 'aria-label': `${title} 입금 확인` }));
 }
 
 /**

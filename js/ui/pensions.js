@@ -1,10 +1,11 @@
-// 연금 화면. 월별은 그 달의 입금, 연별은 달마다와 연금마다의 합계, 내 연금은 연금 정보의 목록이다.
+// 연금 화면과 연금 관리 화면. 월별은 그 달의 입금, 연별은 달마다와 연금마다의 합계, 관리는 연금 기본 정보의 목록이다.
 
 import { addMonths, todayLocal } from '../rules/dates.js';
-import { monthDeposits, nextPendingMonth, payDate, remainingCount, yearDeposits, yearTotals } from '../rules/pensions.js';
+import { guaranteePeriod, monthDeposits, nextPendingMonth, payDate, remainingCount, yearDeposits, yearTotals } from '../rules/pensions.js';
+import { createCatalogList } from './catalog.js';
 import { changeMark, depositAmount, depositTag, movedText, pensionTitle, portion } from './deposit.js';
 import { button, h, labeled } from './dom.js';
-import { HOLIDAY_RULE_LABEL, PENSION_KIND_LABEL, formatDate, formatMoney, formatMonth, formatPensionCycle } from './format.js';
+import { HOLIDAY_RULE_LABEL, PENSION_KIND_LABEL, formatDate, formatFullDate, formatGuarantee, formatMoney, formatMonth, formatPensionCycle } from './format.js';
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
 import { bar, formatPeriod, yearChart } from './paystats.js';
@@ -103,28 +104,6 @@ export function createPensions({ load, actions }) {
     ];
   }
 
-  function pensionCard(pension, data, today) {
-    const next = nextPendingMonth(data, pension);
-    const rest = remainingCount(data, pension);
-    const line = (label, value) => (value ? h('p', {}, labeled(label, value)) : null);
-    return h('li', { class: 'panel' },
-      h('h3', { class: 'entry-title' }, kindBadge('pension'), h('span', {}, pension.name)),
-      pension.sensitive ? h('p', {}, '현황판에서 이름 숨김') : null,
-      line('종류', PENSION_KIND_LABEL[pension.kind]),
-      line('주는 곳', pension.company),
-      line('연락처', pension.phone),
-      line('지급일', `${formatPensionCycle(pension.cycle)} ${pension.payDay === 31 ? '말일' : `${pension.payDay}일`} · 쉬는 날이면 ${HOLIDAY_RULE_LABEL[pension.holidayRule]}`),
-      line('다음 입금', next ? `${formatDate(payDate(pension, next).date, today)}` : '모두 받음'),
-      line('예상 입금액', pension.amount === null ? '미입력' : formatMoney(pension.amount)),
-      line('받는 은행', pension.bank),
-      line('받는 기간', pension.endMonth === null ? '평생' : `${formatMonth(pension.endMonth)}까지 · ${rest}번 남음`),
-      line('보증 기간', pension.guaranteeMonth && `${formatMonth(pension.guaranteeMonth)}까지`),
-      pension.memo ? h('p', { class: 'card-memo' }, pension.memo) : null,
-      h('div', { class: 'entry-actions' },
-        pension.phone ? h('a', { class: 'link-button', href: `tel:${pension.phone.replace(/[^\d+]/g, '')}`, 'aria-label': `${pension.name} 전화` }, '전화') : null,
-        button('수정', () => actions.editPension(pension.id), { 'aria-label': `${pension.name} 수정` })));
-  }
-
   function refresh() {
     const today = todayLocal();
     const current = monthOf(today);
@@ -141,19 +120,15 @@ export function createPensions({ load, actions }) {
       element.replaceChildren(header, h('section', { class: 'panel' },
         h('h2', {}, '받는 연금을 챙겨 드려요'),
         h('p', {}, '개인연금, 퇴직연금, 국민연금을 한 번 적어 두면 입금 예정일을 쉬는 날까지 셈해 보여줍니다. 들어온 날과 금액을 확인하면 달마다, 해마다 모아 봅니다.'),
-        h('p', { class: 'hint' }, '계좌번호는 적지 않습니다. 은행과 연결되지 않으니 입금은 직접 확인해 주세요.')));
+        h('p', { class: 'hint' }, '계좌번호는 적지 않습니다. 은행과 연결되지 않으니 입금은 직접 확인해 주세요.'),
+        button('새 연금 추가', actions.addPension, { class: 'primary' })));
       return;
     }
-    const tabs = h('div', { class: 'choices pay-modes', role: 'group', 'aria-label': '보기' }, [['month', '월별'], ['year', '연별'], ['list', '내 연금']].map(([value, label]) => button(label, () => {
+    const tabs = h('div', { class: 'choices pay-modes', role: 'group', 'aria-label': '보기' }, [['month', '월별'], ['year', '연별']].map(([value, label]) => button(label, () => {
       mode = value;
       refresh();
       element.querySelector('.pay-modes [aria-pressed="true"]').focus();
     }, { 'aria-pressed': String(mode === value) })));
-    if (mode === 'list') {
-      element.replaceChildren(header, tabs, h('ul', { class: 'entries' },
-        data.pensions.toSorted((a, b) => a.name.localeCompare(b.name, 'ko')).map((pension) => pensionCard(pension, data, today))));
-      return;
-    }
     const byYear = mode === 'year';
     const step = (direction, content) => {
       const target = addMonths(`${month}-01`, byYear ? direction * 12 : direction);
@@ -164,12 +139,47 @@ export function createPensions({ load, actions }) {
       }, { 'aria-label': name, disabled: target === null });
     };
     const isCurrent = byYear ? year === current.slice(0, 4) : month === current;
+    const [total, ...content] = byYear ? yearContent(data, year, today) : monthContent(data, month, today);
     element.replaceChildren(header, tabs, ...[
       h('div', { class: 'month-steps' }, step(-1, [icon('next', 'back'), '이전']), h('h2', { role: 'status' }, formatPeriod(byYear ? year : month)), step(1, ['다음', icon('next')])),
       isCurrent ? null : button(byYear ? '올해로' : '이번 달로', () => move(current), { class: 'month-now' }),
-      ...(byYear ? yearContent(data, year, today) : monthContent(data, month, today)),
+      total, button('연금 관리', actions.pensionList, { class: 'month-now' }), ...content,
     ].filter(Boolean));
   }
 
   return { element, refresh, reset() { shown = null; mode = 'month'; } };
+}
+
+function pensionCard(pension, data, today, actions) {
+  const next = nextPendingMonth(data, pension);
+  const guarantee = guaranteePeriod(pension, today);
+  const line = (label, value) => (value ? h('p', {}, labeled(label, value)) : null);
+  const holiday = pension.holidayRule === 'same' ? '쉬는 날에도 그대로' : `쉬는 날이면 ${HOLIDAY_RULE_LABEL[pension.holidayRule]}`;
+  return h('li', { class: 'panel' },
+    h('h3', { class: 'entry-title' }, kindBadge('pension'), h('span', {}, pension.name)),
+    pension.sensitive ? h('p', {}, '현황판에서 이름 숨김') : null,
+    line('종류', PENSION_KIND_LABEL[pension.kind]),
+    line('주는 곳', pension.company),
+    line('전화번호', pension.phone),
+    line('연금개시일', pension.startDate ? formatFullDate(pension.startDate) : '적지 않음 (수정에서 적어 주세요)'),
+    line('지급', `${formatPensionCycle(pension.cycle)} ${pension.payDay === 31 ? '말일' : `${pension.payDay}일`} · ${holiday}`),
+    line('받는 기간', pension.endMonth === null ? '종신(평생)' : `${formatMonth(pension.endMonth)}까지 · ${remainingCount(data, pension)}번 남음`),
+    line('보증 기간', guarantee && `${pension.guaranteeYears}년 · ${formatGuarantee(guarantee)}`),
+    line('다음 입금', next ? formatDate(payDate(pension, next).date, today) : '모두 받음'),
+    line('예상 입금액', pension.amount === null ? '미입력' : formatMoney(pension.amount)),
+    line('받는 은행', pension.bank),
+    pension.memo ? h('p', { class: 'card-memo' }, pension.memo) : null,
+    h('div', { class: 'entry-actions' },
+      pension.phone ? h('a', { class: 'link-button', href: `tel:${pension.phone.replace(/[^\d+]/g, '')}`, 'aria-label': `${pension.name} 전화` }, '전화') : null,
+      button('수정', () => actions.editPension(pension.id), { 'aria-label': `${pension.name} 수정` }),
+      button('지난 입금 넣기', () => actions.pastDeposits(pension.id), { 'aria-label': `${pension.name} 지난 입금 넣기` })));
+}
+
+export function createPensionList(context) {
+  const { actions } = context;
+  return createCatalogList({
+    ...context, list: 'pensions', label: '연금', onAdd: actions.addPension, links: [['연금 보기', actions.pensions], ['전체로', actions.settings]],
+    render: (data, today) => [h('ul', { class: 'entries' },
+      data.pensions.toSorted((a, b) => a.name.localeCompare(b.name, 'ko')).map((pension) => pensionCard(pension, data, today, actions)))],
+  });
 }

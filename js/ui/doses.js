@@ -32,10 +32,10 @@ function doseRows(date, slot, entries, actions) {
           dose ? h('p', { class: `dose-${dose.status}` }, doseText(dose)) : null)),
         h('div', { class: 'dose-actions' }, dose
           ? add('기록 취소', null)
-          : [add('먹었어요', 'taken', left.length === 1 && !off ? { class: 'primary' } : {}), add('건너뛰기', 'skipped')]));
+          : [add('먹었어요', 'taken', left.length === 1 && !off ? { class: 'complete tone-medicine' } : {}), add('건너뛰기', 'skipped')]));
     })),
     left.length > 1
-      ? button(`${SLOT_LABEL[slot]} 약 모두 먹었어요`, () => record(left, 'taken'), { class: 'primary dose-all' })
+      ? button(`${SLOT_LABEL[slot]} 약 모두 먹었어요`, () => record(left, 'taken'), { class: 'complete tone-medicine dose-all' })
       : null,
   ];
 }

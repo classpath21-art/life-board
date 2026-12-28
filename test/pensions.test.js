@@ -1,16 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { addPastDeposits, firstPastYear, pastDepositMonths, removePastDeposits } from '../js/rules/pastdeposits.js';
 import { needsBackup, parseBackup } from '../js/rules/backup.js';
 import { isBankHoliday, toBankDay } from '../js/rules/holidays.js';
 import { emptyData, upgradeData, validateData } from '../js/rules/items.js';
 import {
-  boardDeposits, findDeposit, monthDeposits, nextPendingMonth, parseDepositForm, parsePensionForm, payDate, pensionCatalog, previousDeposit, remainingCount, removeDeposit,
+  boardDeposits, findDeposit, firstPayMonth, guaranteePeriod, isPayMonth, monthDeposits, nextPendingMonth, parseDepositForm, parsePensionForm, payDate, pensionCatalog, previousDeposit, remainingCount, removeDeposit,
   restoreDeposit, saveDeposit, undoSaveDeposit, yearDeposits, yearTotals,
 } from '../js/rules/pensions.js';
 
 const pension = (id, extra = {}) => ({
-  id, name: `가짜 연금 ${id}`, kind: 'insurance', company: '가짜보험', phone: null, payDay: 25, holidayRule: 'after', startMonth: '2027-01', cycle: 1,
-  endMonth: null, guaranteeMonth: null, amount: 1000, bank: '예시은행', memo: '', sensitive: false, ...extra,
+  id, name: `가짜 연금 ${id}`, kind: 'insurance', company: '가짜보험', phone: null, startDate: null, payDay: 25, holidayRule: 'after', startMonth: '2027-01', cycle: 1,
+  endMonth: null, guaranteeYears: null, amount: 1000, bank: '예시은행', memo: '', sensitive: false, ...extra,
 });
 const got = (id, month, amount, extra = {}) => ({
   id: `${id}-${month}`, pensionId: id, month, dueDate: `${month}-25`, receivedDate: `${month}-25`, amount, bank: null, memo: '', skipped: false, ...extra,
@@ -21,8 +22,8 @@ const dataWith = (pensions, deposits = []) => {
   return data;
 };
 const values = (extra = {}) => ({
-  kind: 'insurance', name: '가짜 연금', company: '', phone: '', payDay: '25', holidayRule: 'after', startMonth: '2027-01', cycle: '1', amount: '1,000',
-  bank: '', period: 'life', endMonth: '', guaranteeMonth: '', memo: '', sensitive: false, ...extra,
+  kind: 'insurance', name: '가짜 연금', company: '', phone: '', startDate: '2021-03-18', payDay: '25', holidayRule: 'after', cycle: '1', amount: '1,000',
+  bank: '', period: 'life', endMonth: '', guaranteeYears: '', memo: '', sensitive: false, ...extra,
 });
 const received = (extra = {}) => ({ receivedDate: '2027-01-25', amount: 1000, bank: null, memo: '', skipped: false, ...extra });
 
@@ -150,19 +151,82 @@ test('지난번 입금은 그 달보다 앞서 금액을 적은 것이다', () =
   assert.equal(previousDeposit(data, 'a', '2027-01'), null);
 });
 
-test('연금 입력을 검사하고, 다음에 받을 달을 그대로 두면 시작한 달도 그대로다', () => {
-  assert.deepEqual(Object.keys(parsePensionForm(values({ kind: '', name: ' ', payDay: '', startMonth: '2027-13', amount: '가', phone: '가', period: 'fixed' })).errors).sort(),
-    ['amount', 'endMonth', 'kind', 'name', 'payDay', 'phone', 'startMonth']);
-  assert.match(parsePensionForm(values({ period: 'fixed', endMonth: '2026-12' })).errors.endMonth, /빠릅니다/);
-  const { fields } = parsePensionForm(values({ phone: '0200000000', period: 'life', endMonth: '2030-01' }));
-  assert.deepEqual([fields.phone, fields.endMonth, fields.amount, fields.payDay], ['02-0000-0000', null, 1000, 25]);
-  assert.equal(validateData(pensionCatalog.add(emptyData(), fields, 'p').data), null);
+test('개시일과 지급일로 처음 받는 달과 받는 달을 구한다', () => {
+  const on = (startDate, payDay) => firstPayMonth({ startDate, payDay });
+  assert.equal(on('2021-03-18', 18), '2021-03');
+  assert.equal(on('2021-03-18', 17), '2021-04', '지급일이 개시일보다 빠르면 다음 달부터 받는다');
+  assert.equal(on('2021-02-28', 31), '2021-02', '말일은 그 달의 마지막 날이다');
+  assert.equal(on('2021-12-31', 1), '2022-01');
+  assert.equal(on(null, 18), null);
+  const quarterly = pension('a', { startDate: '2021-02-10', payDay: 10, cycle: 3, startMonth: '2027-02', endMonth: '2027-08' });
+  assert.deepEqual(['2020-11', '2021-02', '2021-03', '2026-11', '2027-08', '2027-11'].map((month) => isPayMonth(quarterly, month)), [false, true, false, true, true, false]);
+});
 
-  const previous = pension('a');
-  const startOf = (extra) => parsePensionForm(values(extra), previous, '2027-04').fields.startMonth;
-  assert.equal(startOf({ startMonth: '2027-04' }), '2027-01');
-  assert.equal(startOf({ startMonth: '2027-04', cycle: '3' }), '2027-04');
-  assert.equal(startOf({ startMonth: '2026-06' }), '2026-06');
+test('보증 기간은 개시일부터 세어 마지막 날과 남은 달수를 구한다', () => {
+  const on = (startDate, guaranteeYears, today) => guaranteePeriod({ startDate, guaranteeYears }, today);
+  assert.deepEqual(on('2021-03-18', 10, '2026-12-28'), { end: '2031-03-17', months: 50 });
+  assert.equal(on('2021-03-18', 10, '2026-12-18').months, 51);
+  assert.equal(on('2021-03-18', 10, '2031-03-17').months, 0);
+  assert.equal(on('2021-03-18', 10, '2031-03-18').months, null);
+  assert.equal(on('2021-01-01', 1, '2021-01-01').end, '2021-12-31');
+  assert.equal(on(null, 10, '2027-01-01'), null);
+  assert.equal(on('2021-03-18', null, '2027-01-01'), null);
+});
+
+test('연금 입력을 검사하고, 처음에는 이번 달부터 챙긴다', () => {
+  const today = '2027-02-10';
+  assert.deepEqual(Object.keys(parsePensionForm(values({ kind: '', name: ' ', startDate: '', payDay: '', amount: '가', phone: '가', guaranteeYears: '0', period: 'fixed' }), today).errors).sort(),
+    ['amount', 'endMonth', 'guaranteeYears', 'kind', 'name', 'payDay', 'phone', 'startDate']);
+  assert.match(parsePensionForm(values({ period: 'fixed', endMonth: '2021-02' }), today).errors.endMonth, /빠릅니다/);
+  assert.equal(parsePensionForm(values({ guaranteeYears: '10년' }), today).ok, false);
+  const { fields } = parsePensionForm(values({ phone: '0200000000', period: 'life', endMonth: '2030-01', guaranteeYears: ' 10 ' }), today);
+  assert.deepEqual([fields.phone, fields.endMonth, fields.amount, fields.payDay, fields.guaranteeYears, fields.startMonth], ['02-0000-0000', null, 1000, 25, 10, '2027-02']);
+  assert.equal(validateData(pensionCatalog.add(emptyData(), fields, 'p').data), null);
+  const startOf = (extra) => parsePensionForm(values(extra), today).fields.startMonth;
+  assert.equal(startOf({ startDate: '2027-06-25' }), '2027-06', '아직 개시하지 않았으면 처음 받는 달부터다');
+  assert.equal(startOf({ cycle: '3' }), '2027-03', '3월부터 석 달마다');
+  assert.equal(startOf({ startDate: '2021-04-25', cycle: '12' }), '2027-04');
+});
+
+test('연금을 고쳐도 지난 달이 확인할 입금으로 쏟아지지 않는다', () => {
+  const today = '2027-04-10';
+  const startOf = (previous, extra) => parsePensionForm(values(extra), today, previous, '2027-04').fields.startMonth;
+  assert.equal(startOf(pension('a'), {}), '2027-01', '개시일을 나중에 적어도 그대로다');
+  assert.equal(startOf(pension('a'), { startDate: '' }), '2027-01');
+  assert.equal(startOf(pension('a', { cycle: 3 }), {}), '2027-04', '자주 받게 바꾸면 다음에 받을 달부터 센다');
+  assert.equal(startOf(pension('a'), { cycle: '3' }), '2027-06');
+  assert.equal(startOf(pension('a'), { startDate: '2027-07-25' }), '2027-07');
+  assert.match(parsePensionForm(values({ startDate: '' }), today, pension('a', { startDate: '2021-03-18' })).errors.startDate, /골라/);
+  assert.match(parsePensionForm(values({ startDate: '', guaranteeYears: '10' }), today, pension('a')).errors.startDate, /보증 기간/);
+});
+
+test('지난 입금은 처음 받은 달부터 예정일이 지난 달까지 한꺼번에 넣고 되돌린다', () => {
+  const data = dataWith([pension('a', { startDate: '2025-03-25', holidayRule: 'before' })], [got('a', '2027-01', 1000)]);
+  assert.equal(firstPastYear(data.pensions[0]), '2025');
+  assert.equal(firstPastYear(pension('b')), null);
+  const monthsOf = (year, today = '2027-02-20') => pastDepositMonths(data, 'a', year, today).map(({ month, day, record }) => [month.slice(5), day, record !== null]);
+  assert.deepEqual(monthsOf('2025').slice(0, 2), [['03', '25', false], ['04', '25', false]]);
+  assert.deepEqual(monthsOf('2027'), [['01', '25', true]], '2월분은 아직 예정일 전이다');
+  assert.deepEqual(monthsOf('2027', '2027-02-25')[1], ['02', '25', false]);
+  assert.deepEqual(pastDepositMonths(data, 'none', '2027', '2027-02-25'), []);
+  // 쉬는 날을 피한 날이 다른 달이면 기본 지급일을 채운다.
+  const late = dataWith([pension('a', { payDay: 31, holidayRule: 'after' })]);
+  assert.equal(pastDepositMonths(late, 'a', '2027', '2027-12-01').find(({ month }) => month === '2027-10').day, '31');
+
+  const copy = structuredClone(data);
+  let count = 0;
+  const added = addPastDeposits(data, 'a', [{ dueDate: '2026-04-24', amount: 900 }, { dueDate: '2026-05-20', amount: 950 }], () => `n${count += 1}`);
+  assert.deepEqual(data, copy);
+  assert.equal(validateData(added.data), null);
+  assert.deepEqual(added.added[0], { id: 'n1', pensionId: 'a', month: '2026-04', dueDate: '2026-04-24', receivedDate: '2026-04-24', amount: 900, bank: null, memo: '', skipped: false });
+  assert.deepEqual([added.added[1].dueDate, added.added[1].receivedDate], ['2026-05-22', '2026-05-20'], '예정일은 부처님오신날 연휴 앞의 금요일이다');
+  assert.equal(nextPendingMonth(added.data, added.data.pensions[0]), '2027-02');
+  assert.equal(added.data.pensions[0].amount, 1000, '예상 금액은 바꾸지 않는다');
+  assert.deepEqual(removePastDeposits(added.data, added.added), { ok: true, data, kept: 0 });
+  const fixed = saveDeposit(added.data, 'a', '2026-04', received({ amount: 1 })).data;
+  assert.equal(removePastDeposits(fixed, added.added).kept, 1);
+  assert.equal(addPastDeposits(data, 'a', [{ dueDate: '2027-01-02', amount: 1 }]).error.code, 'duplicate-month');
+  assert.equal(addPastDeposits(data, 'none', []).error.code, 'not-found');
 });
 
 test('입금 확인의 입력을 검사한다', () => {
@@ -184,8 +248,19 @@ test('버전 12 데이터에 빈 연금 목록을 더하고 나머지는 그대�
   const { pensions, deposits, ...rest } = emptyData();
   const before = { ...rest, schemaVersion: 12 };
   const data = upgradeData(before);
-  assert.deepEqual(data, { ...before, schemaVersion: 13, pensions: [], deposits: [] });
+  assert.deepEqual(data, { ...before, schemaVersion: 14, pensions: [], deposits: [] });
   assert.deepEqual(parseBackup(JSON.stringify(before)).data, data);
+});
+
+test('버전 13 연금에 개시일과 보증 기간의 연수를 더하고, 적어 둔 보증 기간은 메모로 옮긴다', () => {
+  const old = (id, extra) => {
+    const { startDate, guaranteeYears, ...rest } = pension(id);
+    return { ...rest, guaranteeMonth: null, ...extra };
+  };
+  const before = { ...emptyData(), schemaVersion: 13, pensions: [old('a', {}), old('b', { guaranteeMonth: '2031-03', memo: '가짜 메모' })], deposits: [got('a', '2027-01', 1)] };
+  const data = parseBackup(JSON.stringify(before)).data;
+  assert.deepEqual(data, { ...before, schemaVersion: 14, pensions: [pension('a'), pension('b', { memo: '가짜 메모\n보증 기간: 2031년 3월까지' })] });
+  assert.equal(validateData(data), null);
 });
 
 test('잘못된 연금과 입금 기록을 거부한다', () => {
@@ -194,7 +269,7 @@ test('잘못된 연금과 입금 기록을 거부한다', () => {
     change(data);
     return validateData(data);
   };
-  for (const patch of [{ payDay: 0 }, { payDay: 32 }, { cycle: 2 }, { holidayRule: '' }, { startMonth: '2027-1' }, { endMonth: '' }, { amount: -1 }, { kind: 'x' }, { bank: '' }, { extra: 1 }]) {
+  for (const patch of [{ payDay: 0 }, { payDay: 32 }, { cycle: 2 }, { holidayRule: '' }, { startMonth: '2027-1' }, { endMonth: '' }, { amount: -1 }, { kind: 'x' }, { startDate: '' }, { startDate: '2027-02-30' }, { guaranteeYears: 0 }, { guaranteeYears: '10' }, { bank: '' }, { extra: 1 }]) {
     assert.ok(wrong(({ pensions }) => Object.assign(pensions[0], patch)), JSON.stringify(patch));
   }
   for (const patch of [{ receivedDate: null }, { skipped: true }, { month: '2027-00' }, { pensionId: 'none' }, { amount: 1.5 }]) {
