@@ -5,8 +5,8 @@ import { buildItem } from '../rules/changes.js';
 import { parseCosts, parseForm } from '../rules/form.js';
 import { hasCost } from '../rules/medical.js';
 import { particle } from '../rules/words.js';
-import { button, h } from './dom.js';
-import { MEDICINE_COST_HINT, formatAmount, formatDate, formatFullDate, formatRelative, groupDigits } from './format.js';
+import { button, h, labeled } from './dom.js';
+import { DUE_LABEL, MEDICINE_COST_HINT, formatAmount, formatDate, formatFullDate, formatMoney, formatRelative, formatRepeat, formatTime, groupDigits } from './format.js';
 import { createClinicForm } from './clinic-form.js';
 import { createField, dateInput, moneyInput, showErrors, timeInput } from './field.js';
 import { createMedicineForm } from './medicine-form.js';
@@ -124,6 +124,48 @@ export function askPayment({ item, name, last, isLast }, onSave) {
     button('이번은 건너뛰기', () => close('skip')),
     button('금액·기한 고치기', () => close('edit')),
     button('닫기', () => close(null), { class: 'wide' }))));
+}
+
+// 고치면 달라지는 것의 [이름, 전, 후].
+function differences(existing, fields, today) {
+  const describe = (item) => [
+    [DUE_LABEL[item.type], formatDate(item.dueDate, today)],
+    item.type === 'visit' ? ['시간', item.time ? formatTime(item.time) : '없음'] : ['금액', item.amount === null ? '미입력' : formatMoney(item.amount)],
+    ['반복', item.repeat ? formatRepeat(item.repeat) : '없음'],
+    ['방문 목적', item.title || '없음'],
+    ['메모', item.memo || '없음'],
+    ['이름 숨기기', item.sensitive ? '켬' : '끔'],
+  ];
+  const after = describe(fields);
+  return describe(existing).map(([label, value], index) => [label, value, after[index][1]]).filter(([, before, next]) => before !== next);
+}
+
+/**
+ * 같은 병원이나 납부 대상의 미완료 일정이 이미 있을 때 묻는다. fields는 그 일정을 고칠 때의 입력값이다.
+ * 답은 고치면 'fix', 따로 등록하면 'add', 그만두면 null이다.
+ */
+export function askExisting(existing, fields, name) {
+  const today = todayLocal();
+  const isVisit = existing.type === 'visit';
+  const noun = isVisit ? '방문' : '납부';
+  const changes = differences(existing, fields, today);
+  const isMoved = existing.repeat && existing.dueDate !== fields.dueDate;
+  return open(`이미 등록한 ${particle(noun, '이', '가')} 있습니다`, (close) => h('div', {},
+    h('p', {}, h('strong', {}, name), ` · ${DUE_LABEL[existing.type]} ${formatDate(existing.dueDate, today)} · ${formatRelative(existing.dueDate, today)}`),
+    changes.length > 0
+      ? [h('p', { class: 'group-label' }, `그 ${particle(noun, '을', '를')} 고치면`),
+        h('ul', { class: 'panel changes' }, changes.map(([label, before, after]) => h('li', {}, labeled(label, `${before} → ${after}`))))]
+      : h('p', {}, '적은 내용과 같습니다. 새로 등록하지 않아도 됩니다.'),
+    isMoved ? h('p', { class: 'hint' }, `그다음 ${noun}도 바꾼 날짜를 기준으로 만듭니다.`) : null,
+    existing.dueDate <= today
+      ? h('p', { class: 'hint' }, isVisit
+        ? '이미 다녀왔으면 닫고 그 일정에서 방문 완료를 먼저 누르세요.'
+        : `이미 냈으면 닫고 그 납부에서 납부 완료를 먼저 누르세요.${existing.repeat ? ' 다음 납부는 저절로 생깁니다.' : ''}`)
+      : null,
+    h('div', { class: 'form-actions' },
+      changes.length > 0 ? button(`그 ${noun} 고치기`, () => close('fix'), { class: 'primary wide' }) : null,
+      button('따로 하나 더 등록', () => close('add')),
+      button('닫기', () => close(null)))));
 }
 
 /** 다녀왔으면 true, 아직이면 false, 등록을 그만두면 null. */
