@@ -59,7 +59,7 @@ const FILES = [
   './js/ui/lock.js', './js/ui/lock-keys.js', './js/ui/lock-setting.js', './js/ui/pin-pad.js', './js/ui/secret.js',
   './js/ui/form.js',
   './js/ui/format.js',
-  './js/ui/help.js',
+  './js/ui/heading.js', './js/ui/help.js',
   './js/ui/icon.js',
   './js/ui/kind.js',
   './js/ui/list.js',

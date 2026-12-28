@@ -12,7 +12,8 @@ import { createBillPaste } from './bill-paste.js';
 import { button, h } from './dom.js';
 import { createField, dateInput, moneyInput, numberInput, showErrors, timeInput } from './field.js';
 import { CYCLE_HINT, CYCLE_LABEL, DUE_LABEL, MEDICINE_COST_HINT, REPEAT_LABEL, TYPE_LABEL, formatFullDate, groupDigits } from './format.js';
-import { kindIcon } from './kind.js';
+import { pageHead } from './heading.js';
+import { KIND_ICON, kindIcon } from './kind.js';
 import { medicineInfo } from './medicines.js';
 import { payeeInfo } from './payees.js';
 import { createPeriod, medicinePreview } from './period.js';
@@ -339,7 +340,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
 
   return {
     element: h('div', { class: 'narrow' },
-      h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, previous ? '일정 수정' : '등록')), form),
+      previous ? pageHead([KIND_ICON[type], type], '일정 수정') : pageHead('add', '등록'), form),
     refresh,
     chooseType,
   };

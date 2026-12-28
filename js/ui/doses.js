@@ -4,6 +4,7 @@ import { timeLocal, todayLocal } from '../rules/dates.js';
 import { restingMedicines, todayDoses, weekDoses } from '../rules/doses.js';
 import { button, h, svg } from './dom.js';
 import { SLOT_LABEL, formatDate, formatTime, formatWeekday } from './format.js';
+import { pageHead } from './heading.js';
 import { icon, iconBadge } from './icon.js';
 import { medicineBadge } from './look.js';
 import { storageProblem } from './problem.js';
@@ -143,8 +144,7 @@ const MARK = {
 export function createDoseHistory({ load, actions }) {
   const content = h('div');
   const element = h('div', { class: 'narrow' },
-    h('header', { class: 'page-head' },
-      h('h1', { tabindex: '-1' }, '복용 기록'),
+    pageHead(['calendar', 'bedtime'], '복용 기록',
       h('p', { class: 'hint' }, '최근 7일입니다. 칸을 누르면 그날 기록을 고칩니다.')),
     content);
   let selected = null; // { date, slot }

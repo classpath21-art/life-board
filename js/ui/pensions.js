@@ -7,6 +7,7 @@ import { changeMark, changeText, depositAmount, depositTag, movedText, pensionTi
 import { button, h, labeled } from './dom.js';
 import { createFoldState } from './fold.js';
 import { HOLIDAY_RULE_LABEL, PENSION_KIND_LABEL, formatDate, formatFullDate, formatGuarantee, formatMoney, formatMonth, formatPensionCycle, formatShortDate } from './format.js';
+import { pageHead } from './heading.js';
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
 import { bar, formatPeriod, monthList, seriesClass, stackBar, yearChart, yearRow, yearSection, withYear } from './paystats.js';
@@ -139,7 +140,7 @@ export function createPensions({ load, actions }) {
     const current = monthOf(today);
     const month = shown ?? current;
     const year = month.slice(0, 4);
-    const header = h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, '연금'));
+    const header = pageHead('bank', '연금');
     const result = load();
     if (!result.ok) {
       element.replaceChildren(header, storageProblem(result, actions));

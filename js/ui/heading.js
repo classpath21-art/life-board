@@ -1,0 +1,11 @@
+// 화면의 제목. 제목 앞에 그 화면을 여는 메뉴나 목록과 같은 그림을 붙인다.
+
+import { h } from './dom.js';
+import { icon, iconBadge } from './icon.js';
+
+/** picture는 메뉴와 같은 선 그림의 이름, 또는 색 네모 그림의 [이름, 색]이다. notes는 제목 아래의 글이다. */
+export function pageHead(picture, title, ...notes) {
+  return h('header', { class: 'page-head' },
+    h('h1', { class: 'page-title', tabindex: '-1' }, Array.isArray(picture) ? iconBadge(...picture) : icon(picture), h('span', {}, title)),
+    ...notes);
+}

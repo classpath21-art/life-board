@@ -3,14 +3,15 @@
 import { canPickFolder } from './backup-folder.js';
 import { button, h } from './dom.js';
 import { formatFullDate } from './format.js';
+import { pageHead } from './heading.js';
 import { storageProblem } from './problem.js';
 import { row } from './row.js';
 import { createThemePicker } from './theme.js';
 import { createVoiceSetting } from './voice-setting.js';
 
 /** 전체에서 들어가는 화면의 틀. */
-export const page = (title, actions, ...children) => h('div', { class: 'narrow' },
-  h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, title)),
+export const page = (picture, title, actions, ...children) => h('div', { class: 'narrow' },
+  pageHead(picture, title),
   h('div', { class: 'settings' }, children),
   h('div', { class: 'form-actions' }, button('전체로', actions.settings)));
 
@@ -18,13 +19,13 @@ const sheet = (...children) => h('div', { class: 'sheet' }, h('div', { class: 's
 
 export function createThemePage({ loadTheme, actions }) {
   const theme = createThemePicker({ loadTheme, onChange: actions.changeTheme });
-  return { element: page('화면 밝기', actions, sheet(theme.element)), refresh: theme.refresh };
+  return { element: page(['noon', 'morning'], '화면 밝기', actions, sheet(theme.element)), refresh: theme.refresh };
 }
 
 export function createVoicePage({ loadDirectVoice, actions }) {
   const voice = createVoiceSetting({ loadDirectVoice, onChange: actions.changeDirectVoice });
   return {
-    element: page('말로 등록', actions, h('section', {}, h('h2', { class: 'section-title' }, '음성 인식 방법'), sheet(voice.element))),
+    element: page(['mic', 'evening'], '말로 등록', actions, h('section', {}, h('h2', { class: 'section-title' }, '음성 인식 방법'), sheet(voice.element))),
     refresh: voice.refresh,
   };
 }
@@ -62,7 +63,7 @@ export function createBackupPage({ load, loadLastBackup, getBackupFolder, action
   }
 
   return {
-    element: page('백업과 복원', actions,
+    element: page(['save', 'medicine'], '백업과 복원', actions,
       status,
       h('div', { class: 'sheet' },
         exportButton,
@@ -96,7 +97,7 @@ export function createAboutPage({ load, getKeepState, actions }) {
     getKeepState().then((value) => { keep.textContent = KEEP_TEXT[value]; });
   }
   return {
-    element: page('알아 두세요', actions, sheet(
+    element: page(['info', 'visit'], '알아 두세요', actions, sheet(
       h('p', {}, '하루챙김 (', h('span', { lang: 'en' }, 'Life Board'), ')'),
       state,
       keep,
