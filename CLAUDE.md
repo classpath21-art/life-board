@@ -10,6 +10,12 @@ node --test
 
 Node 22 이상. 설치할 것은 없다. PR을 만들기 전에 모두 통과해야 한다.
 
+```
+node screen-check/run.js
+```
+
+화면 시험. 브라우저로 앱을 열어 360px, 412px, 1024px에서 확인한다. `playwright`가 필요하며 준비와 사용법은 `screen-check/README.md`에 있다. 화면을 바꾸면 돌리고, 바꾼 동작에 맞게 `screen-check/checks/`를 고친다.
+
 ## 구조
 
 - `js/rules/dates.js` 날짜 계산, 기한 구분, 납부 합계
@@ -40,7 +46,8 @@ Node 22 이상. 설치할 것은 없다. PR을 만들기 전에 모두 통과해
 - `index.html`, `css/style.css`
 - `manifest.webmanifest`, `icons/` 홈 화면 추가. PNG는 `icon.svg`를 그대로 옮긴 것이다.
 - `sw.js` 오프라인 실행. 앱 파일을 더하거나 지우면 `FILES` 목록도 고친다(시험이 확인한다).
-- `test/` 규칙과 저장의 자동 시험. 화면은 자동 시험이 없으므로 바꾸면 360px, 412px, 태블릿 폭의 브라우저에서 직접 확인한다.
+- `test/` 규칙과 저장의 자동 시험
+- `screen-check/` 화면 시험. `run.js` 실행, `app.js` 앱을 여는 도우미, `layout.js` 글자·버튼 크기와 대비 검사, `data.js` 가짜 데이터, `checks/` 화면별 시험. 바꾼 화면은 `--shots`로 그림을 남겨 눈으로도 본다.
 
 ## 원칙
 

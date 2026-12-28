@@ -81,16 +81,25 @@ export function createBackupPage({ load, loadLastBackup, getBackupFolder, action
   };
 }
 
-export function createAboutPage({ load, actions }) {
+const KEEP_TEXT = {
+  on: '저장 보호: 켜짐. 기기의 공간이 모자라도 브라우저가 일정을 저절로 지우지 않습니다. 직접 지우거나 기기를 잃어버리는 것은 막지 못하니 백업은 계속 필요합니다.',
+  off: '저장 보호: 아직 꺼짐. 앱을 열 때마다 브라우저에 요청하며, 켤지는 브라우저가 정합니다. 홈 화면에 추가해 쓰면 켜질 가능성이 높습니다.',
+  unknown: '저장 보호: 이 브라우저에서는 알 수 없습니다. 백업을 자주 해 주세요.',
+};
+
+export function createAboutPage({ load, getKeepState, actions }) {
   const state = h('p');
+  const keep = h('p');
   function refresh() {
     const result = load();
     state.textContent = result.ok ? `저장 상태: 정상 · 일정 ${result.data.items.length}건` : '저장 상태: 확인이 필요합니다.';
+    getKeepState().then((value) => { keep.textContent = KEEP_TEXT[value]; });
   }
   return {
     element: page('알아 두세요', actions, sheet(
       h('p', {}, '하루챙김 (', h('span', { lang: 'en' }, 'Life Board'), ')'),
       state,
+      keep,
       h('p', {}, '일정은 이 기기의 이 브라우저에만 있습니다. 브라우저 데이터를 지우거나 기기를 바꾸면 사라지며, 다른 기기와 맞춰지지 않습니다.'),
       h('p', {}, '백업 파일은 암호화되지 않으니 안전한 곳에 보관해 주세요. 전체 삭제를 해도 내려받은 백업 파일은 지워지지 않습니다.'),
       h('p', {}, '알림은 울리지 않습니다. 앱을 열어 현황판을 직접 확인해 주세요.'))),

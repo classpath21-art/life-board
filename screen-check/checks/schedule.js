@@ -1,0 +1,44 @@
+// 일정: 찾기, 고치기, 뒤로 가기, 삭제와 되돌리기, 완료 이력, 흐름 화면.
+import assert from 'node:assert/strict';
+import { sampleData } from '../data.js';
+
+export default async function check(open) {
+  const app = await open({ data: sampleData() });
+  const { page, dialog, button } = app;
+  const search = page.locator('#search');
+  const count = async () => (await app.stored()).items.length;
+  const before = await count();
+  await app.menu('일정');
+  await app.look('1-list');
+
+  await search.fill('관리비');
+  await app.has('1건');
+  await page.locator('.card-open').click();
+  assert.equal(await page.locator('#amount').inputValue(), '264,000');
+  await app.look('2-edit');
+  await page.goBack();
+  assert.equal(await search.inputValue(), '관리비');
+  await page.locator('.card-open').click();
+  await page.locator('#amount').fill('250000');
+  await app.submit();
+  await app.has('250,000원');
+
+  await page.locator('.card-open').click();
+  await button('삭제').click();
+  await app.look('3-delete');
+  await dialog.getByRole('button', { name: '취소' }).click();
+  assert.equal(await count(), before);
+  await button('삭제').click();
+  await dialog.getByRole('button', { name: '삭제' }).click();
+  await app.toasted('삭제했습니다');
+  assert.equal(await count(), before - 1);
+  await app.undo();
+  assert.equal(await count(), before);
+
+  await search.fill('자동차세');
+  await button('완료 이력').click();
+  await app.has('1건');
+  await button('흐름').click();
+  await app.has('예시약 가');
+  await app.look('4-flow');
+}

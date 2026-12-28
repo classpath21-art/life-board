@@ -240,3 +240,21 @@ export function createFolderStore(getDatabase = () => indexedDB) {
     },
   };
 }
+
+/**
+ * 저장 보호. 기기의 공간이 모자랄 때 브라우저가 이 앱의 데이터를 저절로 지우지 않게 해 달라고 요청한다.
+ * 들어줄지는 브라우저가 정한다. 사용자가 직접 지우는 것은 막지 못한다. 밖으로 보내는 것은 없다.
+ * 둘 다 'on', 'off', 브라우저에 이 기능이 없거나 알 수 없으면 'unknown'을 돌려준다.
+ */
+export function createKeeper(getStorage = () => navigator.storage) {
+  const read = async (ask) => {
+    try {
+      const storage = getStorage();
+      if (await storage.persisted()) return 'on';
+      return ask && await storage.persist() ? 'on' : 'off';
+    } catch {
+      return 'unknown';
+    }
+  };
+  return { state: () => read(false), request: () => read(true) };
+}
