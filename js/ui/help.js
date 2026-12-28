@@ -2,8 +2,9 @@
 
 import { button, h } from './dom.js';
 import { page } from './settings-pages.js';
+import { FOOD_SOURCES } from '../rules/foods.js';
 
-// 답은 두세 문장으로 쓴다. 뒤의 둘은 바로 가기의 글자와 동작이다.
+// 답은 두세 문장으로 쓰고, 여러 문단이면 목록으로 쓴다. 뒤의 둘은 바로 가기의 글자와 동작이다.
 const questions = (actions) => [
   ['병원 가는 날은 어떻게 넣나요?',
     '오른쪽 아래의 등록에서 병원을 고르고 날짜와 시간을 넣습니다. 목록에 없는 병원은 그 자리에서 새 병원 추가를 누릅니다. 다녀와서 방문 완료를 누르면 진료비와 약값도 적을 수 있습니다.',
@@ -50,9 +51,13 @@ const questions = (actions) => [
   ['말로 넣을 수 있나요?',
     '병원 방문과 납부는 됩니다. 오른쪽 아래의 등록을 누르고 맨 위에서 말로 등록을 누르고 "관리비 10만 원 25일까지"처럼 말합니다. 병원과 납부 대상은 먼저 등록해 두어야 합니다.',
     '음성 인식 방법 고르기', actions.voice],
-  ['음식 칼로리를 알 수 있나요?',
-    '전체의 칼로리 찾기에서 음식이나 과일 이름을 적고 담기를 누르면 합계가 나옵니다. 양은 반이나 2배로 바꿀 수 있습니다. 식품의약품안전처 자료의 어림값이며, 기록하지 않고 화면을 나가면 사라집니다. 음식만 찍힌 사진으로는 찾을 수 없고, 술과 과자 같은 포장 식품은 거의 없습니다.',
-    '칼로리 찾기', actions.calories],
+  ['음식의 칼로리와 당을 알 수 있나요?',
+    '전체의 칼로리·당 찾기에서 음식이나 과일 이름을 적고 담기를 누르면 칼로리, 탄수화물, 당류의 합계와 하루 기준의 몇 %인지 나옵니다. 양은 반이나 2배로 바꿀 수 있습니다. 어림값이며, 기록하지 않고 화면을 나가면 사라집니다. 음식만 찍힌 사진으로는 찾을 수 없고, 술과 과자 같은 포장 식품은 거의 없습니다.',
+    '칼로리·당 찾기', actions.calories],
+  ['음식 값과 하루 기준은 어디서 온 것인가요?',
+    ['정부와 세계보건기구의 공개 자료입니다. 원문을 보려면 주소를 길게 눌러 복사한 뒤 인터넷 앱에 붙여넣으세요. 이 앱은 아래 주소에 연결하지 않습니다.',
+      ...Object.values(FOOD_SOURCES).map(({ label, name, address }) => [h('strong', {}, label), h('span', {}, name), h('span', { class: 'address' }, address)])],
+    '칼로리·당 찾기', actions.calories],
   ['이번 달과 올해 합계는 어디서 보나요?',
     '현황판 맨 아래의 지출과 연금에 이번 달 금액이 나오고, 누르면 올해까지 펼쳐집니다. 이미 낸 돈과 입금을 확인한 연금만 셉니다. 납부 예정에 나오는 금액은 앞으로 낼 돈이라 서로 다릅니다.',
     '현황판 보기', actions.board],
@@ -92,7 +97,7 @@ export function createHelp({ actions }) {
   return {
     element: page(['help', 'morning'], '사용 방법', actions, h('div', { class: 'sheet help' }, questions(actions).map(([question, answer, label, onclick]) => h('details', {},
       h('summary', {}, question),
-      h('p', {}, answer),
+      [answer].flat().map((part) => h('p', {}, part)),
       button(label, onclick))))),
   };
 }
