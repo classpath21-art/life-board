@@ -10,7 +10,7 @@ import { button, h } from './dom.js';
 import { createTodayDoses } from './doses.js';
 import { createFoldState, foldText } from './fold.js';
 import { formatFullDate, formatMoney, formatMonth, formatRelative, formatShortDate } from './format.js';
-import { pageHead } from './heading.js';
+import { appIcon, pageHead } from './heading.js';
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
 import { storageProblem } from './problem.js';
@@ -50,7 +50,7 @@ export function createBoard({ load, loadLastBackup, actions }) {
     const header = pageHead('board', '현황판',
       h('p', { class: 'today-date' }, `오늘 ${formatFullDate(today)}`));
     header.prepend(h('p', { class: 'brand' },
-      h('img', { src: './icons/icon.svg', alt: '', width: 24, height: 24 }), '하루챙김', h('span', { class: 'brand-en', lang: 'en' }, 'Life Board')));
+      appIcon(), '하루챙김', h('span', { class: 'brand-en', lang: 'en' }, 'Life Board')));
     const result = load();
     if (!result.ok) {
       element.replaceChildren(header, storageProblem(result, actions));

@@ -118,7 +118,7 @@ main { max-width: 70rem; margin: 0 auto; padding: 1rem 1rem calc(var(--nav-heigh
 .page-title > span:last-child { min-width: 0; }
 .page-title:has(> .icon-badge) + p { margin-top: 0.375rem; }
 .page-title > .icon { flex: none; width: 1.625rem; height: 1.625rem; color: var(--accent); }
-.brand img { flex: none; width: 1.5rem; height: 1.5rem; border-radius: 0.375rem; }
+.app-icon { flex: none; width: 1.5rem; height: 1.5rem; border-radius: 0.375rem; }
 .brand { display: flex; align-items: center; gap: 0.5rem; color: var(--accent); font-weight: 700; }
 .brand-en { color: var(--muted); font-weight: 400; }
 .today-date { font-size: 1.125rem; color: var(--muted); }
@@ -673,6 +673,8 @@ dialog.lock { width: 100%; max-width: none; height: 100dvh; max-height: none; ma
 .lock-body { display: grid; gap: 0.75rem; max-width: 22rem; margin: 0 auto; }
 .lock-body p { margin: 0; }
 .lock-body h1, .lock-body h1 + .hint { text-align: center; }
+.lock-body h1:has(.app-icon) { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+.lock-body h1 .app-icon { width: 2rem; height: 2rem; border-radius: 0.5rem; }
 .lock-body > button { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
 .pin-pad { display: grid; justify-items: center; gap: 0.75rem; text-align: center; }
 .pin-pad:focus { outline: none; }

@@ -3,6 +3,9 @@
 import { h } from './dom.js';
 import { icon, iconBadge } from './icon.js';
 
+/** 앱 아이콘. 옆에 항상 앱 이름이 있다. */
+export const appIcon = () => h('img', { class: 'app-icon', src: './icons/icon.svg', alt: '', width: 24, height: 24 });
+
 /** picture는 메뉴와 같은 선 그림의 이름, 또는 색 네모 그림의 [이름, 색]이다. notes는 제목 아래의 글이다. */
 export function pageHead(picture, title, ...notes) {
   return h('header', { class: 'page-head' },
