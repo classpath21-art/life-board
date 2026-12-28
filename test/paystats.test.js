@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createItem, emptyData, validateData } from '../js/rules/items.js';
-import { categoryTrend, kindTrend, monthCompare, paidBySeries, rankSpending, seriesOf, yearCompare, yearPayments, yearSplit, yearTotals } from '../js/rules/paystats.js';
+import { barParts, categoryTrend, kindTrend, monthCompare, paidBySeries, rankSpending, seriesOf, yearCompare, yearPayments, yearSplit, yearTotals } from '../js/rules/paystats.js';
 import { parseForm } from '../js/rules/form.js';
 import { groupDigits } from '../js/ui/format.js';
 
@@ -165,6 +165,19 @@ test('월별과 해마다의 막대는 보는 해의 그래프와 같은 색으�
   // 아직 내지 않은 것은 넣지 않고, 보는 해에 없는 종류는 그 밖이다.
   assert.deepEqual(paidBySeries(data, '2027-03', slots, 'kind'), [{ series: slots.get('kind-gas'), paid: 200 }]);
   assert.deepEqual(paidBySeries(data, '2026', new Map(), 'kind'), [{ series: 4, paid: 9 }]);
+});
+
+test('이어 붙인 막대는 아주 작은 금액도 막대 안에 보인다', () => {
+  const ends = (parts) => parts.at(-1).start + parts.at(-1).width;
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ${b}`);
+  const parts = barParts([{ series: 0, paid: 9950 }, { series: 1, paid: 0 }, { series: 2, paid: 50 }], 10000);
+  assert.deepEqual(parts.map(({ series }) => series), [0, 2]);
+  assert.equal(parts[1].width, 1);
+  near(ends(parts), 100);
+  near(ends(barParts([{ series: 0, paid: 1 }, { series: 1, paid: 60 }, { series: 2, paid: 19 }], 100)), 80);
+  assert.deepEqual(barParts([{ series: 3, paid: 25 }], 100), [{ series: 3, start: 0, width: 25 }]);
+  for (const part of barParts([{ series: 0, paid: 1 }, { series: 1, paid: 1 }], 1000)) assert.ok(part.width >= 1);
+  assert.deepEqual([barParts([], 100), barParts([{ series: 0, paid: 0 }], 0)], [[], []]);
 });
 
 test('해마다의 지출 금액을 가까운 해부터 보여준다', () => {

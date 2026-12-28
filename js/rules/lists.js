@@ -46,18 +46,6 @@ export function groupBoard(items, today) {
   return { groups, laterPayments };
 }
 
-/**
- * 현황판의 숫자. medicines는 복용 완료하지 않은 약에서 시작 전인 약을 뺀 수,
- * clinics는 미완료 방문이 있거나 그 약을 처방한 병원의 수다.
- */
-export function boardCounts(items, today) {
-  const pending = items.filter((item) => item.completedAt === null);
-  const medicines = pending.filter((item) => item.type === 'medicine' && item.startDate <= today);
-  const visits = pending.filter((item) => item.type === 'visit');
-  const clinicIds = new Set([...visits, ...medicines].map((item) => item.clinicId).filter((id) => id !== null));
-  return { clinics: clinicIds.size, medicines: medicines.length };
-}
-
 /** 같은 종류의 최근 등록. 이름과 병원, 납부 대상이 같으면 가장 나중 것만 남긴다. */
 export function recentItems(items, type, limit = 5) {
   const seen = new Set();

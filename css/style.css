@@ -412,6 +412,9 @@ dialog .field-error, dialog .field .hint { margin-bottom: 0; }
 /* 오늘 복용과 복용 기록. */
 .doses { margin-bottom: 1.25rem; }
 .hero { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem; padding: 1rem; border-radius: var(--round); background: var(--soft); }
+.dose-hero { width: 100%; margin: 0; border: 0; font-weight: 400; text-align: left; }
+.dose-hero[aria-expanded="true"] .fold-mark { transform: rotate(180deg); }
+.dose-details { margin-top: 0.75rem; }
 .hero > .icon-badge { background: var(--surface); }
 .hero p { color: var(--muted); }
 .hero .soon { color: var(--today); font-weight: 700; }

@@ -4,18 +4,37 @@ import { sampleData } from '../data.js';
 
 export default async function check(open) {
   const app = await open({ data: sampleData() });
-  const { button } = app;
+  const { page, button } = app;
+  const top = button(/오늘 먹을 약|오늘 약을/);
+  const isOpen = async () => (await top.getAttribute('aria-expanded')) === 'true' && await button(/^복용 기록 보기/).isVisible();
   const doses = async () => (await app.stored()).doses.map(({ slot, status, time }) => [slot, status, time]);
   await app.has('오늘 먹을 약 2개 남았어요');
+  // 기록할 시간이면 펼쳐져 있고, 직접 접었다 펼 수 있다.
+  assert.ok(await isOpen());
+  await top.click();
+  assert.ok(!(await isOpen()));
+  await top.click();
   await button('예시약 가 먹었어요').first().click();
   assert.deepEqual(await doses(), [['morning', 'taken', '11:30']]);
   await app.has('오늘 먹을 약 1개 남았어요');
+  assert.ok(!(await isOpen()), '기록을 마치면 접힌다');
   await app.look('1-taken');
   await app.undo();
   assert.deepEqual(await doses(), []);
   await app.settle();
   await button('예시약 가 건너뛰기').first().click();
   assert.deepEqual((await doses())[0].slice(0, 2), ['morning', 'skipped']);
+  // 아침에 접어 두어도 자기 전 시간이 되면 다시 펼쳐진다.
+  await top.click();
+  await top.click();
+  assert.ok(!(await isOpen()));
+  await page.clock.setSystemTime(new Date('2026-12-27T22:00:30+09:00'));
+  await page.clock.runFor(16000);
+  await app.has('지금 기록할 시간: 자기 전 오후 10:00');
+  assert.ok(await isOpen());
+  await button('예시약 가 먹었어요').click();
+  await app.has('오늘 약을 모두 기록했어요');
+  assert.ok(!(await isOpen()));
   await app.menu('전체');
   await button(/^복용 기록/).click();
   await app.look('2-history');
