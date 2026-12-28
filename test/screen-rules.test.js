@@ -5,7 +5,7 @@ import { completeItem } from '../js/rules/completion.js';
 import { weekday } from '../js/rules/dates.js';
 import { parseForm } from '../js/rules/form.js';
 import { createItem, validateItem } from '../js/rules/items.js';
-import { filterItems, groupBoard } from '../js/rules/lists.js';
+import { filterItems, groupBoard, isThisMonth } from '../js/rules/lists.js';
 
 const payee = { id: 'p', name: '가짜 납부', kindId: null, organization: null, method: null, varies: false, endDate: null, memo: '', sensitive: false };
 const doseDefaults = { doseTimes: { morning: '08:00', noon: '12:30', evening: '19:00', bedtime: '22:00' }, doses: [], payees: [payee], payKinds: [], pensions: [], deposits: [] };
@@ -114,7 +114,7 @@ test('현황판은 지남과 오늘을 먼저 모으고 나머지를 종류별�
   const visit = (id, dueDate) => createItem({ type: 'visit', clinicId: 'c', dueDate }, id);
   const pay = (id, dueDate) => createItem({ type: 'payment', payeeId: id, dueDate }, id);
   const medicine = (id, startDate, days) => createItem({ type: 'medicine', medicineId: id, startDate, days }, id);
-  const { groups, laterPayments } = groupBoard([
+  const { groups, laterPayments, laterDate } = groupBoard([
     visit('먼 방문', '2027-06-01'), visit('방문', '2027-01-17'), visit('지난 방문', '2027-01-09'),
     pay('오늘 납부', today), pay('납부', '2027-02-09'), pay('먼 납부', '2027-02-10'),
     medicine('복용 중', '2027-01-01', 12), medicine('시작 전', '2027-01-11', 10), medicine('긴 약', '2027-01-01', 90), medicine('마지막 날', '2027-01-10', 1),
@@ -123,5 +123,11 @@ test('현황판은 지남과 오늘을 먼저 모으고 나머지를 종류별�
   assert.deepEqual(Object.fromEntries(Object.entries(groups).map(([name, members]) => [name, members.map((item) => item.id)])), {
     overdue: ['지난 방문'], today: ['오늘 납부', '마지막 날'], visits: ['방문', '먼 방문'], medicines: ['복용 중', '시작 전', '긴 약'], payments: ['납부'],
   });
-  assert.equal(laterPayments, 1);
+  assert.deepEqual([laterPayments, laterDate], [1, '2027-02-10']);
+});
+
+test('현황판의 이번 달은 달이 바뀌어도 앞으로 7일까지 넣는다', () => {
+  const near = (today, ...dates) => dates.map((date) => isThisMonth(date, today));
+  assert.deepEqual(near('2026-12-29', '2026-12-31', '2027-01-01', '2027-01-05', '2027-01-06', '2027-12-30'), [true, true, true, false, false]);
+  assert.deepEqual(near('2027-01-01', '2027-01-31', '2027-02-01'), [true, false]);
 });

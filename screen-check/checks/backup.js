@@ -20,6 +20,7 @@ export default async function check(open) {
   assert.deepEqual(JSON.parse(saved), before);
 
   await upload('{}');
+  await page.getByText('기존 일정은 그대로입니다').first().waitFor();
   await app.has('기존 일정은 그대로입니다');
   assert.deepEqual(await app.stored(), before);
 

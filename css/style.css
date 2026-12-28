@@ -181,13 +181,15 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 /* 접는 묶음. 접혀 있어도 가장 급한 날짜는 보인다. */
 .fold-title { font-size: 1.125rem; font-weight: 700; }
 .fold-button[aria-expanded="true"] .fold-mark { transform: rotate(180deg); }
-.fold-line { color: var(--muted); }
+.fold-line { color: var(--muted); font-size: 1rem; }
 /* 날짜와 시각은 줄 중간에서 끊지 않는다. */
 .keep { display: inline-block; }
 .fold-line.soon { color: var(--today); font-weight: 700; }
 .fold-body { padding-bottom: 0.75rem; }
 .fold-body .card { padding: 0.75rem 0; border-top: 1px solid var(--line); border-radius: 0; }
 .fold-body .cards { gap: 0; }
+.fold-month { margin: 0; padding: 0.5rem 0; font-size: 1rem; }
+.cards + .fold-more { padding-top: 0.5rem; border-top: 1px solid var(--line); }
 .all-clear { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1.25rem; padding: 0.875rem 1rem; border-radius: var(--round); background: var(--soft); color: var(--accent); font-weight: 600; }
 .cards + .none { margin-top: 0.5rem; }
 .none { color: var(--muted); }
