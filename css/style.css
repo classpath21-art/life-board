@@ -364,6 +364,7 @@ dialog .field-error { margin-bottom: 0; }
 .compare { width: 100%; margin-bottom: 0.75rem; border-collapse: collapse; }
 .compare th, .compare td { padding: 0.125rem 0.25rem; border-bottom: 1px solid var(--line); text-align: end; }
 .compare tbody th { color: var(--muted); font-weight: 400; text-align: start; }
+.form-actions .reset-note { margin: 0.5rem 0 0; }
 .backup-first { margin-bottom: 1rem; }
 .backup-first button { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; }
 .backup-first p { margin: 0.5rem 0 0; }

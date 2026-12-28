@@ -273,14 +273,24 @@ export function confirmBackup({ folderName, fileName }) {
 
 /** 백업 폴더를 정한다. folder는 지금 고른 폴더나 null이다. 답은 'pick', 'reset', 그만두면 null이다. */
 export function askBackupFolder(folder) {
+  const guide = folder
+    ? [
+      h('p', {}, labeled('지금 폴더', folder.name)),
+      h('p', {}, '다른 폴더로 바꾸려면 휴대폰 안의 빈 새 폴더를 고르세요. 클라우드 폴더를 고르면 백업 파일이 인터넷으로 올라갈 수 있습니다.'),
+    ]
+    : [
+      h('p', {}, '폴더 고르기가 열리면 새 폴더를 만들고 그 폴더를 골라 허용합니다. 이름은 ', h('strong', { lang: 'en' }, FOLDER_NAME), '을 권합니다.'),
+      h('p', {}, '앱은 고른 폴더의 파일만 볼 수 있습니다. 사진이나 문서가 든 폴더 말고 빈 새 폴더를 고르세요.'),
+      h('p', {}, '휴대폰 안의 폴더를 고르세요. 구글 드라이브 같은 클라우드 폴더를 고르면 백업 파일이 인터넷으로 올라갈 수 있습니다.'),
+    ];
   return open('백업 폴더 정하기', (close) => h('div', {},
-    folder ? h('p', {}, labeled('지금 폴더', folder.name)) : null,
-    h('p', {}, '폴더 고르기가 열리면 새 폴더를 만들고 그 폴더를 골라 허용합니다. 이름은 ', h('strong', { lang: 'en' }, FOLDER_NAME), '을 권합니다.'),
-    h('p', {}, '앱은 고른 폴더의 파일만 볼 수 있습니다. 사진이나 문서가 든 폴더 말고 빈 새 폴더를 고르세요.'),
-    h('p', {}, '휴대폰 안의 폴더를 고르세요. 구글 드라이브 같은 클라우드 폴더를 고르면 백업 파일이 인터넷으로 올라갈 수 있습니다.'),
+    guide,
     h('div', { class: 'form-actions' },
       button(folder ? '다른 폴더 고르기' : '폴더 고르기', () => close('pick'), { class: 'primary wide' }),
-      folder ? button('다운로드 폴더로 되돌리기', () => close('reset'), { class: 'wide' }) : null,
+      folder ? [
+        h('p', { class: 'wide reset-note' }, '아래를 누르면 다음 백업부터 다운로드 폴더에 저장합니다. 지금 폴더와 그 안의 파일은 그대로 남습니다.'),
+        button('다운로드 폴더로 되돌리기', () => close('reset'), { class: 'wide' }),
+      ] : null,
       button('취소', () => close(null), { class: 'wide', autofocus: true }))));
 }
 
