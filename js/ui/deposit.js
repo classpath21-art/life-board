@@ -60,7 +60,7 @@ export function depositCard(entry, today, actions) {
       h('p', {}, labeled('입금 예정일', formatDate(entry.date, today))),
       h('p', { class: 'card-detail' }, depositAmount(entry)),
       entry.more > 0 ? h('p', { class: 'row-note' }, `확인할 입금이 ${entry.more}건 더 있습니다.`) : null),
-    button('입금 확인', () => actions.openDeposit(pension.id, entry.month), { class: entry.state === 'planned' ? '' : 'primary', 'aria-label': `${title} 입금 확인` }));
+    button('입금 확인', () => actions.openDeposit(pension.id, entry.month), { class: entry.state === 'planned' ? '' : 'complete tone-pension', 'aria-label': `${title} 입금 확인` }));
 }
 
 /**

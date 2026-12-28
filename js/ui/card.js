@@ -39,7 +39,7 @@ function badgeOf(item, data, hidden = false) {
 
 function doneButton(item, name, actions) {
   const label = DONE_LABEL[item.type];
-  return button(label, () => actions.complete(item), { class: 'primary', 'aria-label': `${name} ${label}` });
+  return button(label, () => actions.complete(item), { class: `complete tone-${item.type}`, 'aria-label': `${name} ${label}` });
 }
 
 function doneDateLabel(item) {
