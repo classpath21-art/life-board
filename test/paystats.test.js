@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createItem, emptyData, validateData } from '../js/rules/items.js';
-import { categoryTrend, kindTrend, monthCompare, rankSpending, yearCompare, yearPayments, yearSplit, yearTotals } from '../js/rules/paystats.js';
+import { categoryTrend, kindTrend, monthCompare, paidBySeries, rankSpending, seriesOf, yearCompare, yearPayments, yearSplit, yearTotals } from '../js/rules/paystats.js';
 import { parseForm } from '../js/rules/form.js';
 import { groupDigits } from '../js/ui/format.js';
 
@@ -149,6 +149,22 @@ test('종류 하나의 기록이 적거나 막혔으면 평균과 비교를 만�
   assert.equal(waiting.yearChange.state, 'overdue');
   const missing = trend([pay('1', 'a', '2026-02-28', null), pay('2', 'a', '2027-02-28', 80)]);
   assert.equal(missing.yearChange.state, 'missing');
+});
+
+test('월별과 해마다의 막대는 보는 해의 그래프와 같은 색으로 나눈다', () => {
+  const today = '2028-02-01';
+  const slots = seriesOf(data, '2027', today, 'kind');
+  assert.deepEqual(yearSplit(data, '2027', today, 'kind').parts.map(({ key }) => slots.get(key)), [0, 1, 2, 3, 4]);
+  const { months, paid } = yearPayments(data.items, '2027');
+  const year = paidBySeries(data, '2027', slots, 'kind');
+  assert.equal(year.reduce((sum, row) => sum + row.paid, 0), paid);
+  assert.deepEqual(year.map(({ series }) => series), [0, 1, 2, 3, 4]);
+  const january = paidBySeries(data, '2027-01', slots, 'kind');
+  assert.deepEqual(january, yearSplit(data, '2027', today, 'kind').months[0].parts.map((part, series) => ({ series, paid: part.paid })).filter((row) => row.paid > 0));
+  assert.equal(january.reduce((sum, row) => sum + row.paid, 0), months[0].paid);
+  // 아직 내지 않은 것은 넣지 않고, 보는 해에 없는 종류는 그 밖이다.
+  assert.deepEqual(paidBySeries(data, '2027-03', slots, 'kind'), [{ series: slots.get('kind-gas'), paid: 200 }]);
+  assert.deepEqual(paidBySeries(data, '2026', new Map(), 'kind'), [{ series: 4, paid: 9 }]);
 });
 
 test('해마다의 지출 금액을 가까운 해부터 보여준다', () => {

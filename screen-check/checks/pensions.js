@@ -115,6 +115,7 @@ export default async function check(open) {
   const [now, other] = [await years.locator('.year-shown > .pay-bar').boundingBox(), await years.locator('button .pay-bar').first().boundingBox()];
   assert.ok(Math.abs(now.width - other.width) < 1, `막대의 너비가 다릅니다: ${now.width}, ${other.width}`);
   assert.equal(await button(/^2023년/).count(), 0);
+  await app.has('월평균 190,833원 · 받은 12개월 지금 보는 해 2025년 1~11월보다', years);
   await button('모두 보기 (4개)').click();
   await button(/^2023년/).waitFor();
   await button('3개만 보기').click();
@@ -128,7 +129,7 @@ export default async function check(open) {
   await app.look('7-empty');
   await button('올해로').click();
   await button('다음 해').click();
-  await app.has('2027년 아직 받은 것 없음 지금 보는 해', years);
+  await app.has('2027년 0원 아직 받은 것이 없음 지금 보는 해', years);
 
   // 입금 등록에서 연금을 골라 확인한다.
   await app.settle();

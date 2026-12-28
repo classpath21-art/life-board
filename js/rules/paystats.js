@@ -219,6 +219,15 @@ export function rankSpending(data, period, today, by) {
   }).filter(({ count }) => count > 0).sort(byTotal);
 }
 
+/** 한 해의 그래프에서 몫마다 쓰는 색의 차례. 묶음의 key에서 찾는다. 월별과 해마다의 막대도 이것을 따라 한 화면에서 같은 종류가 같은 색이 되게 한다. */
+export const seriesOf = (data, year, today, by) => partsOf(rankSpending(data, year, today, by)).slots;
+
+/** 한 달이나 한 해의 지출 금액을 색(seriesOf의 결과)마다 모은다. 색이 없는 것은 그 밖이다. [{ series, paid }] */
+export function paidBySeries(data, period, slots, by) {
+  const sorted = groupBy(spendingEntries(data, by).filter(({ date, pending }) => !pending && date.startsWith(period)), ({ key }) => slots.get(key) ?? SPLIT_LIMIT);
+  return sorted.map(([series, own]) => ({ series, paid: total(own) })).filter(({ paid }) => paid > 0).sort((a, b) => a.series - b.series);
+}
+
 const byLateDue = (a, b) => (a.dueDate < b.dueDate ? 1 : -1);
 const monthsBefore = (month, count) => monthOf(addMonths(`${month}-01`, -count) ?? '0000-00');
 

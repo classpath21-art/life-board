@@ -38,7 +38,7 @@ export function createPayCategory({ load, actions }, { period, category }) {
     const named = category !== null;
     return [
       named ? group('종류별', kinds.map((entry, index) => rankRow(entry, index, total, {
-        series: true, leftName: '납부할 금액', onOpen: entry.hidden ? null : () => actions.payTrend(period, entry.kind.id),
+        series: index, leftName: '납부할 금액', onOpen: entry.hidden ? null : () => actions.payTrend(period, entry.kind.id),
       }))) : null,
       payees.length > 0 ? group(`납부 대상 ${payees.length}개`, payees.map((entry) => payeeFold(entry, data, today))) : null,
       hidden ? group('이름을 숨긴 납부', [payeeFold(hidden, data, today)]) : null,
