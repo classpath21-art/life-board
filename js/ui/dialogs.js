@@ -263,10 +263,11 @@ export function confirmDirectVoice() {
   ], '동의하고 사용', { danger: false });
 }
 
-export function confirmBackup() {
+/** folderName은 고른 백업 폴더의 이름이고, 고르지 않았으면 null이다. 브라우저가 알려 주지 않아 전체 경로는 보여줄 수 없다. */
+export function confirmBackup({ folderName, fileName }) {
   return confirm('백업 파일을 저장할까요?', [
+    h('p', {}, labeled('저장할 곳', folderName ? `${folderName} 폴더` : '다운로드 폴더'), h('br'), labeled('파일 이름', fileName)),
     '이 파일은 암호화되지 않습니다. 파일을 여는 사람은 숨긴 이름과 메모, 약 사진까지 모두 볼 수 있습니다.',
-    '다른 사람과 함께 쓰는 곳에는 두지 마세요.',
   ], '파일 저장', { danger: false });
 }
 
