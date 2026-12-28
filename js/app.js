@@ -570,7 +570,7 @@ function createEntryEditor({ list, view = list, label, catalog, createEntry }, i
   const previous = id && loaded.ok ? findEntry(loaded.data[list], id) : null;
   if (id && !previous) return null;
   const leave = () => navigate(view, null, true);
-  return createCatalogScreen(label, createEntry, {
+  return createCatalogScreen(list, label, createEntry, {
     previous,
     onCancel: leave,
     onSave(fields) {

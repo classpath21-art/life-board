@@ -26,13 +26,30 @@ export default async function check(open) {
     ['화면 밝기'], ['말로 등록'], ['앱 잠금'], ['백업과 복원'], ['사용 방법'], ['알아 두세요'],
   ];
   assert.equal(await page.locator('.settings .row, .settings .tool').count(), pages.length);
+  const drawing = (locator) => locator.locator('path').first().getAttribute('d');
+  const titleIcon = page.locator('h1 .icon');
   for (const [label, title = label] of pages) {
-    await button(new RegExp(`^${label}`)).click();
+    const opener = button(new RegExp(`^${label}`));
+    const picture = await drawing(opener);
+    const color = await opener.locator('.icon-badge').getAttribute('class');
+    await opener.click();
     assert.equal(await app.title(), title);
+    // 제목 앞의 그림은 누른 줄의 그림과 같다.
+    assert.equal(await drawing(titleIcon), picture, title);
+    assert.equal(await page.locator('h1 .icon-badge').getAttribute('class'), color, title);
     await app.look(`2-${label.replaceAll(' ', '')}`);
     await page.goBack();
     assert.equal(await app.title(), '전체');
   }
+
+  // 메뉴의 화면은 아래 메뉴와 같은 그림이고, 현황판에는 앱 아이콘도 나온다.
+  for (const label of ['일정', '지출', '연금', '전체', '현황판']) {
+    const tab = page.locator('.nav').getByRole('button', { name: label });
+    await tab.click();
+    assert.equal(await drawing(titleIcon), await drawing(tab), label);
+  }
+  assert.ok(await page.locator('.brand img').evaluate((image) => image.decode().then(() => image.naturalWidth > 0)));
+  await app.menu('전체');
 
   await button(/^화면 밝기/).click();
   await button('어둡게').click();

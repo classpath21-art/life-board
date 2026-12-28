@@ -15,7 +15,7 @@ const about = ({ source, size }) => `${source} · ${size} 기준`;
 export function createCalories({ actions }) {
   let foods = null;
   let picks = [];
-  const field = createField('food', '음식 이름', textInput({ placeholder: '예: 된장찌개', enterkeyhint: 'search' }), 'food');
+  const field = createField('food', '음식 이름', textInput({ placeholder: '예: 된장찌개', enterkeyhint: 'search' }), 'search');
   const status = h('p', { class: 'hint', role: 'status' }, '음식 자료를 여는 중입니다.');
   const found = h('div', { class: 'foods' });
   const picked = h('div', { class: 'foods' });
@@ -78,7 +78,7 @@ export function createCalories({ actions }) {
   }).catch(() => { status.textContent = '음식 자료를 열지 못했습니다. 인터넷에 연결한 뒤 앱을 닫았다가 다시 열어 주세요.'; });
 
   return {
-    element: page('칼로리 찾기', actions,
+    element: page(['food', 'noon'], '칼로리 찾기', actions,
       h('div', { class: 'food-search' }, field.element, status),
       found, picked,
       h('div', { class: 'backup-tips' },

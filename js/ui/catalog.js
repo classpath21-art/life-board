@@ -4,7 +4,11 @@ import { todayLocal } from '../rules/dates.js';
 import { particle } from '../rules/words.js';
 import { button, h } from './dom.js';
 import { createFoldState, foldLine, foldText } from './fold.js';
+import { pageHead } from './heading.js';
 import { storageProblem } from './problem.js';
+
+// 목록마다 제목 앞의 그림. 전체 화면의 줄과 같다.
+const BADGES = { clinics: ['hospital', 'visit'], medicines: ['pill', 'medicine'], payees: ['card', 'payment'], payKinds: ['card', 'payment'], pensions: ['bank', 'pension'] };
 
 /**
  * list는 저장 데이터의 목록 이름, onAdd는 새로 추가하는 화면 열기다. links는 추가 버튼 옆의 [글자, 동작]이다.
@@ -15,7 +19,7 @@ export function createCatalogList({ load, actions, list, label, card = null, ren
   const results = h('div');
   const { fold } = createFoldState();
   const element = h('div', { class: 'narrow' },
-    h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, `${label} 관리`)),
+    pageHead(BADGES[list], `${label} 관리`),
     h('div', { class: 'form-actions' },
       button(`새 ${label} 추가`, onAdd, { class: 'primary' }),
       links.map(([text, onclick]) => button(text, onclick))),
@@ -44,10 +48,10 @@ export function createCatalogList({ load, actions, list, label, card = null, ren
 }
 
 /** createEntry(options)는 입력 폼을 만든다. options.previous가 있으면 수정이다. */
-export function createCatalogScreen(label, createEntry, options) {
+export function createCatalogScreen(list, label, createEntry, options) {
   return {
     element: h('div', { class: 'narrow' },
-      h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, options.previous ? `${label} 수정` : `새 ${label} 추가`)),
+      pageHead(BADGES[list], options.previous ? `${label} 수정` : `새 ${label} 추가`),
       createEntry(options)),
   };
 }

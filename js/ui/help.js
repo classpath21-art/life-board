@@ -87,7 +87,7 @@ const questions = (actions) => [
 
 export function createHelp({ actions }) {
   return {
-    element: page('사용 방법', actions, h('div', { class: 'sheet help' }, questions(actions).map(([question, answer, label, onclick]) => h('details', {},
+    element: page(['help', 'morning'], '사용 방법', actions, h('div', { class: 'sheet help' }, questions(actions).map(([question, answer, label, onclick]) => h('details', {},
       h('summary', {}, question),
       h('p', {}, answer),
       button(label, onclick))))),

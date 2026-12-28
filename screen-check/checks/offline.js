@@ -11,7 +11,7 @@ export default async function check(open) {
   const before = await app.stored();
 
   // 브라우저에 예전 파일이 남아 있어도 새 버전을 받고 데이터는 그대로 둔다.
-  server.patch.set('js/ui/board.js', (text) => text.replace("'현황판')", "'새 현황판')"));
+  server.patch.set('js/ui/board.js', (text) => text.replace("'현황판'", "'새 현황판'"));
   await page.reload();
   assert.equal(await app.title(), '새 현황판');
   assert.deepEqual(await app.stored(), before);

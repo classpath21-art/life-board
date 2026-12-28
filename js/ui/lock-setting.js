@@ -134,7 +134,7 @@ export function createLockPage({ loadLock, saveLock, keys, loadLastBackup, actio
   });
 
   return {
-    element: page('앱 잠금', actions, off, on, error,
+    element: page(['lock', 'medicine'], '앱 잠금', actions, off, on, error,
       h('section', { class: 'panel' }, h('h2', {}, '알아 두세요'),
         h('p', {}, '화면을 가리는 잠금입니다. 기록과 백업 파일을 암호로 바꾸지는 않습니다.'),
         h('p', {}, '숫자를 잊으면 지문이나 복구 번호로 엽니다. 셋 다 안 되면 모두 지우고 백업 파일로 되살려야 하니 백업을 자주 해 주세요.'),

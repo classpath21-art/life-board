@@ -70,6 +70,7 @@ export default async function check(open) {
   for (let count = 0; count < 3; count += 1) await page.keyboard.press('Escape');
   await lock.waitFor(); // 브라우저가 닫아도 바로 다시 열린다.
   assert.equal(await page.locator('main').isVisible(), false);
+  assert.ok(await app.page.locator('dialog.lock h1 .app-icon').evaluate((image) => image.decode().then(() => image.naturalWidth > 0)));
   await app.look('2-locked');
   await page.keyboard.type(PIN);
   await opened();

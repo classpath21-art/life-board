@@ -5,6 +5,7 @@ import { SLOTS } from '../rules/items.js';
 import { button, h } from './dom.js';
 import { createField, showErrors, timeInput } from './field.js';
 import { SLOT_LABEL, formatTime } from './format.js';
+import { pageHead } from './heading.js';
 import { icon, iconBadge } from './icon.js';
 
 /** onSave(doseTimes)는 저장 결과를 돌려준다. */
@@ -27,8 +28,7 @@ export function createDoseTimesScreen({ doseTimes, onSave, onCancel }) {
 
   return {
     element: h('div', { class: 'narrow' },
-      h('header', { class: 'page-head' },
-        h('h1', { tabindex: '-1' }, '복용 시간'),
+      pageHead(['clock', 'noon'], '복용 시간',
         h('p', { class: 'hint' }, '한 번만 정하면 모든 약에 쓰입니다. 실제로 먹는 시간은 처방받은 대로 정하세요.')),
       h('form', { novalidate: true, onsubmit: submit },
         Object.values(fields).map((field) => field.element),

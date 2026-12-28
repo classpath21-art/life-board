@@ -5,6 +5,7 @@ import { todayLocal } from '../rules/dates.js';
 import { categoryTrend } from '../rules/paystats.js';
 import { button, h } from './dom.js';
 import { formatDate, formatMoney, formatVisitCost } from './format.js';
+import { pageHead } from './heading.js';
 import { monthBelow } from './pay-compare.js';
 import { categoryName, createFolds, formatRange, rankRow, yearChart } from './paystats.js';
 import { storageProblem } from './problem.js';
@@ -48,7 +49,7 @@ export function createPayCategory({ load, actions }, { period, category }) {
 
   function refresh() {
     const today = todayLocal();
-    const header = h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, categoryName(category)));
+    const header = pageHead(['card', 'payment'], categoryName(category));
     const back = h('div', { class: 'form-actions pay-links' }, button('돌아가기', () => history.back()));
     const result = load();
     if (!result.ok) {

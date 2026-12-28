@@ -5,6 +5,7 @@ import { todayLocal } from '../rules/dates.js';
 import { kindTrend } from '../rules/paystats.js';
 import { button, h } from './dom.js';
 import { formatMoney, formatMonth } from './format.js';
+import { pageHead } from './heading.js';
 import { monthBelow } from './pay-compare.js';
 import { createFolds, formatRange, yearChart } from './paystats.js';
 import { storageProblem } from './problem.js';
@@ -63,7 +64,7 @@ export function createPayTrend({ load, actions }, { period, kindId }) {
     const today = todayLocal();
     const result = load();
     const back = h('div', { class: 'form-actions pay-links' }, button('돌아가기', () => history.back()));
-    const header = (title) => h('header', { class: 'page-head' }, h('h1', { tabindex: '-1' }, title));
+    const header = (title) => pageHead(['card', 'payment'], title);
     if (!result.ok) {
       element.replaceChildren(header('지출'), back, storageProblem(result, actions));
       return;

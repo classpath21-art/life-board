@@ -5,10 +5,12 @@ import { cleanCode, isAway } from '../rules/lock.js';
 import { button, h, labeled } from './dom.js';
 import { createField, numberInput, textInput } from './field.js';
 import { isAskingFinger } from './fingerprint.js';
+import { appIcon } from './heading.js';
 import { icon } from './icon.js';
 import { createPinPad, createPinSetup, waitText } from './pin-pad.js';
 
 const RESET_WORD = '초기화';
+const lockedTitle = () => [appIcon(), h('span', {}, '하루챙김이 잠겨 있습니다')];
 const root = document.documentElement;
 
 let opening = null; // 잠겨 있는 동안의 { promise, resolve }
@@ -50,7 +52,7 @@ export function createLock({ loadLock, keys, backupInfo, onReset, onOpen }) {
       return;
     }
     const error = h('p', { class: 'field-error', role: 'alert' }, message);
-    show('하루챙김이 잠겨 있습니다',
+    show(lockedTitle(),
       h('p', { class: 'hint' }, '지문이나 숫자로 열어 주세요.'),
       error,
       button([icon('finger'), '지문으로 열기'], () => askFinger((text) => { error.textContent = text; }), { class: 'primary' }),
@@ -77,7 +79,7 @@ export function createLock({ loadLock, keys, backupInfo, onReset, onOpen }) {
         return result.ok ? null : result.error.message;
       },
     });
-    show('하루챙김이 잠겨 있습니다', pad.element, button('숫자를 잊었어요', showForgot));
+    show(lockedTitle(), pad.element, button('숫자를 잊었어요', showForgot));
     pad.element.focus({ preventScroll: true });
   }
 
