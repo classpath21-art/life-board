@@ -131,8 +131,8 @@ test('한 해의 합계와 지난해와의 차이는 다 들어온 달까지만 
   assert.deepEqual([paid, left, rows.length, monthly[0].paid, monthly[2].left], [2200, 10000, 1, 1100, 1000]);
   assert.deepEqual(yearTotals(data, '2027-03-01').map((entry) => entry.rows.map((row) => [row.pension.id, row.series, row.paid])), [[['a', 0, 2200]], [['a', 0, 12000]]]);
   assert.deepEqual(yearTotals(data, '2027-03-01').map(({ rows: _, ...entry }) => entry), [
-    { year: '2027', before: '2026', until: 2, paid: 2200, state: 'more', change: 200 },
-    { year: '2026', before: '2025', until: 12, paid: 12000, state: 'none', change: 0 },
+    { year: '2027', before: '2026', until: 2, paid: 2200, paidMonths: 2, average: 1100, state: 'more', change: 200 },
+    { year: '2026', before: '2025', until: 12, paid: 12000, paidMonths: 12, average: 1000, state: 'none', change: 0 },
   ]);
 });
 

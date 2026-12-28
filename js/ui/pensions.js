@@ -8,10 +8,11 @@ import { button, h, labeled, svg } from './dom.js';
 import { HOLIDAY_RULE_LABEL, PENSION_KIND_LABEL, formatDate, formatFullDate, formatGuarantee, formatMoney, formatMonth, formatPensionCycle } from './format.js';
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
-import { bar, formatPeriod, seriesClass, yearChart, yearSection, withYear } from './paystats.js';
+import { bar, formatPeriod, seriesClass, yearChart, yearRow, yearSection, withYear } from './paystats.js';
 import { storageProblem } from './problem.js';
 
 const monthOf = (date) => date.slice(0, 7);
+const MONTH_HINT = '입금은 실제로 들어온 날이 아니라 기본 지급일이 있는 달로 셉니다.';
 const missingNote = (missing) => (missing > 0 ? h('p', {}, `금액을 적지 않은 ${missing}건은 0원으로 셌습니다.`) : null);
 
 function depositRow(entry, today, actions) {
@@ -108,7 +109,7 @@ export function createPensions({ load, actions }) {
       // 하나뿐이면 아래의 입금과 같은 내용이다.
       byPension.length > 1 ? pensionRows(byPension, paid, (row) => rowChange(row, `${Number(before.slice(5))}월`)) : null,
       entries.length > 0 ? h('section', { class: 'group' }, h('h2', { class: 'section-title' }, `입금 ${entries.length}건`), rows(entries)) : h('p', { class: 'none' }, '이 달에 받는 연금이 없습니다.'),
-      h('p', { class: 'hint' }, '입금은 실제로 들어온 날이 아니라 기본 지급일이 있는 달로 셉니다.'),
+      h('p', { class: 'hint' }, MONTH_HINT),
     ];
   }
 
@@ -117,20 +118,14 @@ export function createPensions({ load, actions }) {
     const { months, parts, rows, paid, left, missing, count } = yearDeposits(data, year, today);
     const totals = withYear(yearTotals(data, today), year);
     const max = Math.max(...totals.map((entry) => entry.paid), 1);
-    function yearRow(entry) {
-      if (entry.empty) {
-        return h('div', { class: 'sheet-body year-shown' },
-          h('span', { class: 'pay-line' }, h('strong', {}, `${Number(year)}년`), h('strong', { class: 'pay-amount' }, count > 0 ? '아직 받은 것 없음' : '기록 없음')),
-          stackBar([], max), h('span', { class: 'row-note' }, '지금 보는 해'));
-      }
+    function rowOf(entry) {
+      const isCurrent = entry.year === year;
       const range = entry.until > 0 && entry.until < 12 ? ` ${entry.until === 1 ? '1월' : `1~${entry.until}월`}` : '';
-      const text = [
-        h('span', { class: 'pay-line' }, h('strong', {}, `${Number(entry.year)}년`), h('strong', { class: 'pay-amount' }, formatMoney(entry.paid))),
-        stackBar(entry.rows, max),
-        changeLine(entry, `${Number(entry.before)}년${range}`, '아직 다 들어온 달이 없어 비교하지 않음', 'span')];
-      if (entry.year === year) return h('div', { class: 'sheet-body year-shown' }, text, h('span', { class: 'row-note' }, '지금 보는 해'));
-      return button([h('span', { class: 'row-text' }, text), icon('next', 'row-mark')],
-        () => openAt(`${entry.year}-${(shown ?? monthOf(todayLocal())).slice(5)}`, 'year'), { class: 'row' });
+      return yearRow(entry, {
+        current: isCurrent ? { hasRecord: count > 0 } : null, barElement: stackBar(entry.rows, max), words: { months: '받은', none: '아직 받은 것이 없음' },
+        change: entry.state ? changeLine(entry, `${Number(entry.before)}년${range}`, '아직 다 들어온 달이 없어 비교하지 않음', isCurrent ? 'p' : 'span') : null,
+        onOpen: () => openAt(`${entry.year}-${(shown ?? monthOf(todayLocal())).slice(5)}`, 'year'),
+      });
     }
     return [
       count === 0 ? h('p', { class: 'none' }, year <= today.slice(0, 4) ? '이 해의 입금 기록이 없습니다. 받은 것이 있으면 연금 관리의 지난 입금 넣기로 넣으세요.' : '이 해에 받는 연금이 없습니다.') : h('section', { class: 'sheet pay-year', 'aria-label': '합계' },
@@ -141,8 +136,9 @@ export function createPensions({ load, actions }) {
         paid + left > 0 ? h('div', {}, yearChart(months, {
           split: { months, parts: parts.map((part) => ({ ...part, name: pensionTitle(part) })) }, words: { paid: '받은 금액', left: '입금 예정' },
         })) : null),
-      yearSection(totals, year, yearView, yearRow).element,
+      yearSection(totals, year, yearView, rowOf).element,
       rows.length > 0 ? pensionRows(rows, paid, ({ pension }) => PENSION_KIND_LABEL[pension.kind]) : null,
+      h('p', { class: 'hint' }, MONTH_HINT),
     ];
   }
 

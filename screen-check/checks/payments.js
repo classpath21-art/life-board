@@ -61,6 +61,8 @@ export default async function check(open) {
   await button('이전 해').click();
   await button('이전 해').click();
   await app.has('2024년 기록 없음 지금 보는 해', years);
+  await app.has('지출한 1개월 2024년 기록 없음', years);
+  await app.has('지난 납부 넣기로 넣으세요.');
   await app.look('4-empty');
   await button('올해로').click();
 

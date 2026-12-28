@@ -235,11 +235,26 @@ export function rankSection(data, period, today, view, { onOpen, onFill, onMode 
   return draw() ? element : null;
 }
 
+/**
+ * 해 하나의 줄. 지출과 연금이 같은 차례로 보여준다: 금액, 막대, 월평균, 앞 해와의 비교.
+ * current는 보는 해의 { hasRecord }이고 다른 해는 null이다. change는 앞 해와의 비교, words는 { months, none }이다.
+ */
+export function yearRow(entry, { current, barElement, change, words, onOpen }) {
+  const isEmpty = current !== null && !current.hasRecord;
+  const text = [
+    h('span', { class: 'pay-line' }, h('strong', {}, `${Number(entry.year)}년`), h('strong', { class: 'pay-amount' }, isEmpty ? '기록 없음' : formatMoney(entry.paid))),
+    barElement,
+    isEmpty ? null : h('span', { class: 'row-note' }, entry.paidMonths > 0 ? `월평균 ${formatMoney(entry.average)} · ${words.months} ${entry.paidMonths}개월` : words.none)];
+  if (current === null) return button([h('span', { class: 'row-text' }, text, change), icon('next', 'row-mark')], onOpen, { class: 'row' });
+  return h('div', { class: 'sheet-body year-shown' }, text, h('span', { class: 'row-note' }, '지금 보는 해'),
+    isEmpty ? null : h('div', { class: 'year-compare' }, change));
+}
+
 const YEARS_SHORT = 3; // 처음에 보여주는 해의 수
 
-/** 보는 해가 목록에 없으면 empty를 붙여 제자리에 넣는다. 해를 옮기면 목록에서도 그 해가 보이게 한다. */
+/** 보는 해가 목록에 없으면 제자리에 넣는다. 해를 옮기면 목록에서도 그 해가 보이게 한다. */
 export const withYear = (entries, year) => (entries.some((entry) => entry.year === year) ? entries
-  : [...entries, { year, paid: 0, empty: true }].sort((a, b) => (a.year < b.year ? 1 : -1)));
+  : [...entries, { year, paid: 0, paidMonths: 0, average: 0, rows: [] }].sort((a, b) => (a.year < b.year ? 1 : -1)));
 
 /**
  * 해마다의 목록. entries는 가까운 해부터이고, 처음에는 보는 해(year)를 넣어 이어진 셋만 보여준다. rowOf(entry)는 해 하나의 줄이다.

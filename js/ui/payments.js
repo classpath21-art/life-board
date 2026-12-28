@@ -13,7 +13,7 @@ import { METHOD_LABEL, formatAmount, formatDate, formatMoney, formatRelative, fo
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
 import { changeLine, monthBelow, pairBars } from './pay-compare.js';
-import { amountText, bar, formatPeriod, rankSection, yearChart, yearSection, withYear } from './paystats.js';
+import { amountText, bar, formatPeriod, rankSection, yearChart, yearRow, yearSection, withYear } from './paystats.js';
 import { storageProblem } from './problem.js';
 
 const GROUPS = [['check', '확인 필요'], ['planned', '납부 예정'], ['done', '납부 완료'], ['skipped', '건너뜀']];
@@ -138,19 +138,17 @@ export function createPayments({ load, actions }) {
         list.draw();
         list.element.querySelector('.year-toggle').focus();
       };
-      const text = [
-        h('span', { class: 'pay-line' }, h('strong', {}, `${Number(entry.year)}년`), h('strong', { class: 'pay-amount' }, entry.empty && !hasRecord ? '기록 없음' : formatMoney(entry.paid))),
-        bar(entry.paid, max),
-        entry.empty && !hasRecord ? null : h('span', { class: 'row-note' }, entry.paidMonths > 0 ? `월평균 ${formatMoney(entry.average)} · 지출한 ${entry.paidMonths}개월` : '아직 낸 것이 없음')];
-      if (entry.year === year) return h('div', { class: 'sheet-body year-shown' }, text, h('span', { class: 'row-note' }, '지금 보는 해'), hasRecord ? h('div', { class: 'year-compare' }, yearComparison(data, year, today, redraw)) : null);
-      const change = yearCompare(data, entry.year, today, rankView.by);
-      return button([
-        h('span', { class: 'row-text' }, text, change && change.state !== 'none' ? changeLine(change, `${Number(change.before)}년`, 'span') : null),
-        icon('next', 'row-mark')], () => {
-        move(`${entry.year}-${(shown ?? monthOf(todayLocal())).slice(5)}`);
-        window.scrollTo(0, 0);
-        element.querySelector('h1').focus({ preventScroll: true });
-      }, { class: 'row' });
+      const isCurrent = entry.year === year;
+      const other = isCurrent ? null : yearCompare(data, entry.year, today, rankView.by);
+      return yearRow(entry, {
+        current: isCurrent ? { hasRecord } : null, barElement: bar(entry.paid, max), words: { months: '지출한', none: '아직 낸 것이 없음' },
+        change: isCurrent ? yearComparison(data, year, today, redraw) : other && changeLine(other, `${Number(other.before)}년`, 'span'),
+        onOpen() {
+          move(`${entry.year}-${(shown ?? monthOf(todayLocal())).slice(5)}`);
+          window.scrollTo(0, 0);
+          element.querySelector('h1').focus({ preventScroll: true });
+        },
+      });
     });
     return list;
   }
@@ -158,7 +156,7 @@ export function createPayments({ load, actions }) {
   function yearContent(data, year, today) {
     const { months, paid, left, paidMonths, average, missing, count } = yearPayments(data.items, year);
     const years = yearList(data, year, today, count > 0);
-    if (count === 0) return [h('p', { class: 'none' }, '이 해의 지출 기록이 없습니다.'), years.element];
+    if (count === 0) return [h('p', { class: 'none' }, `이 해의 지출 기록이 없습니다.${year <= today.slice(0, 4) ? ' 낸 것이 있으면 납부 대상 관리의 지난 납부 넣기로 넣으세요.' : ''}`), years.element];
     const filled = months.filter((month) => month.paid + month.left > 0).reverse();
     // 종류별과 분류별을 바꾸면 막대의 색도 따라 바뀐다. 고른 달은 그대로 둔다.
     const chart = h('div');

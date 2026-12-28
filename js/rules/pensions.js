@@ -173,7 +173,7 @@ export function yearDeposits(data, year, today) {
   return { months, parts, rows: rows.toSorted(byPaid), ...sum(entries) };
 }
 
-/** 받은 기록이 있는 해마다의 합계, 연금마다의 몫(rows, 등록한 순서)과 지난해와의 차이. 올해는 다 들어온 달(until)까지만 같은 달끼리 견준다. */
+/** 받은 기록이 있는 해마다의 합계, 받은 달의 수와 그 평균, 연금마다의 몫(rows, 등록한 순서)과 지난해와의 차이. 올해는 다 들어온 달(until)까지만 같은 달끼리 견준다. */
 export function yearTotals(data, today) {
   const years = [...new Set(data.deposits.filter(({ skipped }) => !skipped).map(({ month }) => month.slice(0, 4)))].sort().reverse();
   return years.map((year) => {
@@ -182,7 +182,9 @@ export function yearTotals(data, today) {
     const open = all.filter(({ record }) => record === null).map(({ month }) => Number(month.slice(5)));
     const until = open.length > 0 ? Math.min(...open) - 1 : 12;
     const upTo = (name) => (until === 0 ? sum([]) : sum(entriesBetween(data, `${name}-01`, `${name}-${String(until).padStart(2, '0')}`, today)));
-    return { year, before, until, paid: sum(all).paid, rows: sumByPension(data, all), ...compare(upTo(year), upTo(before)) };
+    const { paid } = sum(all);
+    const paidMonths = new Set(all.filter(({ state, amount }) => state === 'done' && amount > 0).map(({ month }) => month)).size;
+    return { year, before, until, paid, paidMonths, average: paidMonths > 0 ? Math.round(paid / paidMonths) : 0, rows: sumByPension(data, all), ...compare(upTo(year), upTo(before)) };
   });
 }
 
