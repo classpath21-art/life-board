@@ -9,7 +9,7 @@ import { button, h, labeled } from './dom.js';
 import {
   CATEGORY_LABEL, DONE_LABEL, DUE_LABEL, METHOD_LABEL, TYPE_LABEL, formatAmount, formatDate, formatRelative, formatRepeat, formatStatus, formatTime, formatVisitCost,
 } from './format.js';
-import { kindBadge } from './kind.js';
+import { completeButton, kindBadge } from './kind.js';
 import { medicineBadge } from './look.js';
 
 function detailText(item, data, today) {
@@ -39,7 +39,7 @@ function badgeOf(item, data, hidden = false) {
 
 function doneButton(item, name, actions) {
   const label = DONE_LABEL[item.type];
-  return button(label, () => actions.complete(item), { class: `complete tone-${item.type}`, 'aria-label': `${name} ${label}` });
+  return completeButton(label, item.type, () => actions.complete(item), { 'aria-label': `${name} ${label}` });
 }
 
 function doneDateLabel(item) {
@@ -53,6 +53,9 @@ export function statusTag(item, data, today) {
   return h('span', { class: `tag tag-${status}${status === 'planned' ? ` tag-${item.type}` : ''}` }, formatStatus(item.type, status, isAuto));
 }
 
+// 상태가 이미 오늘이라고 말하면 날수를 되풀이하지 않는다.
+const relativeText = (item, today) => (itemStatus(item, today) === 'today' ? null : h('span', { class: 'badge' }, formatRelative(item.dueDate, today)));
+
 /**
  * 현황판 카드. 일정이나 그 병원, 납부 대상이 이름 숨기기이면 종류와 숨김 표시만 보여준다.
  * inFold는 묶음을 펼친 안에 있을 때다. 묶음의 제목에 있는 그림과 상태, 달 제목에 있는 연도를 되풀이하지 않는다. 약의 그림은 알아보는 데 필요해 남긴다.
@@ -63,11 +66,12 @@ export function boardCard(item, data, today, actions, { inFold = false } = {}) {
   const hidden = isHidden(item, data);
   const name = hidden ? `${TYPE_LABEL[item.type]} (이름 숨김)` : itemTitle(item, data);
   const extras = hidden ? [] : subtitles(item, data);
+  const showsStatus = !inFold || (isMedicine && itemStatus(item, today) === 'planned');
   return h('li', { class: `card kind-${item.type} ${classifyDueDate(item.dueDate, today)}` },
     h('div', { class: 'card-main' },
       h('p', { class: 'card-meta' },
-        h('span', { class: 'badge' }, formatRelative(item.dueDate, today)),
-        inFold && !(isMedicine && itemStatus(item, today) === 'planned') ? null : statusTag(item, data, today)),
+        showsStatus ? relativeText(item, today) : h('span', { class: 'badge' }, formatRelative(item.dueDate, today)),
+        showsStatus ? statusTag(item, data, today) : null),
       h('h3', { class: 'card-title' }, inFold && !isMedicine ? null : badgeOf(item, data, hidden), h('span', {}, name)),
       extras.map((text) => h('p', {}, text)),
       h('p', {}, labeled(DUE_LABEL[item.type], h('span', { class: 'keep' }, date))),
@@ -85,7 +89,7 @@ export function listCard(item, data, today, actions) {
   return h('li', { class: `card kind-${item.type} ${done ? 'done' : classifyDueDate(item.dueDate, today)}` },
     h('button', { type: 'button', class: 'card-main card-open', onclick: () => actions.edit(item.id) },
       h('span', { class: 'card-meta' },
-        done ? null : h('span', { class: 'badge' }, formatRelative(item.dueDate, today)),
+        done ? null : relativeText(item, today),
         statusTag(item, data, today),
         item.repeat ? h('span', {}, formatRepeat(item.repeat)) : null,
         isHidden(item, data) ? h('span', {}, '민감') : null),

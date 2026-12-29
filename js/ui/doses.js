@@ -6,6 +6,7 @@ import { button, h, svg } from './dom.js';
 import { SLOT_LABEL, formatDate, formatTime, formatWeekday } from './format.js';
 import { pageHead } from './heading.js';
 import { icon, iconBadge } from './icon.js';
+import { completeButton } from './kind.js';
 import { medicineBadge } from './look.js';
 import { storageProblem } from './problem.js';
 
@@ -24,7 +25,7 @@ function doseRows(date, slot, entries, actions) {
     h('ul', { class: 'dose-rows' }, entries.map((entry) => {
       const { medicine, hidden, dose, off } = entry;
       const name = nameOf(entry);
-      const add = (label, status, props = {}) => button(label, () => record([medicine.id], status), { 'aria-label': `${name} ${label}`, ...props });
+      const add = (label, status) => button(label, () => record([medicine.id], status), { 'aria-label': `${name} ${label}` });
       return h('li', { class: 'dose-row' },
         h('div', { class: 'dose-medicine' }, medicineBadge(hidden ? null : medicine, actions.showPhoto), h('div', {},
           h('p', { class: 'dose-name' }, name),
@@ -33,10 +34,10 @@ function doseRows(date, slot, entries, actions) {
           dose ? h('p', { class: `dose-${dose.status}` }, doseText(dose)) : null)),
         h('div', { class: 'dose-actions' }, dose
           ? add('기록 취소', null)
-          : [add('먹었어요', 'taken', left.length === 1 && !off ? { class: 'complete tone-medicine' } : {}), add('건너뛰기', 'skipped')]));
+          : [completeButton('먹었어요', 'medicine', () => record([medicine.id], 'taken'), { 'aria-label': `${name} 먹었어요` }), add('건너뛰기', 'skipped')]));
     })),
     left.length > 1
-      ? button(`${SLOT_LABEL[slot]} 약 모두 먹었어요`, () => record(left, 'taken'), { class: 'complete tone-medicine dose-all' })
+      ? completeButton(`${SLOT_LABEL[slot]} 약 모두 먹었어요`, 'medicine', () => record(left, 'taken'), { class: 'dose-all' })
       : null,
   ];
 }
