@@ -862,6 +862,8 @@ dialog.lock { width: 100%; max-width: none; height: 100dvh; max-height: none; ma
     main { padding-inline: 0.625rem; }
     .fold-box { margin-inline: -0.375rem; padding-inline: 0.625rem; }
     .card { grid-template-columns: minmax(0, 1fr); }
+    .tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tools button { padding-inline: 0.25rem; }
     .choices button:has(.icon) { flex-direction: column; gap: 0; }
     .totals { grid-template-columns: 1fr 1fr; }
     .totals.single { grid-template-columns: 1fr; }
