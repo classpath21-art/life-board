@@ -41,7 +41,7 @@ export function createPayeeForm({ loadData, onAddKind, withPayment = true, previ
     memo: createField('payee-memo', '메모 (선택)', h('textarea', { rows: '2' }), 'note'),
   };
   fields.name.element.append(h('p', { class: 'hint' }, '예: 우리 집 가스비, 내 휴대폰'));
-  fields.organization.element.append(h('p', { class: 'hint' }, '계좌번호나 고객번호는 적지 마세요. 백업 파일은 암호화되지 않습니다.'));
+  fields.organization.element.append(h('p', { class: 'hint' }, '계좌번호나 고객번호는 적지 마세요. 잠그지 않은 백업 파일은 누구나 열 수 있습니다.'));
   fields.endDate.element.append(h('p', { class: 'hint' }, '보험이나 대출처럼 납입이 모두 끝나는 날입니다. 이날 뒤로는 다음 납부를 만들지 않습니다.'));
   fillKinds(fields.kindId.control, loadData().payKinds);
   addBeside(fields.kindId, '종류', onAddKind, () => fillKinds(fields.kindId.control, loadData().payKinds));

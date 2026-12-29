@@ -1,4 +1,4 @@
-// 저장소. 저장 방식(localStorage, 백업 폴더만 IndexedDB)을 아는 유일한 파일이다.
+// 저장소. 저장 방식(localStorage, 백업 폴더와 백업을 잠그는 열쇠만 IndexedDB)을 아는 유일한 파일이다.
 // 다른 방식으로 바꿀 때는 아래 함수들의 약속을 지키며 이 파일만 바꾼다.
 
 import { isValidDate } from '../rules/dates.js';
@@ -17,6 +17,7 @@ export const FOLDS_KEY = 'lifeboard:folds';
 export const DIRECT_VOICE_KEY = 'lifeboard:direct-voice';
 export const READ_ALOUD_KEY = 'lifeboard:read-aloud';
 export const LOCK_KEY = 'lifeboard:lock';
+export const BACKUP_LOCK_KEY = 'lifeboard:backup-lock';
 
 // localStorage는 접근만 해도 오류가 날 수 있어 실제로 쓸 때 접근한다.
 const browserBackend = {
@@ -138,7 +139,7 @@ export function createStore(backend = browserBackend) {
   function clearAll() {
     try {
       // 중간에 실패해도 지금 저장본이 남도록 뒤에 지운다. 내용이 남은 채로 잠금만 풀리지 않게 잠금은 맨 끝이다.
-      for (const key of [DIRECT_VOICE_KEY, READ_ALOUD_KEY, LAST_BACKUP_KEY, BACKUP_KEY, DATA_KEY, LOCK_KEY]) backend.removeItem(key);
+      for (const key of [DIRECT_VOICE_KEY, READ_ALOUD_KEY, LAST_BACKUP_KEY, BACKUP_KEY, DATA_KEY, BACKUP_LOCK_KEY, LOCK_KEY]) backend.removeItem(key);
       return { ok: true };
     } catch {
       return failure('write-failed', '데이터를 모두 지우지 못했습니다. 다시 시도해 주세요.');
@@ -287,11 +288,30 @@ export function createStore(backend = browserBackend) {
     }
   }
 
-  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadLetters, saveLetters, loadFolds, saveFolds, loadDirectVoice, saveDirectVoice, loadReadAloud, saveReadAloud, loadLock, saveLock };
+  /** 백업 파일을 잠그는지. 열쇠를 읽지 못해도 잠그기로 한 것을 알 수 있게 열쇠와 따로 둔다. */
+  function loadBackupLock() {
+    try {
+      return backend.getItem(BACKUP_LOCK_KEY) === 'on';
+    } catch {
+      return false;
+    }
+  }
+
+  function saveBackupLock(isOn) {
+    try {
+      if (isOn) backend.setItem(BACKUP_LOCK_KEY, 'on');
+      else backend.removeItem(BACKUP_LOCK_KEY);
+      return { ok: true };
+    } catch {
+      return failure('write-failed', '백업 파일 잠금 설정을 저장하지 못했습니다.');
+    }
+  }
+
+  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadLetters, saveLetters, loadFolds, saveFolds, loadDirectVoice, saveDirectVoice, loadReadAloud, saveReadAloud, loadLock, saveLock, loadBackupLock, saveBackupLock };
 }
 
 /**
- * 고른 백업 폴더. 폴더는 글자가 아니라서 localStorage에 넣을 수 없어 이것만 IndexedDB에 둔다.
+ * 고른 백업 폴더와 백업을 잠그는 열쇠. 글자가 아니라서 localStorage에 넣을 수 없어 이것만 IndexedDB에 둔다.
  * 일정은 여기에 넣지 않는다. 읽지 못하면 고르지 않은 것으로 본다.
  */
 export function createFolderStore(getDatabase = () => indexedDB) {
@@ -326,6 +346,23 @@ export function createFolderStore(getDatabase = () => indexedDB) {
         return { ok: true };
       } catch {
         return failure('write-failed', '백업 폴더 설정을 저장하지 못했습니다. 다시 시도해 주세요.');
+      }
+    },
+    /** 백업을 잠그는 열쇠. 없거나 읽지 못하면 null. */
+    async loadKey() {
+      try {
+        return await run('readonly', (table) => table.get('lock')) ?? null;
+      } catch {
+        return null;
+      }
+    },
+    /** null이면 열쇠를 지운다. */
+    async saveKey(key) {
+      try {
+        await run('readwrite', (table) => (key ? table.put(key, 'lock') : table.delete('lock')));
+        return { ok: true };
+      } catch {
+        return failure('write-failed', '백업 파일 잠금 설정을 저장하지 못했습니다. 다시 시도해 주세요.');
       }
     },
   };

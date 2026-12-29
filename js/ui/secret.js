@@ -1,8 +1,14 @@
 // 잠금 숫자와 복구 번호를 되돌릴 수 없는 값으로 바꾸고 견준다. 숫자 자체는 어디에도 저장하지 않는다.
 
-const ROUNDS = 600000;
+export const ROUNDS = 600000;
 
-export const toText = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+/** 큰 내용도 다룰 수 있게 나누어 바꾼다. */
+export function toText(bytes) {
+  const all = new Uint8Array(bytes);
+  let letters = '';
+  for (let start = 0; start < all.length; start += 8192) letters += String.fromCharCode(...all.subarray(start, start + 8192));
+  return btoa(letters);
+}
 export const toBytes = (text) => Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));
 
 /** 안전한 주소(https)가 아니면 쓸 수 없다. */
