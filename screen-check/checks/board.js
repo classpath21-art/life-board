@@ -106,6 +106,10 @@ export default async function check(open) {
   await late.page.locator('.totals').first().scrollIntoViewIfNeeded();
   await late.look('5-totals-late');
 
+  // 현황판에서 아직 내지 않은 금액은 약으로 쓰고 예상이라는 말은 쓰지 않는다.
+  await late.has('약 29,500원');
+  await late.hasNot('예상');
+
   // 연금이 없으면 지출만 보여준다.
   const alone = await open({ data: sampleData((data) => { data.pensions = []; }) });
   await alone.button(/^지출 현황/).click();
