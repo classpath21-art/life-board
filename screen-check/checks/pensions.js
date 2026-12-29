@@ -88,7 +88,7 @@ export default async function check(open) {
   // 확인할 입금이 있으면 펼쳐져 있고, 연금마다는 접혀 있다.
   assert.equal(await fold(/^입금/).getAttribute('aria-expanded'), 'true');
   assert.equal(await fold('연금마다').getAttribute('aria-expanded'), 'false');
-  await app.has('2개 · 입금 예정 311,000원', fold('연금마다'));
+  await app.has('2개 입금 예정 311,000원', fold('연금마다'));
   await app.look('6-folded');
   await fold('연금마다').click();
   await app.look('6-month');

@@ -10,7 +10,7 @@ import { button, h } from './dom.js';
 import { createTodayDoses } from './doses.js';
 import { foldText } from './fold.js';
 import { formatFullDate, formatMoney, formatMonth, formatRelative, formatShortDate } from './format.js';
-import { menuHead } from './heading.js';
+import { appIcon, menuHead } from './heading.js';
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
 import { storageProblem } from './problem.js';
@@ -27,7 +27,7 @@ const PENSION_FOLD = { group: 'pensions', type: 'pension', title: '연금 입금
 // 등록한 일정이 없을 때의 첫 사용 안내. 하나라도 등록하면 사라진다.
 function createWelcome(actions) {
   return h('section', { class: 'welcome' },
-    h('h2', {}, '하루챙김을 시작해 볼까요?'),
+    h('h2', { class: 'app-name' }, appIcon(), ' 하루챙김을 시작해 볼까요?'),
     h('p', {}, '병원 가는 날, 약 떨어지는 날, 돈 내는 날과 연금 받는 날을 한곳에서 챙깁니다. 필요한 것 하나만 골라 시작하세요.'),
     h('div', { class: 'sheet' },
       row('hospital', 'visit', '병원 가는 날', '예약한 날짜와 시간', () => actions.start('visit')),
@@ -89,7 +89,7 @@ export function createBoard({ load, loadLastBackup, foldMemory, actions }) {
       else summary = line(none, next ? [' · ', h('span', { class: 'keep' }, `다음 ${formatShortDate(next, today)}`)] : null);
       const lines = [summary, left > 0 ? line('이번 달 ', h('span', { class: 'keep' }, formatMoney(left))) : null];
       // 건수가 0이면 제목에 쓰지 않는다.
-      return createFold(fold.group, [kindBadge(fold.type), foldText(shown.length > 0 ? `${fold.title} ${shown.length}건` : fold.title, lines)], [
+      return createFold(fold.group, [kindBadge(fold.type), foldText(fold.title, lines, shown.length > 0 ? `${shown.length}건` : null)], [
         ...notes.map((note) => h('p', { class: 'hint' }, note)),
         ...(shown.length > 0 ? monthLists(shown, isMedicine ? ' 소진' : '') : []),
         shown.length === 0 && hidden === 0 ? h('p', { class: 'none' }, '일정이 없습니다.') : null,

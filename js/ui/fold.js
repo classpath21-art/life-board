@@ -4,8 +4,9 @@ import { rememberedFold, withFold } from '../rules/folds.js';
 import { h } from './dom.js';
 import { icon, iconBadge } from './icon.js';
 
-/** 묶음의 제목과 그 아래의 짧은 설명. */
-export const foldText = (title, lines = null) => h('span', { class: 'fold-text' }, h('span', { class: 'fold-title' }, title), lines);
+/** 묶음의 제목과 그 아래의 짧은 설명. count는 제목 옆에 흐리게 쓰는 안에 든 개수(예: 3건)이다. */
+export const foldText = (title, lines = null, count = null) => h('span', { class: 'fold-text' },
+  h('span', { class: 'fold-title' }, title, count ? [' ', h('span', { class: 'fold-count' }, count)] : null), lines);
 
 export const foldLine = (...text) => h('span', { class: 'fold-line' }, text);
 
@@ -63,11 +64,11 @@ export function createFoldMemory({ loadFolds, saveFolds }) {
 }
 
 /**
- * 흰 상자 하나에 담은 묶음. 지출과 연금, 버전 화면이 쓴다. line은 접혀 있어도 보이는 요약이다.
+ * 흰 상자 하나에 담은 묶음. 지출과 연금, 버전 화면이 쓴다. line은 접혀 있어도 보이는 요약, count는 제목 옆의 개수이다.
  * content에는 줄을 담은 .fold-box를 넣는다.
  */
-export const foldGroup = (state, key, { picture, tone, title, line, startsOpen, remembers }, ...content) => h('section', { class: 'group sheet fold-group', 'aria-label': title },
-  state.fold(key, [iconBadge(picture, tone), foldText(title, foldLine(line))], content, { level: 'h2', startsOpen, remembers }));
+export const foldGroup = (state, key, { picture, tone, title, line, startsOpen, remembers, count }, ...content) => h('section', { class: 'group sheet fold-group', 'aria-label': title },
+  state.fold(key, [iconBadge(picture, tone), foldText(title, foldLine(line), count)], content, { level: 'h2', startsOpen, remembers }));
 
 /** 입력 화면에서 아래의 area를 펼치는 버튼. onToggle(펼칠지)이 area를 열고 닫는다. picture는 글자 앞의 그림이다. */
 export function foldToggle(label, area, onToggle, { picture = null, class: className = '' } = {}) {
