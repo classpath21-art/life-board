@@ -20,6 +20,15 @@ export default async function check(open) {
   // 매번 다른 금액은 아직 내지 않았으면 약을 붙인다.
   await app.has('예시 관리비 약 264,000원');
   // 순위의 줄마다 지난달과 견준 차이를 쓴다. 이번 달 가스비는 없어 순위에 나오지 않는다.
+  // 금액이 큰 순서와 납부 완료는 접혀 있고 요약만 보인다. 아직 내지 않은 납부는 펼쳐져 있다.
+  const fold = (name) => page.locator('main .fold-group h2 button', { hasText: name });
+  const isOpen = async (name) => await fold(name).getAttribute('aria-expanded') === 'true';
+  assert.deepEqual([await isOpen('금액이 큰 순서'), await isOpen('납부 예정'), await isOpen('납부 완료')], [false, true, false]);
+  await app.has('1위 관리비 264,000원 · 85%', fold('금액이 큰 순서'));
+  await app.has('47,000원', fold('납부 완료'));
+  await app.look('1-folded');
+  await fold('금액이 큰 순서').click();
+  await fold('납부 완료').click();
   await app.has('▲ 7,000원', ranks);
   await app.hasNot('가스비', ranks);
   await app.look('1-month');
@@ -35,6 +44,11 @@ export default async function check(open) {
   const phone = await colorsIn(ranks.locator('.row', { hasText: '휴대폰' }));
   assert.deepEqual(await colorsIn(page.locator('.pay-hero')), phone, '이번 달에 낸 것은 휴대폰 요금뿐이다');
   await button('연별').click();
+  await app.look('2-folded');
+  assert.deepEqual([await isOpen('해마다'), await isOpen('금액이 큰 순서'), await isOpen('달마다')], [false, false, false]);
+  await app.has('2025년 175,000원', fold('해마다'));
+  await fold('해마다').click();
+  await fold('금액이 큰 순서').click();
   await app.has('관리비 2,706,000원', ranks);
   await app.look('2-year');
   // 달마다는 접혀 있고 누르면 펼쳐진다.
@@ -76,7 +90,7 @@ export default async function check(open) {
   await button('종류마다 비교').click();
   await app.has('2025년 175,000원', years);
   await app.look('4-years');
-  // 해마다는 관리 버튼 위에 있고, 보는 해의 막대도 다른 해와 너비가 같다.
+  // 접는 묶음은 모두 관리 버튼 위에 있고, 보는 해의 막대도 다른 해와 너비가 같다.
   const placeOf = async (target) => target.boundingBox();
   assert.ok((await placeOf(years)).y < (await placeOf(button('납부 대상 관리'))).y);
   const [now, other] = [await placeOf(years.locator('.year-shown > .pay-bar')), await placeOf(years.locator('button .pay-bar').first())];
@@ -125,6 +139,11 @@ export default async function check(open) {
   await page.locator('.back-to').click();
   assert.equal(await app.title(), '지출');
 
+  // 펼친 것은 다른 메뉴에 다녀와도 그대로다.
+  await app.menu('현황판');
+  await app.menu('지출');
+  assert.deepEqual([await isOpen('금액이 큰 순서'), await isOpen('납부 예정'), await isOpen('납부 완료')], [true, true, true]);
+
   // 다음 달은 아직 등록되지 않은 납부까지 예정으로 보여주고, 무엇을 보고 정했는지 쓴다. 누르면 그 종류의 12개월이 열린다.
   const next = await open({ data: sampleData((data) => {
     const repeat = (anchorDate) => ({ kind: 'monthly', anchorDate });
@@ -143,6 +162,7 @@ export default async function check(open) {
   await next.has('관리비 191,000원 지난해 1월에 낸 금액', plan);
   await next.has('휴대폰 48,000원 등록한 금액', plan);
   await next.has('이미 등록된 납부 3건');
+  await next.page.locator('main .fold-group h2 button', { hasText: '이미 등록된 납부' }).click();
   await next.has('앞에 낸 금액을 옮겨 적은 것이라');
   await next.hasNot('비밀 납부');
   await next.look('7-next');

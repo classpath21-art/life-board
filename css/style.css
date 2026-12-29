@@ -239,6 +239,11 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .entry-box { padding-block: 0.75rem; }
 .entry-box > * + * { margin-top: 0.5rem; }
 :is(.form-actions, .go-links) + div > .sheet { margin-top: 1rem; }
+.fold-group { margin-bottom: 0.75rem; }
+.fold-year { margin-right: 0.75rem; }
+.fold-group .fold-box > * + * { border-top: 1px solid var(--line); }
+.fold-group .fold-box + .hint { padding-top: 0.5rem; }
+.fold-group .rank-modes { margin-bottom: 0.75rem; }
 .fold-month { margin: 0; padding: 0 0.25rem 0.375rem; color: var(--muted); font-size: 1rem; }
 .fold-box + .fold-month { padding-top: 0.875rem; }
 .fold-body > .hint { padding: 0 0.25rem 0.5rem; }

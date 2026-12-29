@@ -57,6 +57,7 @@
 - 제목 줄 전체를 누르고 오른쪽에 아래쪽 꺾쇠를 둔다. 펼치면 꺾쇠가 위로 돌아간다.
 - 접혀 있어도 제목 아래 한두 줄로 가장 궁금한 것을 보여준다.
 - 처음에는 접어 둔다. 지금 챙길 것만 펼쳐 둔다.
+- 합계와 그래프, 기한이 지났거나 앞선 달에 남은 것은 놓치지 않게 접지 않는다.
 - 오른쪽 꺾쇠(`›`)는 다른 화면으로 간다는 뜻이므로 펼치는 데 쓰지 않는다.
 
 ## 5. 읽는 것
@@ -112,7 +113,7 @@
 | 줄 안의 `수정 ›` | `js/ui/row.js`의 `rowAction` |
 | 앞 화면으로 나가기 | `js/ui/heading.js`의 `backTo` |
 | 한 줄에서 고르기 | `choices` 묶음 안의 `aria-pressed` 버튼 |
-| 펼치고 접기 | `js/ui/fold.js`의 `fold`, 긴 글은 `foldDetails`, 입력 화면의 버튼은 `foldToggle` |
+| 펼치고 접기 | `js/ui/fold.js`의 `fold`, 화면에 바로 놓는 묶음은 `foldGroup`, 긴 글은 `foldDetails`, 입력 화면의 버튼은 `foldToggle` |
 | 닫기가 있는 창 | `js/ui/dialogs.js`의 `open(…, { hasClose: true })` |
 | 고르는 칸 옆의 새로 추가 | `js/ui/field.js`의 `addBeside` |
 | 상태 글자 | `js/ui/kind.js`의 `statusText` |

@@ -5,7 +5,7 @@ import { guaranteePeriod, monthDeposits, nextPendingMonth, payDate, remainingCou
 import { createCatalogList } from './catalog.js';
 import { changeMark, changeText, depositAmount, depositTag, movedText, pensionTitle, portion } from './deposit.js';
 import { button, h, labeled } from './dom.js';
-import { createFoldState } from './fold.js';
+import { createFoldState, foldGroup } from './fold.js';
 import { HOLIDAY_RULE_LABEL, PENSION_KIND_LABEL, formatDate, formatFullDate, formatGuarantee, formatMoney, formatMonth, formatPensionCycle, formatShortDate } from './format.js';
 import { menuHead } from './heading.js';
 import { icon } from './icon.js';
@@ -41,9 +41,9 @@ const rowChange = ({ change }, before) => ({
 }[change.state]());
 
 /** 연금마다: 색, 이름, 받은 금액, 비율. noteOf는 줄마다 덧붙일 글이다. */
-function pensionRows(rows, paid, noteOf) {
-  return h('section', { class: 'group' }, h('h2', { class: 'section-title' }, '연금마다'),
-    h('div', { class: 'sheet' }, rows.map((row) => {
+function pensionRows(folds, key, rows, paid, noteOf) {
+  return foldGroup(folds, key, { picture: 'list', tone: 'pension', title: '연금마다', line: `${rows.length}개 · ${paid > 0 ? formatMoney(paid) : `입금 예정 ${formatMoney(rows.reduce((sum, { left }) => sum + left, 0))}`}` },
+    h('div', { class: 'fold-box' }, rows.map((row) => {
       const percent = paid > 0 ? (row.paid / paid) * 100 : 0;
       const share = percent > 0 && percent < 1 ? '1% 미만' : `${Math.round(percent)}%`;
       const amount = row.paid + row.left === 0 && row.missing > 0 ? '금액 미입력' : formatMoney(row.paid);
@@ -67,7 +67,7 @@ export function createPensions({ load, actions }) {
   let shown = null; // 보고 있는 달. null이면 이번 달이다. 연별은 이 달의 해를 보여준다.
   let mode = 'month';
   let yearView = { all: false };
-  const monthFold = createFoldState();
+  const folds = createFoldState();
   const element = h('div', { class: 'narrow pensions' });
 
   function move(month) {
@@ -84,7 +84,8 @@ export function createPensions({ load, actions }) {
 
   function monthContent(data, month, today) {
     const { entries, rows: byPension, paid, left, missing, count, earlier, change, before } = monthDeposits(data, month, today);
-    const rows = (list) => h('div', { class: 'sheet' }, list.map((entry) => depositRow(entry, today, actions)));
+    const waiting = entries.filter(({ record }) => record === null).length;
+    const allPaid = entries.every(({ state }) => state === 'done');
     return [
       h('section', { class: 'hero pay-hero', 'aria-label': '합계' }, h('div', {},
         h('p', {}, month === monthOf(today) ? '이번 달 받은 연금' : '받은 연금'),
@@ -97,13 +98,17 @@ export function createPensions({ load, actions }) {
         h('h2', { class: 'section-title overdue' }, `앞선 달에 확인하지 않은 입금 ${earlier.length}건`), h('p', { class: 'hint group-note' }, '달을 함께 확인하세요. 위의 합계에는 없습니다.'),
         h('div', { class: 'sheet' }, earlier.map((entry) => h('div', {}, h('p', { class: 'earlier-month' }, portion(entry.month, today)), depositRow(entry, today, actions))))) : null,
       // 하나뿐이면 아래의 입금과 같은 내용이다.
-      byPension.length > 1 ? pensionRows(byPension, paid, (row) => rowChange(row, `${Number(before.slice(5))}월`)) : null,
-      entries.length > 0 ? h('section', { class: 'group' }, h('h2', { class: 'section-title' }, `입금 ${entries.length}건`), rows(entries)) : h('p', { class: 'none' }, '이 달에 받는 연금이 없습니다.'),
+      byPension.length > 1 ? pensionRows(folds, 'month-pensions', byPension, paid, (row) => rowChange(row, `${Number(before.slice(5))}월`)) : null,
+      // 확인할 것이 있으면 펼쳐 둔다. 다 확인한 달에 접은 것이 확인할 달까지 이어지지 않게 이름을 나눈다.
+      entries.length > 0 ? foldGroup(folds, waiting > 0 ? 'deposits-waiting' : 'deposits', {
+        picture: waiting > 0 ? 'clock' : 'check', tone: 'pension', title: `입금 ${entries.length}건`, startsOpen: waiting > 0,
+        line: waiting > 0 ? `아직 확인하지 않은 입금 ${waiting}건` : `✓ 모두 ${allPaid ? '입금 완료' : '확인함'}`,
+      }, h('div', { class: 'fold-box' }, entries.map((entry) => depositRow(entry, today, actions)))) : h('p', { class: 'none' }, '이 달에 받는 연금이 없습니다.'),
       h('p', { class: 'hint' }, MONTH_HINT),
     ];
   }
 
-  // 첫 번째와 두 번째는 합계와 해마다이고, 나머지는 연금 관리 버튼 아래에 보여줄 것이다.
+  // 안내 한 줄을 뺀 나머지를 연금 관리 버튼 위에 둔다.
   function yearContent(data, year, today) {
     const { months, parts, rows, paid, left, missing, count } = yearDeposits(data, year, today);
     const totals = withYear(yearTotals(data, today), year);
@@ -126,9 +131,9 @@ export function createPensions({ load, actions }) {
         paid + left > 0 ? h('div', {}, yearChart(months, {
           split: { months, parts: parts.map((part) => ({ ...part, name: pensionTitle(part) })) }, words: { paid: '받은 금액', left: '입금 예정' },
         })) : null),
-      yearSection(totals, year, yearView, rowOf).element,
-      rows.length > 0 ? pensionRows(rows, paid, ({ pension }) => PENSION_KIND_LABEL[pension.kind]) : null,
-      monthList(monthFold, months, {
+      yearSection(folds, 'pension', totals, year, yearView, rowOf).element,
+      rows.length > 0 ? pensionRows(folds, 'year-pensions', rows, paid, ({ pension }) => PENSION_KIND_LABEL[pension.kind]) : null,
+      monthList(folds, months, {
         tone: 'pension', leftName: '입금 예정', rowsOf: (month) => month.parts.map((part, index) => ({ series: parts[index].series, paid: part.paid })),
         onOpen: (month) => openAt(month, 'month'),
       }),
@@ -175,11 +180,11 @@ export function createPensions({ load, actions }) {
     element.replaceChildren(header, tabs, ...[
       h('div', { class: 'month-steps' }, step(-1, [icon('next', 'back'), '이전']), h('h2', { role: 'status' }, formatPeriod(byYear ? year : month)), step(1, ['다음', icon('next')])),
       isCurrent ? null : button(byYear ? '올해로' : '이번 달로', () => move(current), { class: 'month-now' }),
-      ...content.splice(0, byYear ? 2 : 1), goTo('연금 관리', actions.pensionList), ...content,
+      ...content.splice(0, byYear ? content.length - 1 : 1), goTo('연금 관리', actions.pensionList), ...content,
     ].filter(Boolean));
   }
 
-  return { element, refresh, reset({ isYear = false, month = null } = {}) { shown = month; mode = isYear ? 'year' : 'month'; monthFold.reset(); yearView = { all: false }; } };
+  return { element, refresh, reset({ isYear = false, month = null } = {}) { shown = month; mode = isYear ? 'year' : 'month'; yearView = { all: false }; } };
 }
 
 function pensionCard(pension, data, today, actions) {
