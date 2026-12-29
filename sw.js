@@ -157,10 +157,13 @@ self.addEventListener('message', (event) => {
   if (event.data === 'is-update-ready') event.waitUntil(tellIfReady());
   // 물은 화면에는 결과를 답하고, 새 버전이면 열려 있는 모든 화면에 알린다.
   if (event.data === 'check-update') {
-    event.waitUntil(download().then(async () => {
+    event.waitUntil((async () => {
+      // 묻기 전부터 받던 것은 옛것일 수 있어, 끝나기를 기다렸다가 새로 받는다.
+      await downloading?.catch(() => {});
+      await download();
       event.ports[0]?.postMessage(await isReady() ? 'ready' : 'latest');
       await tellIfReady();
-    }).catch(() => event.ports[0]?.postMessage('failed')));
+    })().catch(() => event.ports[0]?.postMessage('failed')));
   }
 });
 

@@ -67,12 +67,24 @@ export default async function check(open) {
   await openVersion();
   assert.equal(await status.isVisible(), false);
   await app.has('© 2026 하루챙김 Life Board');
+  assert.ok(await page.locator('.copyright img').evaluate((image) => image.complete && image.naturalWidth > 0));
   await app.look('2-version');
   await app.button('새 버전 확인').click();
   await status.getByText('✓ 최신 버전입니다').waitFor();
   await app.look('2-version-latest');
+  // 묻기 전부터 받던 것의 결과로 최신이라고 답하지 않는다.
+  const ask = () => page.evaluate(async () => {
+    const { active } = await navigator.serviceWorker.ready;
+    const { port1, port2 } = new MessageChannel();
+    const answer = new Promise((resolve) => { port1.onmessage = ({ data }) => resolve(data); });
+    active.postMessage('check-update', [port2]);
+    return answer;
+  });
+  const early = ask();
+  await page.waitForTimeout(60);
   server.patch.set('js/ui/board.js', (text) => text.replace("'현황판'", "'넷째 현황판'"));
   await app.button('새 버전 확인').click();
+  await early;
   await status.getByText('새 버전이 있습니다').waitFor();
   assert.equal(await notice.isVisible(), false);
   assert.equal(await app.button('새 버전 확인').count(), 0);
