@@ -3,7 +3,7 @@
 import { todayLocal } from '../rules/dates.js';
 import { button, h } from './dom.js';
 import { formatShortDate } from './format.js';
-import { menuHead } from './heading.js';
+import { appBadge, pageHead } from './heading.js';
 import { iconBadge } from './icon.js';
 import { lockLabel } from './lock-setting.js';
 import { storageProblem } from './problem.js';
@@ -19,7 +19,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadDirectVoic
   const [clinicNote, medicineNote, payeeNote, pensionNote, themeNote, voiceNote, backupNote, lockNote] = Array.from({ length: 8 }, () => h('span'));
 
   const element = h('div', { class: 'narrow' },
-    menuHead('list', '전체'),
+    pageHead('list', '전체'),
     h('div', { class: 'settings' },
       status,
       h('div', { class: 'tools' },
@@ -37,7 +37,8 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadDirectVoic
         row('noon', 'morning', '화면 밝기', themeNote, actions.theme),
         row('mic', 'evening', '말로 등록', voiceNote, actions.voice),
         row('lock', 'medicine', '앱 잠금', lockNote, actions.lock),
-        row('info', 'visit', '알아 두세요', '저장되는 곳, 알림', actions.about))));
+        row('info', 'visit', '알아 두세요', '저장되는 곳, 알림', actions.about),
+        row(appBadge(), null, '하루챙김 이야기', '앱 아이콘에 담은 뜻', actions.story))));
 
   function refresh() {
     const result = load();

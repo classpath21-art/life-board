@@ -53,6 +53,7 @@ import { createPensionForm } from './ui/pension-form.js';
 import { createPensionList, createPensions } from './ui/pensions.js';
 import { cancelListening } from './ui/listen.js';
 import { createSettings } from './ui/settings.js';
+import { createStoryPage } from './ui/story.js';
 import { createAboutPage, createBackupPage, createThemePage, createVoicePage } from './ui/settings-pages.js';
 import { applyTheme } from './ui/theme.js';
 import { showToast } from './ui/toast.js';
@@ -358,6 +359,7 @@ const actions = {
   voice: () => navigate('voice'),
   backup: () => navigate('backup'),
   about: () => navigate('about'),
+  story: () => navigate('story'),
   lock: () => navigate('lock'),
   saveBackup: saveBackupFile,
   notify: (message) => afterChange(message),
@@ -454,7 +456,7 @@ const actions = {
 const context = { load: store.load, loadLastBackup: store.loadLastBackup, getKeepState: keeper.state, getBackupFolder: () => backupFolder, loadTheme: store.loadTheme, loadDirectVoice: store.loadDirectVoice, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
-  theme: createThemePage(context), voice: createVoicePage(context), backup: createBackupPage(context), about: createAboutPage(context), lock: createLockPage(context), help: createHelp(context),
+  theme: createThemePage(context), voice: createVoicePage(context), backup: createBackupPage(context), about: createAboutPage(context), story: createStoryPage(context), lock: createLockPage(context), help: createHelp(context),
   clinics: createClinicList(context), medicines: createMedicineList(context), doses: createDoseHistory(context),
   payees: createPayeeList(context), payKinds: createPayKindList(context), payments: createPayments(context),
   pensions: createPensions(context), pensionList: createPensionList(context),
@@ -682,7 +684,7 @@ const ADD_BUTTON = {
 
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
-  theme: 'settings', voice: 'settings', backup: 'settings', about: 'settings', lock: 'settings', help: 'settings', calories: 'settings',
+  theme: 'settings', voice: 'settings', backup: 'settings', about: 'settings', story: 'settings', lock: 'settings', help: 'settings', calories: 'settings',
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'settings', add: 'board', pension: 'pensions', pensionList: 'pensions', pastDeposits: 'pensions', flow: 'list', payCategory: 'payments', payTrend: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };

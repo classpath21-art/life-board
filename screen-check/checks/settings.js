@@ -25,7 +25,7 @@ export default async function check(open) {
     ['병원 관리'], ['약 관리'], ['납부 대상 관리'], ['연금 관리'], ['복용 시간 정하기', '복용 시간'], ['복용 기록'], ['칼로리·당 찾기'],
     ['화면 밝기'], ['말로 등록'], ['앱 잠금'], ['백업과 복원'], ['사용 방법'], ['알아 두세요'],
   ];
-  assert.equal(await page.locator('.settings .row, .settings .tool').count(), pages.length);
+  assert.equal(await page.locator('.settings .row, .settings .tool').count(), pages.length + 1);
   const drawing = (locator) => locator.locator('path').first().getAttribute('d');
   const titleIcon = page.locator('h1 .icon');
   for (const [label, title = label] of pages) {
@@ -34,7 +34,6 @@ export default async function check(open) {
     const color = await opener.locator('.icon-badge').getAttribute('class');
     await opener.click();
     assert.equal(await app.title(), title);
-    assert.equal(await page.locator('.brand').count(), 0, title);
     // 제목 앞의 그림은 누른 줄의 그림과 같다.
     assert.equal(await drawing(titleIcon), picture, title);
     assert.equal(await page.locator('h1 .icon-badge').getAttribute('class'), color, title);
@@ -43,26 +42,29 @@ export default async function check(open) {
     assert.equal(await app.title(), '전체');
   }
 
-  // 메뉴의 화면은 아래 메뉴와 같은 그림이고, 제목과 같은 줄의 오른쪽 같은 자리에 앱 이름이 나온다.
-  const places = [];
-  for (const label of ['일정', '지출', '연금', '전체', '현황판']) {
+  // 하루챙김 이야기는 줄과 제목 앞에 앱 아이콘을 쓴다.
+  const story = button(/^하루챙김 이야기/);
+  assert.match(await story.locator('img').getAttribute('src'), /icon\.svg$/);
+  await story.scrollIntoViewIfNeeded();
+  await app.look('2-story-row');
+  await story.click();
+  assert.equal(await app.title(), '하루챙김 이야기');
+  await app.has('오늘 하나를 챙기면, 그것이 하루의 빛이 됩니다.');
+  await app.has('하루챙김 Life Board 오늘 하나를');
+  assert.deepEqual(await page.locator('main dt:visible').allInnerTexts(), ['해', '체크', '살구색 한 줄기', '초록 언덕', '재촉하지 않습니다', '평가하지 않습니다', '쉽게 씁니다']);
+  assert.ok(await page.locator('.story img').evaluate((image) => image.complete && image.naturalWidth > 0));
+  assert.equal(await page.locator('.story p').last().evaluate((text) => getComputedStyle(text).borderTopWidth), '0px');
+  await app.look('2-story');
+  await page.goBack();
+
+  // 메뉴의 화면은 아래 메뉴와 같은 그림이고, 앱 이름을 되풀이하지 않는다.
+  for (const label of ['일정', '지출', '연금', '현황판', '전체']) {
     const tab = page.locator('.nav').getByRole('button', { name: label });
     await tab.click();
     assert.equal(await drawing(titleIcon), await drawing(tab), label);
-    const [title, brand] = [await page.locator('h1').boundingBox(), await page.locator('.brand').boundingBox()];
-    assert.ok(brand.x >= title.x + title.width && brand.y < title.y + title.height, label);
-    places.push(Math.round(brand.y));
+    assert.equal(await page.locator('.page-head:visible').innerText().then((text) => /하루챙김|Life Board/.test(text)), false, label);
     await app.look(`2-menu-${label}`);
   }
-  assert.equal(new Set(places).size, 1);
-  // 글자를 두 배로 키워도 겹치거나 넘치지 않는다.
-  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
-  const [bigTitle, bigBrand] = [await page.locator('h1').boundingBox(), await page.locator('.brand').boundingBox()];
-  assert.ok(bigBrand.y >= bigTitle.y + bigTitle.height || bigBrand.x >= bigTitle.x + bigTitle.width);
-  assert.ok(bigBrand.x >= 0 && bigBrand.x + bigBrand.width <= page.viewportSize().width);
-  await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
-  assert.ok(await page.locator('.brand img').evaluate((image) => image.decode().then(() => image.naturalWidth > 0)));
-  await app.menu('전체');
 
   await button(/^화면 밝기/).click();
   await button('어둡게').click();

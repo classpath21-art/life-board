@@ -83,6 +83,7 @@ const FILES = [
   './js/ui/row.js',
   './js/ui/settings-pages.js',
   './js/ui/settings.js',
+  './js/ui/story.js',
   './js/ui/theme.js',
   './js/ui/toast.js', './js/ui/totals.js',
   './js/ui/voice-entry.js',
