@@ -9,7 +9,7 @@ import { createFoldState } from './fold.js';
 import { HOLIDAY_RULE_LABEL, PENSION_KIND_LABEL, formatDate, formatFullDate, formatGuarantee, formatMoney, formatMonth, formatPensionCycle, formatShortDate } from './format.js';
 import { menuHead } from './heading.js';
 import { icon } from './icon.js';
-import { completeMark, kindBadge } from './kind.js';
+import { ASK_LABEL, completeMark, kindBadge } from './kind.js';
 import { bar, formatPeriod, monthList, seriesClass, stackBar, yearChart, yearRow, yearSection, withYear } from './paystats.js';
 import { storageProblem } from './problem.js';
 import { goTo, rowAction } from './row.js';
@@ -30,7 +30,7 @@ function depositRow(entry, today, actions) {
     h('span', { class: 'row-note' }, date),
     pending && movedText(entry, today) ? h('span', { class: 'row-note' }, movedText(entry, today)) : null,
     record?.memo ? h('span', { class: 'row-note' }, record.memo) : null,
-    h('span', { class: 'pay-line' }, depositTag(entry), pending ? completeMark('입금 확인', 'pension') : rowAction('수정')))],
+    h('span', { class: 'pay-line' }, depositTag(entry), pending ? completeMark(ASK_LABEL.pension) : rowAction('수정')))],
   () => actions.openDeposit(pension.id, entry.month), { class: 'row' });
 }
 

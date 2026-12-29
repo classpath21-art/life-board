@@ -14,7 +14,7 @@ import { createFoldState } from './fold.js';
 import { METHOD_LABEL, formatAmount, formatDate, formatMoney, formatRelative, formatVisitCost } from './format.js';
 import { menuHead } from './heading.js';
 import { icon } from './icon.js';
-import { completeMark, kindBadge } from './kind.js';
+import { ASK_LABEL, completeMark, kindBadge } from './kind.js';
 import { changeLine, monthBelow, pairBars } from './pay-compare.js';
 import { amountText, formatPeriod, monthList, partName, rankSection, stackBar, yearChart, yearRow, yearSection, withYear } from './paystats.js';
 import { storageProblem } from './problem.js';
@@ -34,7 +34,7 @@ function paymentRow(item, data, today, actions) {
       h('span', { class: 'pay-line' }, h('strong', {}, isHidden(item, data) ? '납부 (이름 숨김)' : itemTitle(item, data)), h('strong', { class: 'pay-amount' }, formatAmount(item, payee))),
       about.length > 0 ? h('span', { class: 'row-note' }, about.join(' · ')) : null,
       h('span', { class: 'row-note' }, date),
-      h('span', { class: 'pay-line' }, statusTag(item, data, today), pending ? completeMark('납부 완료', 'payment') : rowAction('수정')))],
+      h('span', { class: 'pay-line' }, statusTag(item, data, today), pending ? completeMark(ASK_LABEL.payment) : rowAction('수정')))],
   () => (pending ? actions.complete(item) : actions.edit(item.id)), { class: 'row' });
 }
 

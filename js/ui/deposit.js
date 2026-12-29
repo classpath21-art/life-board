@@ -7,9 +7,9 @@ import { button, h, labeled } from './dom.js';
 import { createField, dateInput, moneyInput, showErrors, textInput } from './field.js';
 import { formatDate, formatMoney, formatRelative, groupDigits } from './format.js';
 import { icon } from './icon.js';
-import { completeButton, kindBadge } from './kind.js';
+import { ASK_LABEL, completeButton, kindBadge, statusText } from './kind.js';
 
-const STATE_LABEL = { planned: '입금 예정', today: '오늘 입금', check: '입금 확인 필요', done: '입금됨', skipped: '건너뜀' };
+const STATE_LABEL = { planned: '입금 예정', today: '오늘 입금', check: '입금 확인 필요', done: '입금 완료', skipped: '건너뜀' };
 const CHANGE_MARK = { more: '▲', less: '▼' };
 
 export const pensionTitle = ({ pension }) => (pension.sensitive ? '연금 (이름 숨김)' : pension.name);
@@ -19,7 +19,7 @@ export const depositAmount = ({ state, amount }) => {
 };
 /** 달의 이름. 올해가 아니면 연도를 붙인다. */
 export const portion = (month, today) => `${month.slice(0, 4) === today.slice(0, 4) ? '' : `${Number(month.slice(0, 4))}년 `}${Number(month.slice(5))}월분`;
-export const depositTag = ({ state }) => h('span', { class: `tag tag-${state === 'planned' ? 'pension' : state}` }, STATE_LABEL[state]);
+export const depositTag = ({ state }) => statusText(state, 'pension', STATE_LABEL[state]);
 
 export const recordTag = ({ skipped }) => depositTag({ state: skipped ? 'skipped' : 'done' });
 
@@ -62,7 +62,7 @@ export function depositCard(entry, today, actions, { inFold = false } = {}) {
       h('p', {}, labeled('입금 예정일', h('span', { class: 'keep' }, formatDate(entry.date, inFold ? entry.date : today)))),
       h('p', { class: 'card-detail' }, depositAmount(entry)),
       entry.more > 0 ? h('p', { class: 'row-note' }, `확인할 입금이 ${entry.more}건 더 있습니다.`) : null),
-    completeButton('입금 확인', 'pension', () => actions.openDeposit(pension.id, entry.month), { 'aria-label': `${title} 입금 확인` }));
+    completeButton(ASK_LABEL.pension, () => actions.openDeposit(pension.id, entry.month), { 'aria-label': `${title} ${ASK_LABEL.pension}` }));
 }
 
 /**
@@ -135,7 +135,7 @@ export function askDeposit(entry, data, onSave) {
     },
   }, about, Object.values(fields).map((field) => field.element), formError,
   h('div', { class: 'form-actions' },
-    h('button', { type: 'submit', class: 'primary wide with-icon' }, record ? null : icon('check'), record ? '수정 저장' : '입금 확인'),
-    record ? button('입금 확인 취소', () => close('cancel')) : button('건너뛰기', () => close('skip')),
+    h('button', { type: 'submit', class: 'primary wide' }, record ? '수정 저장' : '입금 완료로 기록'),
+    record ? button('입금 완료 취소', () => close('cancel')) : button('건너뛰기', () => close('skip')),
     button('연금 수정', () => close('edit')))), { hasClose: true });
 }

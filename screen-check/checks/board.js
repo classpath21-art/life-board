@@ -18,10 +18,14 @@ export default async function check(open) {
   const [complete, picked, tag] = [await look(page.locator('.complete')), await look(page.locator('.choices [aria-pressed="true"]')), await look(page.locator('.tag'))];
   assert.deepEqual([complete.icons, picked.icons, tag.border], [1, 0, '0px']);
   assert.notEqual(complete.back, picked.back);
+  // 묻는 버튼은 종류와 관계없이 같은 색이고, 끝난 말처럼 쓰지 않는다.
+  const asks = await page.locator('.complete, .complete-mark').evaluateAll((all) => all.map((ask) => [ask.textContent, getComputedStyle(ask).color, getComputedStyle(ask).backgroundColor]));
+  assert.equal(new Set(asks.map(([, color, back]) => color + back)).size, 1);
+  assert.ok(asks.length > 2 && asks.every(([text]) => text.endsWith('?')));
   // 오늘 방문 옆에 오늘을 되풀이하지 않는다.
   assert.equal(await page.locator('.card-meta', { hasText: '오늘 방문' }).first().innerText(), '오늘 방문');
 
-  await button('둘째 예시 의원 방문 완료').click();
+  await button('둘째 예시 의원 다녀왔어요?').click();
   await dialog.getByText('병원비를 적을까요?').waitFor();
   await app.look('2-costs');
   // 건너뛰기는 왼쪽, 저장은 오른쪽이다.
@@ -44,11 +48,11 @@ export default async function check(open) {
   await app.settle();
   await button(/^납부 예정 1건/).click();
   await app.look('3-payments');
-  await button('예시 관리비 납부 완료').click();
+  await button('예시 관리비 납부했어요?').click();
   // 창을 열면 내용의 첫 칸을 고르고, 스크롤하지 않아도 닫기와 아래 버튼이 모두 보인다.
   assert.equal(await page.evaluate(() => document.activeElement.id), 'paid-amount');
   const frame = await dialog.boundingBox();
-  for (const name of ['닫기', '납부 완료', '건너뛰기', '납부 수정']) {
+  for (const name of ['닫기', '납부 완료로 기록', '건너뛰기', '납부 수정']) {
     const box = await dialog.getByRole('button', { name }).boundingBox();
     assert.ok(box.y >= frame.y && box.y + box.height <= frame.y + frame.height, `${name}가 잘립니다`);
     assert.ok(box.height < 60, `${name}가 두 줄입니다`);
@@ -57,7 +61,7 @@ export default async function check(open) {
   await dialog.getByRole('button', { name: '닫기' }).click();
   assert.equal((await item('care-12')).completedAt, null);
   await app.settle();
-  await button('예시 관리비 납부 완료').click();
+  await button('예시 관리비 납부했어요?').click();
   await dialog.locator('button[type=submit]').click();
   await dialog.waitFor({ state: 'detached' });
   const paid = await item('care-12');

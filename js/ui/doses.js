@@ -6,7 +6,7 @@ import { button, h, svg } from './dom.js';
 import { SLOT_LABEL, formatDate, formatTime, formatWeekday } from './format.js';
 import { backTo, pageHead } from './heading.js';
 import { icon, iconBadge } from './icon.js';
-import { completeButton } from './kind.js';
+import { ASK_LABEL, completeButton } from './kind.js';
 import { medicineBadge } from './look.js';
 import { storageProblem } from './problem.js';
 
@@ -34,10 +34,10 @@ function doseRows(date, slot, entries, actions) {
           dose ? h('p', { class: `dose-${dose.status}` }, doseText(dose)) : null)),
         h('div', { class: 'dose-actions' }, dose
           ? add('기록 취소', null)
-          : [completeButton('먹었어요', 'medicine', () => record([medicine.id], 'taken'), { 'aria-label': `${name} 먹었어요` }), add('건너뛰기', 'skipped')]));
+          : [completeButton(ASK_LABEL.dose, () => record([medicine.id], 'taken'), { 'aria-label': `${name} ${ASK_LABEL.dose}` }), add('건너뛰기', 'skipped')]));
     })),
     left.length > 1
-      ? completeButton(`${SLOT_LABEL[slot]} 약 모두 먹었어요`, 'medicine', () => record(left, 'taken'), { class: 'dose-all' })
+      ? completeButton(`${SLOT_LABEL[slot]} 약 모두 ${ASK_LABEL.dose}`, () => record(left, 'taken'), { class: 'dose-all' })
       : null,
   ];
 }
