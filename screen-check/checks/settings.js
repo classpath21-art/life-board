@@ -101,7 +101,7 @@ export default async function check(open) {
   await app.look('4-guide');
   for (const index of [1, 2, 3]) await folds.nth(index).click();
   // 보기는 누를 수 없다.
-  assert.equal(await page.getByRole('img', { name: /^보기: / }).count(), 19);
+  assert.equal(await page.getByRole('img', { name: /^보기: / }).count(), 20);
   assert.deepEqual(await page.locator('.guide-sample :is(button, input)').evaluateAll((all) => all.filter((sample) => {
     sample.focus();
     const { left, top, width, height } = sample.getBoundingClientRect();

@@ -16,6 +16,7 @@ const groups = () => [
     [completeButton(ASK_LABEL.payment, nothing), '옅은 초록 바탕의 납부했어요? 버튼', '했는지 묻는 것', '물음표가 있으면 아직입니다. 했으면 누르세요.'],
     [button('수정', nothing), '테두리만 있는 수정 버튼', '나머지 일', '수정, 전화, 건너뛰기입니다.'],
     [button('삭제', nothing, { class: 'danger' }), '빨간 삭제 버튼', '지우는 일', '누르면 한 번 더 묻습니다.'],
+    [h('div', { class: 'dialog-head' }, button('닫기', nothing)), '창 오른쪽 위의 닫기 버튼', '창에서 나가기', '기록하지 않고 닫습니다. 휴대폰의 뒤로 가기도 같습니다.'],
     [button([icon('plus'), '새로 추가'], nothing, { class: 'with-icon' }), '더하기가 있는 새로 추가 버튼', '목록에 없을 때', '그 자리에서 새로 넣습니다.'],
   ]],
   ['펼치기와 화면 이동', '꺾쇠의 방향이 뜻하는 것', [

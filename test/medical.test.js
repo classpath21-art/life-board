@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseBackup } from '../js/rules/backup.js';
-import { saveVisitCosts, undoCompleteAndAdded, updateItem } from '../js/rules/changes.js';
+import { finishItem, undoCompleteAndAdded, updateItem } from '../js/rules/changes.js';
 import { completeItem, undoComplete } from '../js/rules/completion.js';
 import { parseCosts, parseForm } from '../js/rules/form.js';
 import { createItem, emptyData, upgradeData, validateData } from '../js/rules/items.js';
@@ -78,11 +78,7 @@ test('병원비 칸을 검사한다', () => {
   assert.deepEqual(Object.keys(parseForm({ ...form, treatmentCost: 'x', medicineCost: '' }).errors), ['treatmentCost']);
 });
 
-test('병원비를 적고 고치며, 칸이 없던 수정에서는 그대로 둔다', () => {
-  const saved = saveVisitCosts(data, '4', { treatmentCost: 1, medicineCost: null }).data;
-  assert.equal(saved.items[3].treatmentCost, 1);
-  assert.equal(data.items[3].treatmentCost, null);
-  assert.equal(saveVisitCosts(data, '9', { treatmentCost: 1, medicineCost: 1 }).ok, false);
+test('병원비를 고치며, 칸이 없던 수정에서는 그대로 둔다', () => {
   const fields = { type: 'visit', title: '', clinicId: 'a', dueDate: '2027-01-10', time: null, repeat: null, memo: '메모', sensitive: false };
   const kept = updateItem(data, '1', fields).data.items[0];
   assert.deepEqual([kept.treatmentCost, kept.medicineCost, kept.memo], [5000, 7000, '메모']);
@@ -93,8 +89,8 @@ test('병원비를 적고 고치며, 칸이 없던 수정에서는 그대로 둔
 test('다음 회차에는 병원비를 잇지 않고, 실행 취소하면 병원비도 되돌린다', () => {
   const planned = createItem({ type: 'visit', clinicId: 'a', dueDate: '2027-01-31', repeat: { kind: 'monthly' } }, 'v');
   const start = dataWith(planned);
-  const done = completeItem(start, 'v', { today: '2027-01-31', createId: () => 'n' }).data;
-  const paid = saveVisitCosts(done, 'v', { treatmentCost: 100, medicineCost: 200 }).data;
+  const paid = finishItem(start, planned, { changes: { treatmentCost: 100, medicineCost: 200 }, today: '2027-01-31', createId: () => 'n' }).data;
+  assert.deepEqual(paid.items.map((item) => [item.completedAt, item.treatmentCost]), [['2027-01-31', 100], [null, null]]);
   assert.deepEqual(undoCompleteAndAdded(paid, 'v', null, planned).data, start);
   const kept = undoComplete(paid, 'v');
   assert.equal(kept.notice, null);

@@ -66,17 +66,11 @@ export function createLockPage({ loadLock, saveLock, keys, loadLastBackup, actio
     return h('div', {}, pad.element, h('div', { class: 'form-actions' }, button('취소', () => close(false))));
   });
 
-  const askPin = (withCode) => {
-    let isSaved = false; // 복구 번호를 보다가 뒤로 가도 숫자는 이미 바뀌어 있다.
-    return open(withCode ? '앱 잠금 켜기' : '숫자 바꾸기', (close) => createPinSetup({
-      async onSave(pin) {
-        const result = await keys.setPin(pin, withCode);
-        isSaved = result.ok;
-        return result;
-      },
-      onDone: () => close(true),
-    }).element).then(() => isSaved);
-  };
+  // 마지막 버튼을 누르기 전에 닫으면 숫자와 복구 번호는 그대로이다.
+  const askPin = (withCode) => open(withCode ? '앱 잠금 켜기' : '숫자 바꾸기', (close) => createPinSetup({
+    make: (pin) => keys.makePin(pin, withCode),
+    onDone: () => close(true),
+  }).element, { hasClose: true });
 
   async function start() {
     if (!await confirmLock({ lastBackup: loadLastBackup(), onBackup: actions.saveBackup })) return null;
@@ -90,10 +84,9 @@ export function createLockPage({ loadLock, saveLock, keys, loadLastBackup, actio
 
   async function changeCode() {
     if (!await verify()) return null;
-    const result = await keys.newCode();
-    if (!result.ok) return result;
-    await open('새 복구 번호', (close) => codeNote(result.code, () => close(true)));
-    return { ok: true, message: '복구 번호를 바꿨습니다.' };
+    const made = await keys.makeCode();
+    const isSaved = await open('새 복구 번호', (close) => codeNote(made, () => close(true)), { hasClose: true });
+    return isSaved ? { ok: true, message: '복구 번호를 바꿨습니다.' } : null;
   }
 
   async function toggleFinger() {

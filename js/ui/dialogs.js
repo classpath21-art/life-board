@@ -1,28 +1,26 @@
-// 확인 창과, 완료한 뒤 다음 일정을 묻는 창.
+// 창의 틀과 확인 창, 납부 창. 어느 창이든 닫거나 뒤로 가면 아무것도 바뀌지 않는다.
 
-import { addDays, daysBetween, nextDueDate, todayLocal } from '../rules/dates.js';
+import { daysBetween, nextDueDate, todayLocal } from '../rules/dates.js';
 import { countData, countLost } from '../rules/backup.js';
-import { buildItem } from '../rules/changes.js';
-import { parseCosts, parseForm } from '../rules/form.js';
-import { hasCost } from '../rules/medical.js';
+import { parseForm } from '../rules/form.js';
 import { particle } from '../rules/words.js';
 import { FOLDER_NAME } from './backup-folder.js';
 import { button, h, labeled } from './dom.js';
-import { DUE_LABEL, MEDICINE_COST_HINT, TYPE_LABEL, formatAmount, formatDate, formatFullDate, formatMoney, formatRelative, formatRepeat, formatTime, groupDigits } from './format.js';
+import { DUE_LABEL, TYPE_LABEL, formatAmount, formatDate, formatFullDate, formatMoney, formatRelative, formatRepeat, formatTime, groupDigits } from './format.js';
 import { createClinicForm } from './clinic-form.js';
-import { createField, dateInput, moneyInput, showErrors, textInput, timeInput } from './field.js';
+import { createField, dateInput, moneyInput, showErrors, textInput } from './field.js';
 import { icon } from './icon.js';
 import { untilOpen } from './lock.js';
 import { createMedicineForm } from './medicine-form.js';
 import { createPayKindForm, createPayeeForm } from './payee-form.js';
-import { createPeriod, medicinePreview } from './period.js';
 import { photoCanvas } from './photo.js';
 
 let opened = 0; // 창 위에 창을 열 수 있어 제목의 id를 다르게 한다.
 
 /**
  * 창을 연다. build(close)가 내용을 만들고, close(답)으로 닫는다.
- * 적거나 고르는 창은 hasClose로 제목 오른쪽에 닫기를 둔다. 묻고 답하는 창은 아래에 취소나 건너뛰기를 둔다.
+ * 모든 창에는 나가는 버튼이 있다. 적거나 고르는 창은 hasClose로 제목 오른쪽에 닫기를, 취소와 하려는 일 둘뿐인 확인 창은 아래에 취소를 둔다.
+ * 저장은 창에서 기록하는 버튼을 눌렀을 때만 한다. 창을 열기 전에 저장하지 않는다.
  */
 export async function open(title, build, { hasClose = false } = {}) {
   await untilOpen();
@@ -89,14 +87,6 @@ export function confirmDelete(item, name) {
 
 export function confirmDeleteEntry(label, name) {
   return confirm(`이 ${particle(label, '을', '를')} 삭제할까요?`, [h('p', {}, h('strong', {}, name)), UNDO_HINT], '삭제');
-}
-
-/** 아직 날짜가 되지 않은 반복 방문을 완료하기 전에 확인한다. */
-export function confirmEarly(item) {
-  return confirm('미리 완료할까요?', [
-    `${formatFullDate(item.dueDate)} 일정입니다. 아직 날짜가 되지 않았습니다.`,
-    '완료하면 그다음 일정이 새로 생깁니다.',
-  ], '미리 완료', { danger: false });
 }
 
 /**
@@ -194,60 +184,14 @@ export function askExisting(existing, fields, name) {
       button('따로 하나 더 등록', () => close('add'), { class: 'wide' }))), { hasClose: true });
 }
 
-/** 다녀왔으면 true, 아직이면 false, 등록을 그만두면 null. */
+/** 다녀왔으면 true, 아직이면 false, 등록을 그만두면 null. 다녀왔으면 이어서 방문 완료를 확인하는 창을 연다. */
 export function askVisited(item) {
   return open('이미 다녀온 방문인가요?', (close) => h('div', {},
     h('p', {}, `방문일이 ${formatFullDate(item.dueDate)}입니다.`),
-    h('p', {}, '다녀왔으면 방문 완료로 등록합니다.'),
+    h('p', {}, '다녀왔으면 이어서 병원비와 다음 방문을 적습니다.'),
     h('div', { class: 'form-actions' },
-      button('아직 안 갔어요', () => close(false)),
-      button('다녀왔어요', () => close(true), { class: 'primary' }))));
-}
-
-/**
- * 방문을 완료한 뒤 병원비를 묻는다. onSave({ treatmentCost, medicineCost })는 저장 결과를 돌려준다.
- * 금액을 적어 저장했으면 true, 건너뛰면 false.
- */
-export async function askVisitCosts(visit, onSave) {
-  const fields = {
-    treatmentCost: createField('visit-treatment-cost', '진료비 (원, 선택)', moneyInput(), 'card'),
-    medicineCost: createField('visit-medicine-cost', '약값 (원, 선택)', moneyInput(), 'pill'),
-  };
-  for (const [name, field] of Object.entries(fields)) field.control.value = groupDigits(visit[name] ?? '');
-  fields.medicineCost.element.append(h('p', { class: 'hint' }, MEDICINE_COST_HINT));
-  const formError = h('p', { class: 'field-error', role: 'alert', hidden: true });
-  return (await open('병원비를 적을까요?', (close) => h('form', {
-    novalidate: true,
-    onsubmit: (event) => {
-      event.preventDefault();
-      formError.hidden = true;
-      const parsed = parseCosts({ treatmentCost: fields.treatmentCost.control.value, medicineCost: fields.medicineCost.control.value });
-      showErrors(fields, parsed.ok ? {} : parsed.errors);
-      if (!parsed.ok) return;
-      const result = onSave(parsed.fields);
-      if (result.ok) {
-        close(hasCost(parsed.fields));
-        return;
-      }
-      formError.textContent = `${result.error.message} 입력한 내용은 남아 있습니다.`;
-      formError.hidden = false;
-    },
-  },
-  h('p', {}, '방문을 완료했습니다. 지금 모르면 건너뛰고 나중에 적어도 됩니다.'),
-  Object.values(fields).map((field) => field.element),
-  formError,
-  h('div', { class: 'form-actions' },
-    button('건너뛰기', () => close(false)),
-    h('button', { type: 'submit', class: 'primary' }, '저장'))))) === true;
-}
-
-/** 방문을 완료한 뒤 약 등록 화면을 열지 묻는다. */
-export async function askMedicine() {
-  return (await open('처방받은 약을 등록할까요?', (close) => h('div', {},
-    h('p', {}, '병원과 시작일을 채운 등록 화면을 엽니다.'),
-    h('div', { class: 'form-actions' },
-      button('건너뛰기', () => close(false)),
-      button('약 등록', () => close(true), { class: 'primary' }))))) === true;
+      button('아직이에요', () => close(false)),
+      button('다녀왔어요', () => close(true), { class: 'primary' }))), { hasClose: true });
 }
 
 /** createEntry는 입력 폼, onSave(fields)는 저장 결과를 돌려준다. 추가한 항목을, 그만두면 null을 돌려준다. */
@@ -394,63 +338,4 @@ export function confirmClear({ current, lastBackup, onBackup }) {
     h('p', { class: 'warning' }, '주의: 지운 뒤에는 되돌릴 수 없습니다.'),
     current ? backupFirst(onBackup, () => showLast(todayLocal())) : null,
   ].filter(Boolean), '모두 삭제', { word: '삭제' });
-}
-
-/**
- * 반복 없는 병원 일정이나 약을 완료한 뒤 다음 일정을 묻는다.
- * onSave(item)은 저장 결과를 돌려준다. 등록한 일정을, 건너뛰면 null을 돌려준다.
- */
-export function askFollowUp(completed, onSave) {
-  const isVisit = completed.type === 'visit';
-  const fields = isVisit
-    ? { dueDate: createField('next-dueDate', '다음 방문일', dateInput()), time: createField('next-time', '시간 (선택)', timeInput()) }
-    : { startDate: createField('next-startDate', '새 시작일', dateInput()) };
-  const period = isVisit ? null : createPeriod({ idPrefix: 'next-', onChange: () => update() });
-  if (period) Object.assign(fields, period.fields);
-  if (!isVisit) {
-    // 이전 약이 남아 있으면 소진일 다음 날부터, 아니면 오늘부터를 먼저 채워 둔다.
-    const today = todayLocal();
-    const afterEnd = addDays(completed.dueDate, 1);
-    fields.startDate.control.value = afterEnd !== null && afterEnd > today ? afterEnd : today;
-  }
-
-  const preview = h('p', { class: 'preview', role: 'status', hidden: isVisit });
-  const formError = h('p', { class: 'field-error', role: 'alert', hidden: true });
-  const parse = () => parseForm({
-    type: completed.type, title: completed.title, sensitive: completed.sensitive, memo: completed.memo, repeat: 'none',
-    dueDate: fields.dueDate?.control.value, time: fields.time?.control.value,
-    timeIncomplete: fields.time?.control.validity.badInput,
-    startDate: fields.startDate?.control.value, clinicId: completed.clinicId, medicineId: completed.medicineId, ...period?.values(),
-  });
-  function update() {
-    if (isVisit) return;
-    preview.textContent = medicinePreview(parse());
-  }
-  period?.fill(completed);
-
-  return open(isVisit ? '다음 방문일을 입력할까요?' : '새로 받은 약을 입력할까요?', (close) => h('form', {
-    novalidate: true,
-    oninput: update,
-    onsubmit: (event) => {
-      event.preventDefault();
-      const parsed = parse();
-      showErrors(fields, parsed.ok ? {} : parsed.errors);
-      if (!parsed.ok) return;
-      const item = buildItem(parsed.fields);
-      const result = onSave(item);
-      if (result.ok) {
-        close(item);
-        return;
-      }
-      formError.textContent = `${result.error.message} 입력한 내용은 남아 있습니다.`;
-      formError.hidden = false;
-    },
-  },
-  h('p', {}, `완료했습니다. ${isVisit ? '병원, 방문 목적, 메모는' : '약, 처방 병원, 메모는'} 그대로 이어집니다.`),
-  isVisit ? Object.values(fields).map((field) => field.element) : [fields.startDate.element, period.element],
-  preview,
-  formError,
-  h('div', { class: 'form-actions' },
-    button('건너뛰기', () => close(null)),
-    h('button', { type: 'submit', class: 'primary' }, '등록'))));
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addVisited, undoCompleteAndAdded } from '../js/rules/changes.js';
+import { finishItem, undoCompleteAndAdded } from '../js/rules/changes.js';
 import { latestVisitDate } from '../js/rules/clinics.js';
 import { createItem, validateData } from '../js/rules/items.js';
 import { itemStatus } from '../js/rules/lists.js';
@@ -25,7 +25,7 @@ test('상태는 날짜와 완료 여부로 정한다', () => {
 
 test('이미 다녀온 방문은 방문일에 완료한 것으로 등록하고 다음 회차를 만든다', () => {
   const before = empty();
-  const { data } = addVisited(before, visit('2026-11-14', { kind: 'everyNMonths', months: 2 }), () => 'n');
+  const { data } = finishItem(before, visit('2026-11-14', { kind: 'everyNMonths', months: 2 }), { isNew: true, createId: () => 'n' });
   assert.deepEqual(before, empty());
   assert.equal(validateData(data), null);
   assert.deepEqual(data.items.map((item) => [item.id, item.dueDate, item.completedAt]),
@@ -35,6 +35,18 @@ test('이미 다녀온 방문은 방문일에 완료한 것으로 등록하고 �
 });
 
 test('반복 없는 다녀온 방문은 완료 이력에만 남는다', () => {
-  const { data } = addVisited(empty(), visit(today));
+  const { data } = finishItem(empty(), visit(today), { isNew: true });
   assert.deepEqual(data.items.map((item) => item.completedAt), [today]);
+});
+
+test('끝낸 것과 이어서 등록할 일정을 한 번에 기록하고, 할 수 없으면 아무것도 바꾸지 않는다', () => {
+  const before = { ...empty(), items: [visit(today)] };
+  const added = createItem({ type: 'visit', clinicId: 'c', dueDate: '2027-01-26' }, 'next');
+  const done = finishItem(before, before.items[0], { added, today });
+  assert.deepEqual(done.data.items.map((item) => [item.id, item.completedAt]), [['v', today], ['next', null]]);
+  assert.deepEqual(before.items.map((item) => item.completedAt), [null]);
+  assert.deepEqual(undoCompleteAndAdded(done.data, 'v', added, before.items[0]).data, before);
+  // 다른 곳에서 이미 끝냈으면 이어서 등록하지 않는다.
+  assert.equal(finishItem(done.data, before.items[0], { added }).data, done.data);
+  assert.equal(finishItem(empty(), before.items[0], { added }).ok, false);
 });

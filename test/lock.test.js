@@ -11,6 +11,13 @@ function memoryStore() {
   return { saved, store: createStore({ getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value), removeItem: (key) => saved.delete(key) }) };
 }
 
+// 숫자를 만들고 저장한다. 저장하기 전에는 아무것도 바뀌지 않는다.
+async function setPin(keys, pin, withCode) {
+  const made = await keys.makePin(pin, withCode);
+  assert.equal(made.save().ok, true);
+  return made;
+}
+
 test('여섯 자리가 아니거나 맞히기 쉬운 숫자는 받지 않는다', () => {
   for (const pin of ['', '12345', '1234567', '12a456', '000000', '777777', '123456', '654321']) assert.ok(pinProblem(pin), pin);
   for (const pin of ['135790', '112233', '246802', '890123']) assert.equal(pinProblem(pin), null, pin);
@@ -46,7 +53,7 @@ test('복구 번호는 띄어 보여주고 숫자만 읽는다', () => {
 test('숫자를 정하고 확인한다. 숫자와 복구 번호는 저장하지 않는다', async () => {
   const { saved, store } = memoryStore();
   const keys = createLockKeys(store);
-  const { code } = await keys.setPin('135790', true);
+  const { code } = await setPin(keys, '135790', true);
   assert.match(code, /^\d{8}$/);
   const raw = saved.get(LOCK_KEY);
   assert.ok(!raw.includes('135790') && !raw.includes(code));
@@ -57,11 +64,13 @@ test('숫자를 정하고 확인한다. 숫자와 복구 번호는 저장하지 
   assert.equal((await keys.check('code', code)).ok, true);
   // 숫자만 바꾸면 복구 번호와 다른 설정은 남는다.
   keys.patch({ minutes: 5 });
-  assert.equal((await keys.setPin('246802', false)).code, null);
+  assert.equal((await setPin(keys, '246802', false)).code, null);
   assert.equal(store.loadLock().minutes, 5);
   assert.equal(await matchesSecret(code, store.loadLock().code), true);
-  // 새 번호를 받으면 예전 번호는 쓸 수 없다.
-  const renewed = await keys.newCode();
+  // 새 번호를 만들기만 하면 예전 번호가 그대로이고, 저장해야 바뀐다.
+  const renewed = await keys.makeCode();
+  assert.equal((await keys.check('code', code)).ok, true);
+  assert.equal(renewed.save().ok, true);
   assert.equal((await keys.check('code', code)).ok, false);
   assert.equal((await keys.check('code', renewed.code)).ok, true);
 });
@@ -69,7 +78,7 @@ test('숫자를 정하고 확인한다. 숫자와 복구 번호는 저장하지 
 test('기다리는 동안에는 맞는 숫자도 받지 않고, 복구 번호는 따로 센다', async () => {
   const { store } = memoryStore();
   const keys = createLockKeys(store);
-  const { code } = await keys.setPin('135790', true);
+  const { code } = await setPin(keys, '135790', true);
   keys.patch({ tries: { pin: { count: 5, until: Date.now() + 20000 }, code: NO_TRIES } });
   assert.equal((await keys.check('pin', '135790')).error.code, 'wait');
   assert.equal((await keys.check('code', code)).ok, true);
@@ -85,10 +94,10 @@ test('숫자 위치를 섞어도 숫자가 빠지거나 겹치지 않고, 예전
   assert.equal(new Set(results.map(([first]) => first)).size, 10);
   const { store } = memoryStore();
   const keys = createLockKeys(store);
-  await keys.setPin('135790', true);
+  await setPin(keys, '135790', true);
   assert.ok(!store.loadLock().shuffle);
   keys.patch({ shuffle: true });
-  await keys.setPin('246802', false);
+  await setPin(keys, '246802', false);
   assert.equal(store.loadLock().shuffle, true);
   assert.equal(store.saveLock({ ...store.loadLock(), shuffle: 'on' }).ok, false);
 });
@@ -98,7 +107,7 @@ test('잠금이 꺼져 있으면 일부만 바꿀 수 없고, 잘못된 설정�
   const keys = createLockKeys(store);
   assert.equal(keys.patch({ minutes: 5 }).ok, false);
   assert.equal(store.loadLock(), null);
-  await keys.setPin('135790', true);
+  await setPin(keys, '135790', true);
   const good = store.loadLock();
   for (const broken of ['{', 'null', '{}', JSON.stringify({ ...good, minutes: 3 }), JSON.stringify({ ...good, pin: {} }), JSON.stringify({ ...good, fingerId: '' })]) {
     saved.set(LOCK_KEY, broken);
@@ -109,7 +118,7 @@ test('잠금이 꺼져 있으면 일부만 바꿀 수 없고, 잘못된 설정�
 
 test('전체 삭제하면 잠금도 꺼지되, 내용을 지우지 못하면 잠금이 남는다', async () => {
   const { saved, store } = memoryStore();
-  await createLockKeys(store).setPin('135790', true);
+  await setPin(createLockKeys(store), '135790', true);
   store.clearAll();
   assert.equal(saved.size, 0);
 
