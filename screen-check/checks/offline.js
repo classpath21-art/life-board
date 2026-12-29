@@ -16,11 +16,53 @@ export default async function check(open) {
   assert.equal(await app.title(), '새 현황판');
   assert.deepEqual(await app.stored(), before);
 
+  // 5초 안에 다 못 받으면 지금 것으로 열고, 뒤에서 마저 받아 알린다. 저절로 바꾸지 않는다.
+  const notice = page.locator('.update');
+  assert.equal(await notice.innerText(), '');
+  const slowly = async (from, to, open) => {
+    let release;
+    server.hold = new Promise((resolve) => { release = resolve; });
+    server.patch.set('js/ui/board.js', (text) => text.replace("'현황판'", `'${to}'`));
+    await open();
+    assert.equal(await app.title(), from);
+    assert.equal(await notice.innerText(), '');
+    server.hold = null;
+    release();
+    await notice.getByText('새 버전이 있습니다').waitFor();
+    assert.equal(await app.title(), from);
+  };
+  await slowly('새 현황판', '둘째 현황판', () => page.reload({ timeout: 20000 }));
+  await app.look('1-update');
+
+  // 쓰던 내용이 있으면 새로 열기 전에 묻는다.
+  await app.add();
+  await page.locator('main .type-choice', { hasText: '병원' }).click();
+  await page.locator('#memo').fill('쓰던 내용');
+  await notice.getByRole('button', { name: '새로 열기' }).click();
+  await app.dialog.getByRole('button', { name: '계속 쓰기' }).click();
+  assert.equal(await page.locator('#memo').inputValue(), '쓰던 내용');
+  await app.menu('현황판');
+  const reopen = async (title) => {
+    await notice.getByRole('button', { name: '새로 열기' }).click();
+    if (await app.dialog.isVisible()) await app.dialog.getByRole('button', { name: '나가기' }).click();
+    await page.locator('h1', { hasText: title }).waitFor();
+    assert.equal(await notice.innerText(), '');
+    assert.deepEqual(await app.stored(), before);
+  };
+  await reopen('둘째 현황판');
+
+  // 앱을 닫지 않고 돌아와도 새 버전을 찾는다.
+  await slowly('둘째 현황판', '셋째 현황판', async () => {
+    await page.clock.runFor(11 * 60 * 1000);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  });
+  await reopen('셋째 현황판');
+
   await server.close();
   await page.close();
   const later = await context.newPage();
   await later.goto(server.url);
-  assert.equal(await later.locator('h1').innerText(), '새 현황판');
+  assert.equal(await later.locator('h1').innerText(), '셋째 현황판');
   await later.locator('.nav').getByRole('button', { name: '지출' }).click();
   assert.equal(await later.locator('h1').innerText(), '지출');
   // 음식 자료도 인터넷 없이 읽는다.

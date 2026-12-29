@@ -9,6 +9,7 @@ import { createEntryForm } from './entry-form.js';
 import { createField, textInput } from './field.js';
 import { createLookField } from './look.js';
 import { createPhotoField } from './photo.js';
+import { DOSAGE_INTRO, addReader } from './read-aloud.js';
 import { createScheduleField } from './schedule.js';
 import { foldToggle } from './fold.js';
 
@@ -45,8 +46,8 @@ function createPaste(nameField) {
   return [toggleButton, area];
 }
 
-/** data는 저장된 데이터다. 먹는 때의 시간과 다음 먹는 날을 보여줄 때만 쓴다. */
-export function createMedicineForm({ data, ...options }) {
+/** data는 저장된 데이터다. 먹는 때의 시간과 다음 먹는 날을 보여줄 때만 쓴다. allowReading을 주면 길게 적는 칸에 읽어 주기 버튼을 둔다. */
+export function createMedicineForm({ data, allowReading = null, ...options }) {
   const fields = {
     name: createField('medicine-name', '약 이름', textInput(), 'pill'),
     photo: createPhotoField(),
@@ -65,5 +66,11 @@ export function createMedicineForm({ data, ...options }) {
   fields.directions.element.append(h('p', { class: 'hint' }, '처방받은 대로 짧게 적으세요. 예: 식사와 관계없이 1일 1회. 현황판에도 나옵니다.'));
   fields.effects.element.append(h('p', { class: 'hint' }, '약봉투나 복약안내문의 설명을 옮겨 적으세요.'));
   fields.dosage.element.append(h('p', { class: 'hint' }, '안내문의 일반적인 설명입니다. 처방과 다르면 의사나 약사의 안내를 따르세요.'));
-  return createEntryForm({ ...options, fields, parse: (values) => parseMedicineForm(values, todayLocal()), addLabel: '약 추가' });
+  const form = createEntryForm({ ...options, fields, parse: (values) => parseMedicineForm(values, todayLocal()), addLabel: '약 추가' });
+  if (allowReading) {
+    addReader(fields.effects, { label: '효능·효과', allow: allowReading });
+    addReader(fields.dosage, { label: '용법·용량', intro: DOSAGE_INTRO, allow: allowReading });
+    addReader(fields.memo, { label: '메모', allow: allowReading });
+  }
+  return form;
 }
