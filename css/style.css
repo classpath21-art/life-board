@@ -722,10 +722,13 @@ dialog.lock { width: 100%; max-width: none; height: 100dvh; max-height: none; ma
 .daily-guide .row-note { margin: 0.25rem 0 1rem; }
 .only-total .food-picks { display: none; }
 
-/* 현황판의 지출과 연금 */
+/* 현황판의 지출과 연금 현황 */
+.board-totals .fold-more { padding: 0.5rem 0.25rem 0; }
 .board-totals { margin-top: 1rem; }
 .totals { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 0 0.25rem; padding-block: 0.625rem 0.25rem; }
 .totals.single { grid-template-columns: auto minmax(0, 1fr); }
+.board-totals .fold-more + .totals, .totals + .totals { margin-top: 0.5rem; }
+.totals-title { white-space: nowrap; }
 .totals-label { color: var(--muted); white-space: nowrap; }
 .totals-head { color: var(--muted); text-align: right; white-space: nowrap; }
 .totals button { padding-inline: 0; border-color: transparent; background: none; text-align: right; white-space: nowrap; }

@@ -1,4 +1,4 @@
-// 현황판 화면. 확인할 일은 맨 위에 항상 펼치고, 나머지는 종류별로 접어 둔다. 맨 아래에 지출과 연금의 합계를 둔다.
+// 현황판 화면. 확인할 일은 맨 위에 항상 펼치고, 나머지는 종류별로 접어 둔다. 맨 아래에 지출과 연금 현황을 둔다.
 
 import { BACKUP_REMIND_DAYS, needsBackup } from '../rules/backup.js';
 import { classifyDueDate, remainingPaymentTotal, todayLocal } from '../rules/dates.js';
