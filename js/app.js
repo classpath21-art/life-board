@@ -60,6 +60,7 @@ import { createAboutPage, createBackupPage, createReadPage, createThemePage, cre
 import { applyTheme } from './ui/theme.js';
 import { stopSpeaking } from './ui/speak.js';
 import { showToast } from './ui/toast.js';
+import { startUpdates } from './ui/update.js';
 import { formState, isChanged } from './ui/unsaved.js';
 
 const DAY_CHECK_MS = 15000;
@@ -664,7 +665,7 @@ function createEntryEditor({ list, view = list, label, catalog, createEntry }, i
 
 const EDITORS = {
   clinic: { list: 'clinics', label: '병원', catalog: clinicCatalog, createEntry: createClinicForm },
-  medicine: { list: 'medicines', label: '약', catalog: medicineCatalog, createEntry: (options) => createMedicineForm({ ...options, data: loadData() }) },
+  medicine: { list: 'medicines', label: '약', catalog: medicineCatalog, createEntry: (options) => createMedicineForm({ ...options, data: loadData(), allowReading: actions.allowReading }) },
   payee: { list: 'payees', label: '납부 대상', catalog: payeeCatalog, createEntry: (options) => createPayeeForm({ ...options, loadData, onAddKind }) },
   payKind: { list: 'payKinds', label: '납부 종류', catalog: payKindCatalog, createEntry: createPayKindForm },
   pension: { list: 'pensions', view: 'pensionList', label: '연금', catalog: pensionCatalog, createEntry: (options) => createPensionForm({ ...options, loadData }) },
@@ -703,6 +704,7 @@ function openPastForm(name, id) {
     }) };
   }
   pastForm.screen.render();
+  pastForm.start ??= formState(pastForm.screen.element);
   return pastForm.screen;
 }
 
@@ -799,6 +801,9 @@ async function askToLeave(leave) {
   if (await confirmLeave()) leaveEditing(leave);
 }
 
+/** 앱을 새로 열면 사라지는 것이 있는지. 다른 화면에 두고 온 등록과 지난 납부 넣기도 본다. */
+const hasUnsaved = () => isUnsaved() || Boolean(addForm?.hasDraft()) || (pastForm !== null && isChanged(pastForm.screen.element, pastForm.start));
+
 const isUnsaved = () => editing !== null && isChanged(editing.element, editing.start);
 
 function navigate(name, id = null, replace = false) {
@@ -864,5 +869,6 @@ setInterval(() => { if (moment() !== shownMoment) refresh(); }, DAY_CHECK_MS);
 lock.start();
 navigate('board', null, true);
 
-// 오프라인 실행. 등록하지 못해도 앱은 그대로 쓸 수 있다.
+// 오프라인 실행과 새 버전 알림. 등록하지 못해도 앱은 그대로 쓸 수 있다.
 navigator.serviceWorker?.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
+startUpdates(container, async () => !hasUnsaved() || confirmLeave());

@@ -87,6 +87,26 @@ export default async function check(open) {
   await effects.click();
   await stopsAfter(() => app.menu('현황판'));
 
+  // 수정 화면에서도 지금 칸에 있는 글을 읽는다. 빈 칸에는 버튼이 없고, 고치면 멈춘다.
+  await openMedicine();
+  await button(/수정/).first().click();
+  await button('효능·효과 읽어 주기').click();
+  assert.equal((await said()).at(-1), '예시 효능 첫 문장입니다.');
+  await page.locator('#medicine-effects').scrollIntoViewIfNeeded();
+  await app.look('5-edit');
+  await stopsAfter(() => page.locator('#medicine-effects').fill('고친 글 5/10mg~5/20mg입니다.'));
+  await button('효능·효과 읽어 주기').click();
+  assert.equal((await said()).at(-1), '고친 글 5, 10밀리그램에서 5, 20밀리그램입니다.');
+  await button('용법·용량 읽어 주기').click();
+  assert.match((await said()).at(-1), /^안내문의 일반적인 설명입니다/);
+  await page.locator('#medicine-memo').fill('');
+  assert.equal(await button('메모 읽어 주기').count(), 0);
+  await page.locator('#medicine-memo').fill('예시');
+  await button('메모 읽어 주기').waitFor();
+  await app.menu('현황판');
+  await dialog.getByRole('button', { name: '나가기' }).click();
+  await dialog.waitFor({ state: 'detached' });
+
   // 한국어 음성이 없으면 이유를 알린다.
   await openMedicine();
   await page.evaluate(() => { window.voices = [{ lang: 'en-US', name: 'x', localService: true }]; });

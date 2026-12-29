@@ -2,8 +2,10 @@
 // github.io 주소는 다른 저장소의 앱과 함께 쓰므로 이름이 lifeboard-app-으로 시작하는 캐시만 지운다.
 
 const CACHE_PREFIX = 'lifeboard-app-';
-const CACHE = `${CACHE_PREFIX}1`;
-const REFRESH_TIMEOUT_MS = 5000;
+const CACHE = `${CACHE_PREFIX}1`; // 지금 앱이 쓰는 파일
+const NEXT = `${CACHE_PREFIX}next`; // 다 받았지만 아직 쓰지 않는 새 버전
+const OPEN_LIMIT_MS = 5000;
+const REOPEN_LIMIT_MS = 1000; // 받아 둔 새 버전으로 열 때는 더 새것을 오래 기다리지 않는다.
 
 // 앱을 여는 데 필요한 모든 파일. 파일을 더하거나 지우면 함께 고친다(시험이 확인한다).
 const FILES = [
@@ -85,31 +87,74 @@ const FILES = [
   './js/ui/settings.js',
   './js/ui/story.js',
   './js/ui/theme.js',
-  './js/ui/toast.js', './js/ui/unsaved.js', './js/ui/totals.js',
+  './js/ui/toast.js', './js/ui/unsaved.js',
+  './js/ui/update.js', './js/ui/totals.js',
   './js/ui/voice-entry.js',
   './js/ui/voice-setting.js',
 ];
 
 const FILE_URLS = new Set(FILES.map((file) => new URL(file, self.registration.scope).href));
 
-// addAll은 하나라도 실패하면 아무것도 바꾸지 않는다. 새 파일과 옛 파일이 섞이지 않는다.
-async function refreshFiles(signal) {
-  const cache = await caches.open(CACHE);
-  await cache.addAll([...FILE_URLS].map((url) => new Request(url, { cache: 'no-cache', signal })));
+let downloading = null; // 받는 중이면 그 약속. 두 번 받지 않는다.
+
+const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+const isReady = async () => Boolean(await (await caches.open(NEXT)).match(self.registration.scope));
+
+// 지금 쓰는 파일 가운데 새 버전과 다른 것이 있는지. 지금 없는 파일은 쓰이지 않으므로 보지 않는다.
+async function isDifferent() {
+  const [now, next] = await Promise.all([caches.open(CACHE), caches.open(NEXT)]);
+  const changed = await Promise.all([...FILE_URLS].map(async (url) => {
+    const [before, after] = await Promise.all([now.match(url), next.match(url)]);
+    return Boolean(before && after) && await before.text() !== await after.text();
+  }));
+  return changed.includes(true);
+}
+
+// 다 받아 둔 새 버전을 쓰기 시작한다. 앱을 열 때만 부르므로 열려 있는 화면에서 새 파일과 옛 파일이 섞이지 않는다.
+// 옮기다 멈추면 NEXT가 남아 있어 다음에 처음부터 다시 옮긴다.
+async function useNext() {
+  if (!await isReady()) return false;
+  const [now, next] = await Promise.all([caches.open(CACHE), caches.open(NEXT)]);
+  await Promise.all((await next.keys()).map(async (request) => now.put(request, await next.match(request))));
+  await caches.delete(NEXT);
+  return true;
+}
+
+// addAll은 하나라도 실패하면 아무것도 바꾸지 않는다. 지금 것과 같으면 새 버전이 아니므로 바로 정리한다.
+function download() {
+  downloading ??= (async () => {
+    const next = await caches.open(NEXT);
+    await next.addAll([...FILE_URLS].map((url) => new Request(url, { cache: 'no-cache' })));
+    if (!await isDifferent()) await useNext();
+  })().finally(() => { downloading = null; });
+  return downloading;
+}
+
+async function tellIfReady() {
+  await downloading?.catch(() => {}); // 받은 것이 지금 것과 다른지 견주기 전에는 새 버전인지 알 수 없다.
+  if (!await isReady()) return;
+  const pages = await self.clients.matchAll({ includeUncontrolled: true });
+  for (const page of pages) if (page.url.startsWith(self.registration.scope)) page.postMessage('update-ready');
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(refreshFiles().then(() => self.skipWaiting()));
+  event.waitUntil(download().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const names = await caches.keys();
     await Promise.all(names
-      .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE)
+      .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE && name !== NEXT)
       .map((name) => caches.delete(name)));
     await self.clients.claim();
+    await tellIfReady();
   })());
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data === 'is-update-ready') event.waitUntil(tellIfReady());
+  if (event.data === 'check-update') event.waitUntil(download().then(tellIfReady, () => {}));
 });
 
 async function fromCache(url, request) {
@@ -122,14 +167,14 @@ async function fromCache(url, request) {
   return new Response(cached.body, { status: cached.status, headers });
 }
 
-// 앱을 열 때 새 버전을 먼저 받고, 인터넷이 없거나 느리면 지난번에 받은 것으로 연다.
-async function openApp(request) {
-  try {
-    await refreshFiles(AbortSignal.timeout(REFRESH_TIMEOUT_MS));
-  } catch {
-    // 지난번에 받은 파일을 그대로 쓴다.
-  }
-  return fromCache(self.registration.scope, request);
+// 앱을 열 때 새 버전을 먼저 받는다. 5초를 넘기면 지난번에 받은 것으로 열고, 뒤에서 마저 받아 알린다.
+async function openApp(event) {
+  const isRenewed = await useNext().catch(() => false);
+  const downloaded = download().then(() => true, () => false);
+  event.waitUntil(downloaded);
+  if (await Promise.race([downloaded, wait(isRenewed ? REOPEN_LIMIT_MS : OPEN_LIMIT_MS)])) await useNext().catch(() => {});
+  else event.waitUntil(downloaded.then(tellIfReady));
+  return fromCache(self.registration.scope, event.request);
 }
 
 self.addEventListener('fetch', (event) => {
@@ -140,7 +185,7 @@ self.addEventListener('fetch', (event) => {
   const { scope } = self.registration;
   if (request.method !== 'GET' || !url.href.startsWith(scope)) return;
   if (request.mode === 'navigate') {
-    if (url.href === scope || url.href === `${scope}index.html`) event.respondWith(openApp(request));
+    if (url.href === scope || url.href === `${scope}index.html`) event.respondWith(openApp(event));
   } else if (FILE_URLS.has(url.href)) {
     event.respondWith(fromCache(url.href, request));
   }

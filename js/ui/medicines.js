@@ -5,13 +5,13 @@ import { button, h, labeled } from './dom.js';
 import { COLOR_LABEL, SHAPE_LABEL, SLOT_LABEL, formatSchedule } from './format.js';
 import { foldDetails } from './fold.js';
 import { medicineBadge } from './look.js';
-import { readableText } from './read-aloud.js';
+import { DOSAGE_INTRO, readableText } from './read-aloud.js';
 
 const DETAILS = [['effects', '효능·효과'], ['dosage', '용법·용량'], ['manufacturer', '제조사'], ['memo', '메모']];
 
-// 길게 적는 칸만 읽어 준다. 용법·용량은 처방과 헷갈리지 않게 먼저 알린다.
+// 길게 적는 칸만 읽어 준다.
 const READABLE = ['effects', 'dosage', 'memo'];
-const INTRO = { dosage: '안내문의 일반적인 설명입니다. 처방과 다르면 의사나 약사의 안내를 따르세요.' };
+const INTRO = { dosage: DOSAGE_INTRO };
 
 const slotText = ({ schedule, slots }) => (slots.length > 0 ? `${formatSchedule(schedule)} ${slots.map((slot) => SLOT_LABEL[slot]).join(', ')}` : null);
 
