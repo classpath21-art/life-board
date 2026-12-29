@@ -94,6 +94,25 @@ export default async function check(open) {
 
   // 질문마다 답이 펼쳐지고 바로 가기가 다른 화면을 연다.
   await button(/^사용 방법/).click();
+  await button(/^버튼 모양의 뜻/).click();
+  assert.equal(await app.title(), '버튼 모양의 뜻');
+  const folds = page.locator('main .fold-button');
+  assert.deepEqual(await folds.evaluateAll((all) => all.map((fold) => fold.getAttribute('aria-expanded'))), ['true', 'false', 'false', 'false']);
+  await app.look('4-guide');
+  for (const index of [1, 2, 3]) await folds.nth(index).click();
+  // 보기는 누를 수 없다.
+  assert.equal(await page.getByRole('img', { name: /^보기: / }).count(), 18);
+  assert.deepEqual(await page.locator('.guide-sample :is(button, input)').evaluateAll((all) => all.filter((sample) => {
+    sample.focus();
+    const { left, top, width, height } = sample.getBoundingClientRect();
+    return document.activeElement === sample || document.elementFromPoint(left + width / 2, top + height / 2) === sample;
+  }).length), 0);
+  await folds.nth(1).evaluate((fold) => fold.scrollIntoView());
+  await app.look('4-guide-move');
+  await folds.nth(3).evaluate((fold) => fold.scrollIntoView());
+  await app.look('4-guide-colors');
+  await button('사용 방법 화면으로 돌아가기').click();
+  await app.look('4-help');
   const questions = page.locator('.help details');
   for (let index = 0; index < await questions.count(); index += 1) {
     await questions.nth(index).locator('summary').click();
@@ -113,7 +132,7 @@ export default async function check(open) {
 
   // 화면을 여러 번 옮겨도 한 번만 요청한다.
   assert.equal(await page.evaluate(() => window.keepAsked), 1);
-  await page.goBack();
+  await button('전체 화면으로 돌아가기').click();
   await button(/^알아 두세요/).click();
   await page.getByText('저장 보호: 켜짐').waitFor();
 
