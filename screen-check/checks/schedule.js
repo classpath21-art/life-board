@@ -21,6 +21,7 @@ export default async function check(open) {
   await page.locator('.card-open').click();
   assert.equal(await page.locator('#amount').inputValue(), '264,000');
   await app.look('2-edit');
+  assert.equal(await page.locator('.back-to').innerText(), '일정');
   await page.goBack();
   assert.equal(await search.inputValue(), '관리비');
   await page.locator('.card-open').click();

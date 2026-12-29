@@ -37,8 +37,14 @@ export default async function check(open) {
     // 제목 앞의 그림은 누른 줄의 그림과 같다.
     assert.equal(await drawing(titleIcon), picture, title);
     assert.equal(await page.locator('h1 .icon-badge').getAttribute('class'), color, title);
+    // 나가는 버튼은 제목 바로 위에 하나만 있고, 돌아갈 곳의 이름이 적혀 있다.
+    const back = page.locator('.back-to');
+    assert.equal(await back.innerText(), '전체', title);
+    assert.ok((await back.boundingBox()).y < (await page.locator('h1').boundingBox()).y, title);
+    assert.equal(await page.locator('main').getByText(/^(전체로|돌아가기|뒤로)$/).count(), 0, title);
+    assert.equal(await page.locator('.nav [aria-current]').innerText(), '전체', title);
     await app.look(`2-${label.replaceAll(' ', '')}`);
-    await page.goBack();
+    await back.click();
     assert.equal(await app.title(), '전체');
   }
 
@@ -84,13 +90,14 @@ export default async function check(open) {
   await app.look('3-dark');
   await button('밝게').click();
   await app.look('4-light');
-  await button('전체로').click();
+  await button('전체 화면으로 돌아가기').click();
 
   // 질문마다 답이 펼쳐지고 바로 가기가 다른 화면을 연다.
   await button(/^사용 방법/).click();
   const questions = page.locator('.help details');
   for (let index = 0; index < await questions.count(); index += 1) {
     await questions.nth(index).locator('summary').click();
+    if (index === 0) await app.look('4-help-open');
     await questions.nth(index).getByRole('button').click();
     assert.notEqual(await app.title(), '사용 방법');
     await page.goBack();

@@ -71,7 +71,7 @@ export default async function check(open) {
 
   // 저장하지 않고, 나갔다 오면 사라진다.
   assert.equal(await keys(), before);
-  await button('전체로').click();
+  await button('전체 화면으로 돌아가기').click();
   await button(/^칼로리·당 찾기/).click();
   await page.getByText('자료: 식품의약품안전처').waitFor();
   await app.hasNot('담은 음식');

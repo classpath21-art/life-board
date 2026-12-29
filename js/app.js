@@ -334,7 +334,7 @@ const actions = {
     if (isOn && !await confirmDirectVoice()) return null;
     return store.saveDirectVoice(isOn);
   },
-  doses: () => navigate('doses'),
+  doses: () => navigate('doses', current === views.board ? 'board' : null),
   doseTimes: () => navigate('doseTimes'),
   undoComplete: (id) => undoCompletion(id),
   edit(id) {
@@ -364,7 +364,8 @@ const actions = {
   saveBackup: saveBackupFile,
   notify: (message) => afterChange(message),
   payCategory: (period, category) => navigate('payCategory', { period, category }),
-  payTrend: (period, kindId) => navigate('payTrend', { period, kindId }),
+  /** from은 지출이 아닌 화면에서 열 때 그 화면의 이름이다. */
+  payTrend: (period, kindId, from = null) => navigate('payTrend', { period, kindId, from }),
   payments() {
     views.payments.reset();
     navigate('payments');
@@ -457,7 +458,7 @@ const context = { load: store.load, loadLastBackup: store.loadLastBackup, getKee
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
   theme: createThemePage(context), voice: createVoicePage(context), backup: createBackupPage(context), about: createAboutPage(context), story: createStoryPage(context), lock: createLockPage(context), help: createHelp(context),
-  clinics: createClinicList(context), medicines: createMedicineList(context), doses: createDoseHistory(context),
+  clinics: createClinicList(context), medicines: createMedicineList(context),
   payees: createPayeeList(context), payKinds: createPayKindList(context), payments: createPayments(context),
   pensions: createPensions(context), pensionList: createPensionList(context),
 };
@@ -544,6 +545,7 @@ function createEditForm(id) {
     onAddMedicine,
     onAddPayee,
     onCancel: leave,
+    backName: editFrom === 'payments' ? '지출' : '일정',
     onSave(fields) {
       const result = change((data) => updateItem(data, id, fields));
       if (result.ok) {
@@ -685,7 +687,7 @@ const ADD_BUTTON = {
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
   theme: 'settings', voice: 'settings', backup: 'settings', about: 'settings', story: 'settings', lock: 'settings', help: 'settings', calories: 'settings',
-  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'settings', add: 'board', pension: 'pensions', pensionList: 'pensions', pastDeposits: 'pensions', flow: 'list', payCategory: 'payments', payTrend: 'payments',
+  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'settings', add: 'board', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };
 
@@ -698,6 +700,7 @@ function show(name, id) {
   if (name === 'calories') view = createCalories(context); // 나갔다 오면 새로 시작한다.
   if (name === 'payCategory') view = createPayCategory(context, id);
   if (name === 'payTrend') view = createPayTrend(context, id);
+  if (name === 'doses') view = createDoseHistory(context, id === 'board');
   if (name === 'doseTimes') view = createDoseTimesEditor();
   if (EDITORS[name]) view = createEntryEditor(EDITORS[name], id);
   if (!view) {
@@ -708,7 +711,7 @@ function show(name, id) {
   refresh();
   container.replaceChildren(view.element);
   for (const element of navButtons) {
-    const shown = name === 'edit' ? editFrom : name;
+    const shown = { edit: editFrom, doses: id ?? 'doses' }[name] ?? name;
     const active = element.dataset.view === (PARENT_VIEW[shown] ?? shown);
     if (active) element.setAttribute('aria-current', 'page');
     else element.removeAttribute('aria-current');

@@ -1,9 +1,9 @@
 // 전체 화면에서 들어가는 화면: 화면 밝기, 말로 등록, 백업과 복원, 알아 두세요.
 
 import { canPickFolder } from './backup-folder.js';
-import { button, h } from './dom.js';
+import { h } from './dom.js';
 import { formatFullDate } from './format.js';
-import { pageHead } from './heading.js';
+import { backTo, pageHead } from './heading.js';
 import { storageProblem } from './problem.js';
 import { row } from './row.js';
 import { createThemePicker } from './theme.js';
@@ -11,9 +11,9 @@ import { createVoiceSetting } from './voice-setting.js';
 
 /** 전체에서 들어가는 화면의 틀. */
 export const page = (picture, title, actions, ...children) => h('div', { class: 'narrow' },
+  backTo('전체', actions.settings),
   pageHead(picture, title),
-  h('div', { class: 'settings' }, children),
-  h('div', { class: 'form-actions' }, button('전체로', actions.settings)));
+  h('div', { class: 'settings' }, children));
 
 const sheet = (...children) => h('div', { class: 'sheet' }, h('div', { class: 'sheet-body' }, children));
 

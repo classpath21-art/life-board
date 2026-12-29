@@ -11,6 +11,7 @@ import {
 } from './format.js';
 import { completeButton, kindBadge } from './kind.js';
 import { medicineBadge } from './look.js';
+import { rowAction } from './row.js';
 
 function detailText(item, data, today) {
   if (item.type === 'payment') return formatAmount(item, findEntry(data.payees, item.payeeId));
@@ -104,7 +105,7 @@ export function listCard(item, data, today, actions) {
           item.type === 'visit' ? h('span', {}, formatVisitCost(item)) : null]
         : h('span', { class: 'card-detail' }, detailText(item, data, today)),
       item.memo ? h('span', { class: 'card-memo' }, item.memo) : null,
-      h('span', { class: 'card-hint' }, '눌러서 수정')),
+      rowAction('수정')),
     done
       ? button(item.skipped ? '건너뜀 취소' : '완료 취소', () => actions.undoComplete(item.id), { 'aria-label': `${name} ${item.skipped ? '건너뜀' : '완료'} 취소` })
       : doneButton(item, name, actions));

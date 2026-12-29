@@ -14,10 +14,11 @@ import { createFoldState } from './fold.js';
 import { METHOD_LABEL, formatAmount, formatDate, formatMoney, formatRelative, formatVisitCost } from './format.js';
 import { menuHead } from './heading.js';
 import { icon } from './icon.js';
-import { kindBadge } from './kind.js';
+import { completeMark, kindBadge } from './kind.js';
 import { changeLine, monthBelow, pairBars } from './pay-compare.js';
 import { amountText, formatPeriod, monthList, partName, rankSection, stackBar, yearChart, yearRow, yearSection, withYear } from './paystats.js';
 import { storageProblem } from './problem.js';
+import { goTo, rowAction } from './row.js';
 
 const GROUPS = [['check', '확인 필요'], ['planned', '납부 예정'], ['done', '납부 완료'], ['skipped', '건너뜀']];
 
@@ -33,7 +34,7 @@ function paymentRow(item, data, today, actions) {
       h('span', { class: 'pay-line' }, h('strong', {}, isHidden(item, data) ? '납부 (이름 숨김)' : itemTitle(item, data)), h('strong', { class: 'pay-amount' }, formatAmount(item, payee))),
       about.length > 0 ? h('span', { class: 'row-note' }, about.join(' · ')) : null,
       h('span', { class: 'row-note' }, date),
-      h('span', { class: 'pay-line' }, statusTag(item, data, today), h('span', { class: 'row-edit' }, pending ? '납부 확인' : '수정')))],
+      h('span', { class: 'pay-line' }, statusTag(item, data, today), pending ? completeMark('납부 완료', 'payment') : rowAction('수정')))],
   () => (pending ? actions.complete(item) : actions.edit(item.id)), { class: 'row' });
 }
 
@@ -44,7 +45,7 @@ function visitRow(visit, data, today, actions) {
       h('span', { class: 'pay-line' }, h('strong', {}, isHidden(visit, data) ? '병원 (이름 숨김)' : itemTitle(visit, data)),
         hasCost(visit) ? h('strong', { class: 'pay-amount' }, formatMoney(visitCost(visit))) : null),
       h('span', { class: 'row-note' }, `다녀온 날 ${formatDate(visitDate(visit), today)}`),
-      h('span', { class: 'pay-line' }, h('span', { class: 'row-note' }, formatVisitCost(visit)), h('span', { class: 'row-edit' }, hasCost(visit) ? '수정' : '병원비 적기')))],
+      h('span', { class: 'pay-line' }, h('span', { class: 'row-note' }, formatVisitCost(visit)), rowAction(hasCost(visit) ? '수정' : '병원비 적기')))],
   () => actions.edit(visit.id), { class: 'row' });
 }
 
@@ -158,7 +159,7 @@ export function createPayments({ load, actions }) {
     const name = `${Number(result.before)}년`;
     const range = until === 1 ? '1월' : `1~${until}월`;
     if (state === 'none') return [changeLine(result, name)];
-    const toggle = button(yearOpen ? '접기' : `${rankView.by === 'kind' ? '종류' : '분류'}마다 비교`, () => {
+    const toggle = button([`${rankView.by === 'kind' ? '종류' : '분류'}마다 비교`, icon('down', 'fold-mark')], () => {
       yearOpen = !yearOpen;
       redraw();
     }, { class: 'month-now year-toggle', 'aria-expanded': String(yearOpen) });
@@ -271,7 +272,7 @@ export function createPayments({ load, actions }) {
       ...[
         isCurrent ? null : button(byYear ? '올해로' : '이번 달로', () => move(current), { class: 'month-now' }),
         ...details.splice(0, byYear ? 2 : 1),
-        button('납부 대상 관리', actions.payees, { class: 'month-now' }),
+        goTo('납부 대상 관리', actions.payees),
         ...details,
         h('p', { class: 'hint' }, '납부는 납부기한이 있는 달로, 병원비는 다녀온 달로 셉니다.'),
       ].filter(Boolean));

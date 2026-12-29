@@ -3,6 +3,7 @@
 import { createCatalogList } from './catalog.js';
 import { button, h, labeled } from './dom.js';
 import { COLOR_LABEL, SHAPE_LABEL, SLOT_LABEL, formatSchedule } from './format.js';
+import { foldDetails } from './fold.js';
 import { medicineBadge } from './look.js';
 
 const DETAILS = [['effects', '효능·효과'], ['dosage', '용법·용량'], ['manufacturer', '제조사'], ['memo', '메모']];
@@ -17,7 +18,7 @@ export function medicineInfo(medicine) {
     h('p', {}, labeled('먹는 때', slotText(medicine) ?? '고르지 않음')),
     h('p', {}, labeled('관련 병명', medicine.condition ?? '없음')),
     medicine.look ? h('p', {}, labeled('모양과 색', `${SHAPE_LABEL[medicine.look.shape]} · ${COLOR_LABEL[medicine.look.color]}`)) : null,
-    details.length > 0 ? h('details', {}, h('summary', {}, '자세히 보기'), details.map(([key, label]) => [
+    details.length > 0 ? foldDetails('자세히 보기', details.map(([key, label]) => [
       h('p', { class: 'group-label' }, label),
       h('p', { class: 'card-memo' }, medicine[key]),
     ])) : null,

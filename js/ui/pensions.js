@@ -9,9 +9,10 @@ import { createFoldState } from './fold.js';
 import { HOLIDAY_RULE_LABEL, PENSION_KIND_LABEL, formatDate, formatFullDate, formatGuarantee, formatMoney, formatMonth, formatPensionCycle, formatShortDate } from './format.js';
 import { menuHead } from './heading.js';
 import { icon } from './icon.js';
-import { kindBadge } from './kind.js';
+import { completeMark, kindBadge } from './kind.js';
 import { bar, formatPeriod, monthList, seriesClass, stackBar, yearChart, yearRow, yearSection, withYear } from './paystats.js';
 import { storageProblem } from './problem.js';
+import { goTo, rowAction } from './row.js';
 
 const monthOf = (date) => date.slice(0, 7);
 const MONTH_HINT = '입금은 실제로 들어온 날이 아니라 기본 지급일이 있는 달로 셉니다.';
@@ -29,7 +30,7 @@ function depositRow(entry, today, actions) {
     h('span', { class: 'row-note' }, date),
     pending && movedText(entry, today) ? h('span', { class: 'row-note' }, movedText(entry, today)) : null,
     record?.memo ? h('span', { class: 'row-note' }, record.memo) : null,
-    h('span', { class: 'pay-line' }, depositTag(entry), h('span', { class: 'row-edit' }, pending ? '입금 확인' : '수정')))],
+    h('span', { class: 'pay-line' }, depositTag(entry), pending ? completeMark('입금 확인', 'pension') : rowAction('수정')))],
   () => actions.openDeposit(pension.id, entry.month), { class: 'row' });
 }
 
@@ -174,7 +175,7 @@ export function createPensions({ load, actions }) {
     element.replaceChildren(header, tabs, ...[
       h('div', { class: 'month-steps' }, step(-1, [icon('next', 'back'), '이전']), h('h2', { role: 'status' }, formatPeriod(byYear ? year : month)), step(1, ['다음', icon('next')])),
       isCurrent ? null : button(byYear ? '올해로' : '이번 달로', () => move(current), { class: 'month-now' }),
-      ...content.splice(0, byYear ? 2 : 1), button('연금 관리', actions.pensionList, { class: 'month-now' }), ...content,
+      ...content.splice(0, byYear ? 2 : 1), goTo('연금 관리', actions.pensionList), ...content,
     ].filter(Boolean));
   }
 
@@ -211,6 +212,6 @@ function pensionCard(pension, data, today, actions) {
 export function createPensionList(context) {
   const { actions } = context;
   return createCatalogList({
-    ...context, list: 'pensions', label: '연금', card: pensionCard, onAdd: actions.addPension, links: [['연금 보기', actions.pensions], ['전체로', actions.settings]],
+    ...context, list: 'pensions', label: '연금', card: pensionCard, onAdd: actions.addPension, links: [['연금 보기', actions.pensions]],
   });
 }

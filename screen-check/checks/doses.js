@@ -35,6 +35,11 @@ export default async function check(open) {
   await button('예시약 가 먹었어요').click();
   await app.has('오늘 약을 모두 기록했어요');
   assert.ok(!(await isOpen()));
+  // 연 곳으로 돌아간다.
+  await top.click();
+  await button(/^복용 기록 보기/).click();
+  await page.locator('.back-to').filter({ hasText: '현황판' }).click();
+  assert.equal(await app.title(), '현황판');
   await app.menu('전체');
   await button(/^복용 기록/).click();
   await app.look('2-history');

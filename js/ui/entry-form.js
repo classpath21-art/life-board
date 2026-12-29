@@ -6,8 +6,9 @@ import { showErrors } from './field.js';
 /**
  * fields는 칸 이름이 저장 항목과 같은 입력칸, checkbox는 { name, input, label } 또는 null이다.
  * parse(values)는 입력 검사, onSave(fields)는 저장 결과를 돌려준다. 실패해도 입력한 내용은 그대로 남는다.
+ * onCancel은 창에서만 준다. 화면에서는 제목 위의 버튼으로 나간다.
  */
-export function createEntryForm({ fields, checkbox = null, parse, addLabel, previous = null, onSave, onCancel, onDelete = null }) {
+export function createEntryForm({ fields, checkbox = null, parse, addLabel, previous = null, onSave, onCancel = null, onDelete = null }) {
   const formError = h('p', { class: 'field-error', role: 'alert', hidden: true });
 
   if (previous) {
@@ -39,6 +40,6 @@ export function createEntryForm({ fields, checkbox = null, parse, addLabel, prev
     formError,
     h('div', { class: 'form-actions' },
       h('button', { type: 'submit', class: 'primary' }, previous ? '수정 저장' : addLabel),
-      button('돌아가기', onCancel),
+      onCancel ? button('닫기', onCancel) : null,
       onDelete ? button('삭제', onDelete, { class: 'danger' }) : null));
 }
