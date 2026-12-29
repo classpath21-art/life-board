@@ -10,6 +10,7 @@ import { storageProblem } from './problem.js';
 import { readLabel } from './read-aloud.js';
 import { row } from './row.js';
 import { themeLabel } from './theme.js';
+import { versionLabel } from './version.js';
 import { voiceLabel } from './voice-setting.js';
 
 const section = (title, ...rows) => h('section', {}, h('h2', { class: 'section-title' }, title), h('div', { class: 'sheet' }, rows));
@@ -40,7 +41,8 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadDirectVoic
         row('speaker', 'noon', '읽어 주기', readNote, actions.reading),
         row('lock', 'medicine', '앱 잠금', lockNote, actions.lock),
         row('info', 'visit', '알아 두세요', '저장되는 곳, 알림', actions.about),
-        row(appBadge(), null, '하루챙김 이야기', '앱 아이콘에 담은 뜻', actions.story))));
+        row(appBadge(), null, '하루챙김 이야기', '앱 아이콘에 담은 뜻', actions.story),
+        row('info', 'visit', '버전', versionLabel(), actions.version))));
 
   function refresh() {
     refreshToday(element);
