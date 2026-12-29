@@ -36,7 +36,7 @@ node screen-check/run.js
 - `js/rules/holidays.js` 주말, 공휴일, 대체공휴일 계산
 - `js/rules/bill.js` 고지서 글자에서 금액과 납부기한 찾기
 - `js/rules/speech.js` 말한 글자에서 종류, 병원, 납부 대상, 날짜, 시간, 금액, 반복 찾기
-- `js/rules/reading.js` 소리로 읽을 글을 문장으로 나누기, 단위를 말로 바꾸기
+- `js/rules/reading.js` 소리로 읽을 글을 문장으로 나누기, 단위를 말로 바꾸기, 쉬어 읽을 곳
 - `js/rules/paystats.js` 연별 합계, 종류·분류별 금액이 큰 순서와 달마다의 몫, 종류 하나와 분류 하나의 12개월, 해마다의 합계, 달과 해의 비교
 - `js/rules/words.js` 낱말 뒤의 조사
 - `js/rules/names.js` 일정에 보일 이름과 이름 숨기기
