@@ -32,3 +32,6 @@ export function createFoldState(isOpen = false) {
     },
   };
 }
+
+/** 긴 글을 접어 두는 자리. 다른 화면의 묶음과 같은 꺾쇠를 쓴다. */
+export const foldDetails = (title, ...content) => h('details', {}, h('summary', {}, h('span', {}, title), icon('down', 'fold-mark')), ...content);

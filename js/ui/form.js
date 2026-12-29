@@ -12,7 +12,7 @@ import { createBillPaste } from './bill-paste.js';
 import { button, h } from './dom.js';
 import { createField, dateInput, moneyInput, numberInput, showErrors, timeInput } from './field.js';
 import { CYCLE_HINT, CYCLE_LABEL, DUE_LABEL, MEDICINE_COST_HINT, REPEAT_LABEL, TYPE_LABEL, formatFullDate, groupDigits } from './format.js';
-import { pageHead } from './heading.js';
+import { backTo, pageHead } from './heading.js';
 import { KIND_ICON, kindIcon } from './kind.js';
 import { medicineInfo } from './medicines.js';
 import { payeeInfo } from './payees.js';
@@ -36,7 +36,7 @@ function recentLabel(item, data) {
  * loadData()는 최근 등록과 목록에 쓸 데이터를, onAddClinic(), onAddMedicine(), onAddPayee()는 새로 추가한 항목이나 null을 돌려준다.
  * onSave(fields)와, 약을 이어서 등록하는 onSaveMore(fields)는 저장 결과를 돌려준다. onSave는 등록을 그만두면 null을 돌려줄 수 있다. 실패해도 입력한 내용은 그대로 남는다.
  */
-export function createForm({ previous = null, initial = null, loadData, loadDirectVoice, onAddClinic, onAddMedicine, onAddPayee, onSave, onSaveMore, onCancel, onDelete }) {
+export function createForm({ previous = null, initial = null, loadData, loadDirectVoice, onAddClinic, onAddMedicine, onAddPayee, onSave, onSaveMore, onCancel, backName, onDelete }) {
   let type = previous?.type ?? initial?.type ?? '';
 
   function pickType(value) {
@@ -165,7 +165,6 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     h('div', { class: 'form-actions' },
       h('button', { type: 'submit', class: 'primary' }, previous ? '수정 저장' : '등록'),
       moreButton,
-      onCancel ? button('돌아가기', onCancel) : null,
       onDelete ? button('삭제', onDelete, { class: 'danger' }) : null));
 
   const inputs = h('div', {}, typeArea, voiceNote, details); // 말하는 동안에는 숨긴다.
@@ -340,6 +339,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
 
   return {
     element: h('div', { class: 'narrow' },
+      previous ? backTo(backName, onCancel) : null,
       previous ? pageHead([KIND_ICON[type], type], '일정 수정') : pageHead('add', '등록'), form),
     refresh,
     chooseType,

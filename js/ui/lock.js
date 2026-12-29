@@ -5,7 +5,7 @@ import { cleanCode, isAway } from '../rules/lock.js';
 import { button, h, labeled } from './dom.js';
 import { createField, numberInput, textInput } from './field.js';
 import { isAskingFinger } from './fingerprint.js';
-import { appIcon } from './heading.js';
+import { appIcon, backTo } from './heading.js';
 import { icon } from './icon.js';
 import { createPinPad, createPinSetup, waitText } from './pin-pad.js';
 
@@ -26,9 +26,10 @@ export function createLock({ loadLock, keys, backupInfo, onReset, onOpen }) {
   let leftForFinger = false;
   let dialog = null;
 
-  function show(title, ...children) {
+  /** back은 앞 화면으로 돌아가는 버튼이다. 처음 화면에는 없다. */
+  function show(title, back, ...children) {
     const heading = h('h1', { tabindex: '-1' }, title);
-    dialog.replaceChildren(h('div', { class: 'lock-body' }, heading, children));
+    dialog.replaceChildren(h('div', { class: 'lock-body' }, back, heading, children));
     dialog.scrollTo(0, 0);
     heading.focus();
   }
@@ -52,7 +53,7 @@ export function createLock({ loadLock, keys, backupInfo, onReset, onOpen }) {
       return;
     }
     const error = h('p', { class: 'field-error', role: 'alert' }, message);
-    show(lockedTitle(),
+    show(lockedTitle(), null,
       h('p', { class: 'hint' }, '지문이나 숫자로 열어 주세요.'),
       error,
       button([icon('finger'), '지문으로 열기'], () => askFinger((text) => { error.textContent = text; }), { class: 'primary' }),
@@ -79,14 +80,14 @@ export function createLock({ loadLock, keys, backupInfo, onReset, onOpen }) {
         return result.ok ? null : result.error.message;
       },
     });
-    show(lockedTitle(), pad.element, button('숫자를 잊었어요', showForgot));
+    show(lockedTitle(), null, pad.element, button('숫자를 잊었어요', showForgot));
     pad.element.focus({ preventScroll: true });
   }
 
   function showForgot() {
     const hasFinger = Boolean(loadLock()?.fingerId);
     const error = h('p', { class: 'field-error', role: 'alert' });
-    show('숫자를 잊었어요',
+    show('숫자를 잊었어요', backTo('잠긴 화면', () => showFirst()),
       h('p', {}, '기록은 그대로 있습니다. 여러 번 틀려도 지워지지 않으니 천천히 떠올려 보세요.'),
       error,
       hasFinger ? button([icon('finger'), '지문으로 열기'], () => askFinger((text) => { error.textContent = text; }), { class: 'primary' }) : null,
@@ -94,14 +95,13 @@ export function createLock({ loadLock, keys, backupInfo, onReset, onOpen }) {
       button('복구 번호로 열기', showCode, { class: hasFinger ? '' : 'primary' }),
       h('p', { class: 'hint' }, '잠금을 켤 때 종이에 적어 둔 8자리 번호입니다. 기록은 지워지지 않습니다.'),
       button('모두 지우고 초기화', showReset, { class: 'danger' }),
-      h('p', { class: 'hint' }, '다른 방법이 모두 안 될 때만 쓰세요. 백업 파일이 있으면 그때까지의 기록을 되살릴 수 있습니다.'),
-      button('돌아가기', () => showFirst()));
+      h('p', { class: 'hint' }, '다른 방법이 모두 안 될 때만 쓰세요. 백업 파일이 있으면 그때까지의 기록을 되살릴 수 있습니다.'));
   }
 
   function showCode() {
     const field = createField('recovery-code', '복구 번호 8자리', numberInput());
     const submit = h('button', { type: 'submit', class: 'primary' }, '확인');
-    show('복구 번호로 열기',
+    show('복구 번호로 열기', backTo('숫자를 잊었어요', showForgot),
       h('form', { novalidate: true, async onsubmit(event) {
         event.preventDefault();
         if (submit.disabled) return;
@@ -110,14 +110,14 @@ export function createLock({ loadLock, keys, backupInfo, onReset, onOpen }) {
         submit.disabled = false;
         if (result.ok) showNewPin();
         else field.setError(result.error.code === 'wait' ? `여러 번 틀려 ${waitText(keys.wait('code'))} 뒤에 다시 할 수 있습니다.` : result.error.message);
-      } }, field.element, h('div', { class: 'form-actions' }, button('뒤로', showForgot), submit)));
+      } }, field.element, h('div', { class: 'form-actions' }, submit)));
     field.control.focus();
   }
 
   // 복구 번호를 쓴 뒤에는 숫자와 복구 번호를 모두 새로 정하고 연다.
   function showNewPin() {
     const setup = createPinSetup({ onSave: (pin) => keys.setPin(pin, true), onDone: open });
-    show('숫자를 새로 정해 주세요', setup.element);
+    show('숫자를 새로 정해 주세요', null, setup.element);
     setup.focus();
   }
 
@@ -135,13 +135,13 @@ export function createLock({ loadLock, keys, backupInfo, onReset, onOpen }) {
       }
     }, { class: 'danger', disabled: true });
     field.control.addEventListener('input', () => { accept.disabled = field.control.value.trim() !== RESET_WORD; });
-    show('모두 지우고 초기화할까요?',
+    show('모두 지우고 초기화할까요?', backTo('숫자를 잊었어요', showForgot),
       h('p', {}, labeled('지워지는 것', '이 앱의 모든 기록과 앱 잠금')),
       h('p', {}, labeled('남는 것', `전에 저장한 백업 파일 (${place})`)),
       h('p', {}, labeled('마지막 백업', last ?? '없음')),
       h('p', { class: 'warning' }, last ? '주의: 되돌릴 수 없습니다. 마지막 백업 뒤에 적은 내용은 되살릴 수 없습니다.' : '주의: 백업한 적이 없어 지우면 아무것도 되살릴 수 없습니다.'),
       field.element, error,
-      h('div', { class: 'form-actions' }, button('뒤로', showForgot), accept));
+      h('div', { class: 'form-actions' }, accept));
   }
 
   function lock() {

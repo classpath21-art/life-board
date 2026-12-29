@@ -1,7 +1,7 @@
 // 화면의 제목. 제목 앞에 그 화면을 여는 메뉴나 목록과 같은 그림을 붙인다.
 
 import { todayLocal } from '../rules/dates.js';
-import { h } from './dom.js';
+import { button, h } from './dom.js';
 import { formatFullDate } from './format.js';
 import { icon, iconBadge } from './icon.js';
 
@@ -19,6 +19,11 @@ export function pageHead(picture, title, ...notes) {
   return h('header', { class: 'page-head' },
     h('h1', { class: 'page-title', tabindex: '-1' }, drawing, h('span', {}, title)),
     ...notes);
+}
+
+/** 안쪽 화면의 제목 위에 두는 나가기 버튼. place는 돌아갈 화면의 이름이다. */
+export function backTo(place, onclick) {
+  return button([icon('next', 'back'), h('span', {}, place)], onclick, { class: 'back-to', 'aria-label': `${place} 화면으로 돌아가기` });
 }
 
 const todayText = () => `오늘 ${formatFullDate(todayLocal())}`;

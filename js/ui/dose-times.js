@@ -2,10 +2,10 @@
 
 import { parseDoseTimes } from '../rules/doses.js';
 import { SLOTS } from '../rules/items.js';
-import { button, h } from './dom.js';
+import { h } from './dom.js';
 import { createField, showErrors, timeInput } from './field.js';
 import { SLOT_LABEL, formatTime } from './format.js';
-import { pageHead } from './heading.js';
+import { backTo, pageHead } from './heading.js';
 import { icon, iconBadge } from './icon.js';
 
 /** onSave(doseTimes)는 저장 결과를 돌려준다. */
@@ -28,6 +28,7 @@ export function createDoseTimesScreen({ doseTimes, onSave, onCancel }) {
 
   return {
     element: h('div', { class: 'narrow' },
+      backTo('전체', onCancel),
       pageHead(['clock', 'noon'], '복용 시간',
         h('p', { class: 'hint' }, '한 번만 정하면 모든 약에 쓰입니다. 실제로 먹는 시간은 처방받은 대로 정하세요.')),
       h('form', { novalidate: true, onsubmit: submit },
@@ -35,8 +36,7 @@ export function createDoseTimesScreen({ doseTimes, onSave, onCancel }) {
         h('p', { class: 'reminder' }, '이 앱은 알림을 울리지 않습니다. 휴대폰 시계 앱에 같은 시간으로 매일 알람을 맞춰 주세요.'),
         formError,
         h('div', { class: 'form-actions' },
-          h('button', { type: 'submit', class: 'primary' }, '저장'),
-          button('돌아가기', onCancel)))),
+          h('button', { type: 'submit', class: 'primary' }, '저장')))),
   };
 }
 

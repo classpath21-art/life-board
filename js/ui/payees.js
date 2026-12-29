@@ -7,6 +7,7 @@ import { button, h, labeled } from './dom.js';
 import { CATEGORY_LABEL, METHOD_LABEL, formatAmount, formatDate, formatRepeat, formatShortDate } from './format.js';
 import { iconBadge } from './icon.js';
 import { kindBadge } from './kind.js';
+import { rowAction } from './row.js';
 
 const byName = (a, b) => a.name.localeCompare(b.name, 'ko');
 
@@ -46,7 +47,7 @@ export function createPayeeList(context) {
   const { actions } = context;
   return createCatalogList({
     ...context, list: 'payees', label: '납부 대상', card: payeeCard, onAdd: actions.addPayee,
-    links: [['지출 보기', actions.payments], ['종류 관리', actions.payKinds], ['전체로', actions.settings]],
+    links: [['지출 보기', actions.payments], ['종류 관리', actions.payKinds]],
     render(data, today, sheet) {
       return [null, ...PAY_CATEGORIES].map((category) => {
         const payees = data.payees.filter((payee) => (payKindOf(data, payee)?.category ?? null) === category);
@@ -63,7 +64,7 @@ export function createPayKindList(context) {
   const { actions } = context;
   return createCatalogList({
     ...context, list: 'payKinds', label: '납부 종류', onAdd: actions.addPayKind,
-    links: [['납부 대상으로', actions.payees]],
+    back: ['납부 대상 관리', actions.payees],
     render(data) {
       return PAY_CATEGORIES.map((category) => {
         const kinds = data.payKinds.filter((kind) => kind.category === category).sort(byName);
@@ -72,7 +73,7 @@ export function createPayKindList(context) {
           const count = data.payees.filter((payee) => payee.kindId === kind.id).length;
           return button([iconBadge('card', 'payment'),
             h('span', { class: 'row-text' }, h('strong', {}, kind.name), h('span', { class: 'row-note' }, count > 0 ? `납부 대상 ${count}개` : '쓰지 않음')),
-            h('span', { class: 'row-edit' }, '수정')], () => actions.editPayKind(kind.id), { class: 'row' });
+            rowAction('수정')], () => actions.editPayKind(kind.id), { class: 'row' });
         })));
       });
     },

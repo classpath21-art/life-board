@@ -3,12 +3,13 @@
 import { findEntry } from '../rules/catalog.js';
 import { todayLocal } from '../rules/dates.js';
 import { kindTrend } from '../rules/paystats.js';
-import { button, h } from './dom.js';
+import { h } from './dom.js';
 import { formatMoney, formatMonth } from './format.js';
-import { pageHead } from './heading.js';
+import { backTo, pageHead } from './heading.js';
 import { monthBelow } from './pay-compare.js';
 import { createFolds, formatRange, yearChart } from './paystats.js';
 import { storageProblem } from './problem.js';
+import { goTo } from './row.js';
 
 const fact = (label, value) => h('p', { class: 'pay-line' }, h('span', {}, label), value);
 const strong = (text, name = '') => h('strong', { class: `pay-amount ${name}` }, text);
@@ -26,7 +27,7 @@ function yearChangeFact({ month, before, state, change }, today) {
   }[state]();
 }
 
-export function createPayTrend({ load, actions }, { period, kindId }) {
+export function createPayTrend({ load, actions }, { period, kindId, from }) {
   const element = h('div', { class: 'narrow' });
   const { payeeFold } = createFolds();
   const compareView = { mode: 'none' };
@@ -52,7 +53,7 @@ export function createPayTrend({ load, actions }, { period, kindId }) {
       facts.length > 0 ? h('section', { class: 'group' },
         h('h2', { class: 'section-title' }, '한눈에'),
         h('div', { class: 'sheet pay-facts' }, facts),
-        yearChange?.state === 'none' ? button('지난 납부 채우기', actions.payees, { class: 'rank-fill' }) : null) : null,
+        yearChange?.state === 'none' ? goTo('지난 납부 채우기', actions.payees) : null) : null,
       h('section', { class: 'group' },
         h('h2', { class: 'section-title' }, `납부 대상 ${payees.length}개`),
         h('div', { class: 'sheet' }, payees.map((entry) => payeeFold(entry, data, today)))),
@@ -63,19 +64,19 @@ export function createPayTrend({ load, actions }, { period, kindId }) {
   function refresh() {
     const today = todayLocal();
     const result = load();
-    const back = h('div', { class: 'form-actions pay-links' }, button('돌아가기', () => history.back()));
+    const back = backTo(from ?? '지출', () => history.back());
     const header = (title) => pageHead(['card', 'payment'], title);
     if (!result.ok) {
-      element.replaceChildren(header('지출'), back, storageProblem(result, actions));
+      element.replaceChildren(back, header('지출'), storageProblem(result, actions));
       return;
     }
     const kind = findEntry(result.data.payKinds, kindId);
     if (!kind) {
-      element.replaceChildren(header('지출'), back, h('p', { class: 'none' }, '납부 종류를 찾을 수 없습니다.'));
+      element.replaceChildren(back, header('지출'), h('p', { class: 'none' }, '납부 종류를 찾을 수 없습니다.'));
       return;
     }
     const { months } = kindTrend(result.data, kindId, period, today);
-    element.replaceChildren(header(kind.name), h('p', { class: 'pay-period' }, formatRange(months)), back, ...content(result.data, today));
+    element.replaceChildren(back, header(kind.name), h('p', { class: 'pay-period' }, formatRange(months)), ...content(result.data, today));
   }
 
   return { element, refresh };

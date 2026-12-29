@@ -10,6 +10,7 @@ import { TYPE_LABEL, formatDate, formatRelative } from './format.js';
 import { kindHeading } from './kind.js';
 import { storageProblem } from './problem.js';
 import { scheduleHeader } from './schedule-tabs.js';
+import { rowAction } from './row.js';
 
 const percent = (value) => `${value}%`;
 const line = (x, className) => svg('line', { x1: percent(x), x2: percent(x), y1: '0', y2: '100%', class: className });
@@ -53,7 +54,7 @@ function pointChart(row, range, today) {
 // 줄 전체가 수정 버튼이다. 그림은 화면 읽기에서 빼고 글자만 읽게 한다.
 function flowRow(title, target, texts, chart, data, today, actions) {
   return h('li', {}, h('button', { type: 'button', class: 'flow-row', onclick: () => actions.edit(target.id) },
-    h('span', { class: 'card-meta' }, h('span', { class: 'flow-title' }, title), statusTag(target, data, today)),
+    h('span', { class: 'card-meta' }, h('span', { class: 'flow-title' }, title), statusTag(target, data, today), rowAction('수정')),
     svg('svg', { class: 'flow-chart', 'aria-hidden': 'true' }, chart),
     texts.map((text) => h('span', { class: 'flow-text' }, h('span', {}, text)))));
 }
@@ -104,7 +105,6 @@ export function createFlow({ load, actions }) {
       return;
     }
     element.replaceChildren(...header,
-      h('p', { class: 'hint' }, '줄을 누르면 수정합니다.'),
       h('div', { class: 'flow' },
         svg('svg', { class: 'flow-lines', 'aria-hidden': 'true' },
           monthStarts(range).map((date) => line(flowPosition(range, date), 'flow-month')),

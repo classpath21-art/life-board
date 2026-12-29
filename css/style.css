@@ -71,7 +71,20 @@
 .row-text, .fold-text { display: grid; flex: 1; min-width: 0; }
 .row-note, .row-mark, .fold-mark { color: var(--muted); }
 .row-mark, .fold-mark { width: 1.25rem; height: 1.25rem; stroke-width: 2.2; }
-.sheet-link { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; border: 0; border-radius: 0; background: none; }
+.sheet-link { display: flex; align-items: center; gap: 0.5rem; width: 100%; padding-inline: 0; border: 0; border-radius: 0; background: none; text-align: left; }
+.sheet-link > span, .go-to > span { flex: 1; min-width: 0; }
+/* 줄 전체를 누르는 곳의 오른쪽 글자. 누르면 하는 일을 알린다. */
+.row-edit { display: inline-flex; align-items: center; gap: 0.125rem; color: var(--accent); font-weight: 600; }
+.row-edit > .icon { width: 1rem; height: 1rem; stroke-width: 2.6; }
+.complete-mark { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.25rem 0.625rem; border-radius: 0.625rem; background: var(--tone-soft); color: var(--tone); font-weight: 600; }
+.complete-mark > .icon { width: 1rem; height: 1rem; stroke-width: 3; }
+/* 다른 화면으로 가는 짧은 버튼. 카드 안에서는 바탕색을 바꿔 구별한다. */
+.go-to { display: flex; align-items: center; gap: 0.5rem; width: 100%; margin-bottom: 0.75rem; border-color: transparent; background: var(--surface); text-align: left; }
+.sheet .go-to { margin-block: 0.75rem 0; background: var(--bg); }
+.go-links { display: flex; gap: 0.625rem; margin-top: 0.625rem; }
+.go-links > .go-to { flex: 1; margin: 0; }
+.back-to { display: inline-flex; align-items: center; gap: 0.25rem; margin: -0.5rem 0 0.125rem -0.25rem; padding-inline: 0.25rem 0.75rem; border-color: transparent; background: none; color: var(--accent); }
+.back-to .back, .month-steps .back { transform: rotate(180deg); }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -189,7 +202,7 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 
 /* 접는 묶음. 접혀 있어도 가장 급한 날짜는 보인다. */
 .fold-title { font-size: 1.125rem; font-weight: 700; }
-.fold-button[aria-expanded="true"] .fold-mark { transform: rotate(180deg); }
+[aria-expanded="true"] > .fold-mark, details[open] > summary > .fold-mark { transform: rotate(180deg); }
 .fold-line { color: var(--muted); font-size: 1rem; }
 /* 날짜와 시각은 줄 중간에서 끊지 않는다. */
 .keep { display: inline-block; }
@@ -207,7 +220,7 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .fold-box > .row { border-radius: 0; }
 .entry-box { padding-block: 0.75rem; }
 .entry-box > * + * { margin-top: 0.5rem; }
-.form-actions + div > .sheet { margin-top: 1rem; }
+:is(.form-actions, .go-links) + div > .sheet { margin-top: 1rem; }
 .fold-month { margin: 0; padding: 0 0.25rem 0.375rem; color: var(--muted); font-size: 1rem; }
 .fold-box + .fold-month { padding-top: 0.875rem; }
 .fold-body > .hint { padding: 0 0.25rem 0.5rem; }
@@ -218,12 +231,12 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .none + .group { margin-top: 1.25rem; }
 .welcome { display: grid; gap: 1rem; margin-bottom: 1.5rem; }
 .help { padding-block: 0; }
-.help summary { padding-block: 0.875rem; color: var(--text); }
+.help summary { padding-block: 0.875rem; }
 .help details[open] summary { color: var(--accent); }
 .help details > p { margin-bottom: 0.75rem; }
 .help p > strong, .help p > span { display: block; }
 .help .address { color: var(--muted); overflow-wrap: anywhere; user-select: all; }
-.help details > button { width: 100%; margin-bottom: 1rem; }
+.help details > .go-to { margin-block: 0 1rem; }
 
 .cards { display: grid; gap: 0.625rem; }
 .card {
@@ -258,7 +271,7 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 }
 .item-label { color: var(--muted); font-weight: 400; }
 .card-memo { margin-top: 0.25rem; color: var(--muted); white-space: pre-wrap; }
-.card-hint { margin-top: 0.25rem; color: var(--accent); text-decoration: underline; text-underline-offset: 0.2em; }
+.card-open > .row-edit { margin-top: 0.25rem; }
 
 /* 흐름: 오늘 선과 달 선은 모든 줄 뒤에 한 번만 그린다. 글자는 바탕색을 깔아 선과 겹치지 않게 한다. */
 .flow { position: relative; margin-top: 0.75rem; }
@@ -272,7 +285,7 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .flow-axis .flow-now-text { fill: var(--today); font-weight: 700; }
 .flow-group { position: relative; margin-top: 1.75rem; }
 .flow .kind-head { width: fit-content; padding-right: 0.5rem; background: var(--bg); }
-.flow-text span, .flow-title, .flow .tag { background: var(--bg); }
+.flow-text span, .flow-title, .flow .tag, .flow .row-edit { background: var(--bg); }
 .flow-row {
   display: block;
   width: 100%;
@@ -519,7 +532,10 @@ dialog > div > .photo { width: 100%; max-height: 60vh; margin-bottom: 0.75rem; o
 .paste-lines button { text-align: start; overflow-wrap: anywhere; }
 .paste textarea { max-height: 12rem; }
 .medicine-info { margin-bottom: 1rem; }
-summary { padding-block: 0.75rem; min-height: 3rem; color: var(--accent); font-weight: 700; cursor: pointer; }
+summary { display: flex; align-items: center; gap: 0.5rem; padding-block: 0.75rem; min-height: 3rem; font-weight: 700; list-style: none; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary > span { flex: 1; min-width: 0; }
+summary > .fold-mark { flex: none; }
 
 /* 긴 글이 잘려 보이지 않게 내용만큼 길어진다. 지원하지 않는 브라우저에서는 rows만큼 보인다. */
 @supports (field-sizing: content) {
@@ -528,22 +544,19 @@ summary { padding-block: 0.75rem; min-height: 3rem; color: var(--accent); font-w
 
 /* 납부 대상과 종류. */
 .group-note { margin: 0 0.375rem 0.5rem; }
-.row-edit { color: var(--accent); font-weight: 600; }
 .field .choices { margin: 0; }
 .field .choices button { margin: 0; }
-.form-actions + div > .group:first-child { margin-top: 1.25rem; }
+:is(.form-actions, .go-links) + div > .group:first-child { margin-top: 1.25rem; }
 
 /* 월별 납부. */
-.pay-links { margin: 0 0 1rem; }
 .month-steps { display: grid; grid-template-columns: auto 1fr auto; align-items: center; margin-bottom: 0.75rem; text-align: center; }
 .month-steps button { display: flex; align-items: center; justify-content: center; gap: 0.25rem; padding-inline: 0.75rem; }
-.month-steps .back { transform: rotate(180deg); }
 /* 지출이 늘면 살펴볼 것이라 빨강, 줄면 파랑. 같으면 기본색이다. */
 .pay-facts > p { padding-block: 0.625rem; }
 .pay-facts > p > span:first-child { color: var(--muted); }
 .change-more { color: var(--change-more); }
 .change-less { color: var(--change-less); }
-.rank-more, .rank-fill { width: 100%; margin-top: 0.75rem; }
+.rank-more { width: 100%; margin-top: 0.75rem; }
 .month-now { width: 100%; margin-bottom: 0.75rem; }
 .pay-period { margin-bottom: 0.75rem; }
 .pay-year { padding-block: 1rem; margin-bottom: 1.25rem; color: var(--muted); }
@@ -609,7 +622,8 @@ summary { padding-block: 0.75rem; min-height: 3rem; color: var(--accent); font-w
 .sheet .year-shown > .year-compare { margin-top: 0.5rem; }
 .year-compare p { margin: 0; }
 .year-compare > .pay-line { margin-right: 2rem; }
-.year-toggle { margin-block: 0.75rem 0; }
+.year-toggle { display: flex; align-items: center; justify-content: center; gap: 0.375rem; margin-block: 0.75rem 0; }
+.lock-body > .back-to { justify-self: start; }
 .pay-chart-detail strong { color: var(--text); }
 .pay-chart-detail .pay-line { flex-wrap: nowrap; }
 .pay-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 0.75rem; }
@@ -685,7 +699,7 @@ dialog.lock { width: 100%; max-width: none; height: 100dvh; max-height: none; ma
 .lock-body h1:has(.app-icon) { display: grid; justify-items: center; gap: 1.25rem; }
 .lock-body h1 .app-icon { width: 4.5rem; height: 4.5rem; border-radius: 1.0625rem; }
 .lock-body h1:has(.app-icon) + .hint, .lock-body h1:has(.app-icon) + .pin-pad > p:first-child { font-size: 1.125rem; }
-.lock-body > button { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+.lock-body > button:not(.back-to) { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
 .pin-pad { display: grid; justify-items: center; gap: 0.75rem; text-align: center; }
 .pin-pad:focus { outline: none; }
 .pin-pad p { margin: 0; }

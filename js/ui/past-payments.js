@@ -9,7 +9,7 @@ import { recordTag } from './deposit.js';
 import { button, h } from './dom.js';
 import { moneyInput, numberInput } from './field.js';
 import { formatAmount, formatMoney, groupDigits } from './format.js';
-import { pageHead } from './heading.js';
+import { backTo, pageHead } from './heading.js';
 import { icon } from './icon.js';
 
 /**
@@ -153,12 +153,13 @@ function createPastScreen({ words, name, rowsOf, firstYear = null, usualAmount, 
   }
 
   const element = h('div', { class: 'narrow' },
+    backTo(words.back, onCancel),
     pageHead(words.picture, words.title, h('p', {}, name)),
     h('p', { class: 'hint' }, words.hint),
     h('form', { novalidate: true, onsubmit: submit },
       h('div', { class: 'month-steps past-steps' }, steps[0].element, yearTitle, steps[1].element),
       fillBox, list, formError,
-      h('div', { class: 'form-actions' }, save, button('돌아가기', onCancel))));
+      h('div', { class: 'form-actions' }, save)));
 
   return { element, render };
 }
@@ -168,7 +169,7 @@ export function createPastPayments({ payee, ...options }) {
   return createPastScreen({
     ...options, name: payee.name,
     words: {
-      picture: ['card', 'payment'], title: '지난 납부 넣기', day: '납부기한', amount: '낸 금액', none: '넣을 달이 없습니다.',
+      picture: ['card', 'payment'], title: '지난 납부 넣기', back: '납부 대상 관리', day: '납부기한', amount: '낸 금액', none: '넣을 달이 없습니다.',
       hint: '낸 금액을 아는 달만 적으세요. 비운 달은 넣지 않습니다. 낸 날은 납부기한과 같게 넣고, 나중에 고칠 수 있습니다.',
     },
     rowsOf: (data, year, today) => pastMonths(data, payee.id, year, today).map(({ items, ...row }) => ({
@@ -182,7 +183,7 @@ export function createPastDeposits({ pension, ...options }) {
   return createPastScreen({
     ...options, name: pension.name, firstYear: firstPastYear(pension), usualAmount: pension.amount,
     words: {
-      picture: ['bank', 'pension'], title: '지난 입금 넣기', day: '입금일', amount: '받은 금액', none: '이 해에는 넣을 달이 없습니다.',
+      picture: ['bank', 'pension'], title: '지난 입금 넣기', back: '연금 관리', day: '입금일', amount: '받은 금액', none: '이 해에는 넣을 달이 없습니다.',
       hint: '받은 금액을 아는 달만 적으세요. 비운 달은 넣지 않습니다. 넣은 뒤에는 연금의 월별에서 고칠 수 있습니다.',
     },
     rowsOf: (data, year, today) => pastDepositMonths(data, pension.id, year, today).map(({ record, ...row }) => ({

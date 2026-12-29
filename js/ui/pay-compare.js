@@ -4,6 +4,7 @@ import { monthCompare } from '../rules/paystats.js';
 import { button, h, svg } from './dom.js';
 import { formatMoney, formatMonth } from './format.js';
 import { amountText, partName, seriesClass } from './paystats.js';
+import { goTo } from './row.js';
 
 const isDifferent = (state) => state === 'more' || state === 'less';
 const changeAmount = ({ state, change }) => h('strong', { class: `pay-amount change-${state}` }, `${state === 'more' ? '▲' : '▼'} ${formatMoney(change)}`);
@@ -78,7 +79,7 @@ export function monthBelow(split, today, view, { named = true, onFill = null } =
       h('div', { class: 'choices', role: 'group', 'aria-label': '비교할 달' },
         pick('none', '이 달만'), pick('previous', '이전 달'), pick('lastYear', `전년 ${monthName(now.month)}`)),
       isOpen && result.rows.length > 0 ? pairBars(result.rows, (isYear ? [before, now].map(({ month }) => yearName(month)) : [before, now].map(({ month }) => monthName(month))), { named }) : null,
-      isYear && result.state === 'none' && onFill ? button('지난 납부 채우기', onFill, { class: 'rank-fill' }) : null,
+      isYear && result.state === 'none' && onFill ? goTo('지난 납부 채우기', onFill) : null,
     ].filter(Boolean));
   }
 

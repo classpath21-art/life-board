@@ -6,6 +6,7 @@ import { button, h, svg } from './dom.js';
 import { createFoldState, foldLine, foldText } from './fold.js';
 import { CATEGORY_LABEL, formatAmount, formatDate, formatMoney, formatMonth } from './format.js';
 import { icon, iconBadge } from './icon.js';
+import { goTo } from './row.js';
 
 const PLOT = { top: 28, height: 132 };
 export const categoryName = (category) => CATEGORY_LABEL[category] ?? '종류를 고르지 않은 납부';
@@ -237,7 +238,7 @@ export function rankSection(data, period, today, view, { onOpen, onFill, onMode 
         draw();
         element.querySelector('.rank-more').focus();
       }, { class: 'rank-more' })] : []),
-      ...(canFill ? [button('지난 납부 채우기', onFill, { class: 'rank-fill' })] : []));
+      ...(canFill ? [goTo('지난 납부 채우기', onFill)] : []));
     return ranks.length > 0;
   }
 

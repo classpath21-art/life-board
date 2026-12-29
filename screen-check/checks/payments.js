@@ -23,6 +23,10 @@ export default async function check(open) {
   await app.has('▲ 7,000원', ranks);
   await app.hasNot('가스비', ranks);
   await app.look('1-month');
+  // 아직 안 낸 줄은 현황판과 같은 말과 체크를 쓰고, 낸 줄은 수정이라고 쓴다.
+  const mark = page.locator('.complete-mark').first();
+  assert.deepEqual([await mark.innerText(), await mark.locator('svg').count()], ['납부 완료', 1]);
+  assert.equal(await page.locator('.row-edit').first().innerText(), '수정');
   // 월별과 연별, 해마다에서 같은 종류는 같은 색이다.
   const colorsIn = async (area) => [...(await area.locator('.pay-bar-paid').evaluateAll((parts) => parts.map((part) => getComputedStyle(part).fill)))];
   const phone = await colorsIn(ranks.locator('.row', { hasText: '휴대폰' }));
@@ -110,6 +114,13 @@ export default async function check(open) {
   // 숨긴 납부의 이름은 분류 화면에도 나오지 않는다.
   await app.hasNot('비밀 납부');
   await app.look('6-category');
+  // 분류에서 연 종류는 그 분류로 돌아간다.
+  await page.locator('main .row').first().click();
+  assert.equal(await page.locator('.back-to').innerText(), '주거·공과금');
+  await page.locator('.back-to').click();
+  assert.equal(await app.title(), '주거·공과금');
+  await page.locator('.back-to').click();
+  assert.equal(await app.title(), '지출');
 
   // 다음 달은 아직 등록되지 않은 납부까지 예정으로 보여주고, 무엇을 보고 정했는지 쓴다. 누르면 그 종류의 12개월이 열린다.
   const next = await open({ data: sampleData((data) => {

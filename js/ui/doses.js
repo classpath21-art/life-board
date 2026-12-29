@@ -4,7 +4,7 @@ import { timeLocal, todayLocal } from '../rules/dates.js';
 import { restingMedicines, todayDoses, weekDoses } from '../rules/doses.js';
 import { button, h, svg } from './dom.js';
 import { SLOT_LABEL, formatDate, formatTime, formatWeekday } from './format.js';
-import { pageHead } from './heading.js';
+import { backTo, pageHead } from './heading.js';
 import { icon, iconBadge } from './icon.js';
 import { completeButton } from './kind.js';
 import { medicineBadge } from './look.js';
@@ -123,7 +123,7 @@ export function createTodayDoses(actions) {
           setOpen(toggled.get(slot) ?? state === 'missing');
           return h('section', { class: 'fold' }, h('h3', {}, toggle), body);
         }),
-        button([icon('calendar'), h('span', {}, missed > 0 ? `복용 기록 보기 · 어제 기록 없음 ${missed}건` : '복용 기록 보기')], actions.doses, { class: 'sheet-link' })));
+        button([icon('calendar'), h('span', {}, missed > 0 ? `복용 기록 보기 · 어제 기록 없음 ${missed}건` : '복용 기록 보기'), icon('next', 'row-mark')], actions.doses, { class: 'sheet-link' })));
     const top = hero(slots, all, data.doseTimes, missed, { 'aria-controls': details.id, onclick: () => {
       whole.open = details.hidden;
       setWhole(whole.open);
@@ -142,9 +142,11 @@ const MARK = {
   off: ['', '예정 없음'],
 };
 
-export function createDoseHistory({ load, actions }) {
+/** isFromBoard이면 현황판에서 열었다. 아니면 전체로 돌아간다. */
+export function createDoseHistory({ load, actions }, isFromBoard) {
   const content = h('div');
   const element = h('div', { class: 'narrow' },
+    isFromBoard ? backTo('현황판', actions.board) : backTo('전체', actions.settings),
     pageHead(['calendar', 'bedtime'], '복용 기록',
       h('p', { class: 'hint' }, '최근 7일입니다. 칸을 누르면 그날 기록을 고칩니다.')),
     content);

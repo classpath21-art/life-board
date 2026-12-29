@@ -1,6 +1,8 @@
 // 사용 방법 화면. 질문을 누르면 짧은 답과 바로 가기가 펼쳐진다. 기능이 바뀌면 여기의 답도 함께 고친다.
 
-import { button, h } from './dom.js';
+import { h } from './dom.js';
+import { foldDetails } from './fold.js';
+import { goTo } from './row.js';
 import { page } from './settings-pages.js';
 import { FOOD_SOURCES } from '../rules/foods.js';
 
@@ -98,9 +100,8 @@ const questions = (actions) => [
 
 export function createHelp({ actions }) {
   return {
-    element: page(['help', 'morning'], '사용 방법', actions, h('div', { class: 'sheet help' }, questions(actions).map(([question, answer, label, onclick]) => h('details', {},
-      h('summary', {}, question),
+    element: page(['help', 'morning'], '사용 방법', actions, h('div', { class: 'sheet help' }, questions(actions).map(([question, answer, label, onclick]) => foldDetails(question,
       [answer].flat().map((part) => h('p', {}, part)),
-      button(label, onclick))))),
+      goTo(label, onclick))))),
   };
 }
