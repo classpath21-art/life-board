@@ -9,6 +9,7 @@ import { DUE_LABEL, TYPE_LABEL, formatFullDate, formatMoney, formatRepeat, forma
 import { icon } from './icon.js';
 import { kindIcon } from './kind.js';
 import { canListen, cancelListening, listen } from './listen.js';
+import { foldToggle } from './fold.js';
 
 const EXAMPLES = ['다음 주 화요일 오후 2시 예시의원', '관리비 10만 원 25일까지'];
 
@@ -174,7 +175,6 @@ export function createVoiceEntry({ loadData, loadDirectVoice, onToggle, onFill }
   function toggle(shown) {
     area.hidden = !shown;
     onToggle(shown);
-    toggleLabel.textContent = shown ? '말로 등록 닫기' : '말로 등록';
     toggleButton.setAttribute('aria-expanded', String(shown));
     if (shown) {
       direct.hidden = !(loadDirectVoice() && canListen());
@@ -190,7 +190,6 @@ export function createVoiceEntry({ loadData, loadDirectVoice, onToggle, onFill }
     text.control.value = '';
     update();
   }
-  const toggleLabel = h('span', {}, '말로 등록');
-  const toggleButton = button([icon('mic'), toggleLabel], () => toggle(area.hidden), { class: 'voice-toggle', 'aria-expanded': 'false', 'aria-controls': area.id });
+  const toggleButton = foldToggle('말로 등록', area, toggle, { picture: 'mic', class: 'voice-open' });
   return h('section', { class: 'voice', 'aria-label': '말로 등록' }, toggleButton, area);
 }

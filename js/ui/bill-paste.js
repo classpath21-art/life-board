@@ -5,6 +5,7 @@ import { todayLocal } from '../rules/dates.js';
 import { button, h } from './dom.js';
 import { createField } from './field.js';
 import { formatFullDate, formatMoney } from './format.js';
+import { foldToggle } from './fold.js';
 
 const RECOMMENDED = 2;
 
@@ -45,7 +46,6 @@ export function createBillPaste({ onAmount, onDate }) {
 
   function toggle(shown) {
     area.hidden = !shown;
-    toggleButton.textContent = shown ? '고지서 글자 닫기' : '고지서 글자로 채우기';
     toggleButton.setAttribute('aria-expanded', String(shown));
     if (shown) {
       text.control.focus();
@@ -54,6 +54,6 @@ export function createBillPaste({ onAmount, onDate }) {
     text.control.value = '';
     update();
   }
-  const toggleButton = button('고지서 글자로 채우기', () => toggle(area.hidden), { 'aria-expanded': 'false', 'aria-controls': area.id });
+  const toggleButton = foldToggle('고지서 글자로 채우기', area, toggle);
   return h('div', { class: 'bill-paste field' }, toggleButton, area);
 }

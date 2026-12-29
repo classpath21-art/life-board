@@ -24,6 +24,9 @@ export default async function check(open) {
   await button('둘째 예시 의원 방문 완료').click();
   await dialog.getByText('병원비를 적을까요?').waitFor();
   await app.look('2-costs');
+  // 건너뛰기는 왼쪽, 저장은 오른쪽이다.
+  const placeX = async (name) => (await dialog.getByRole('button', { name }).boundingBox()).x;
+  assert.ok(await placeX('건너뛰기') < await placeX('저장'));
   await page.locator('#visit-treatment-cost').pressSequentially('8000');
   await dialog.getByRole('button', { name: '저장' }).click();
   await dialog.getByText('다음 방문일을').waitFor();
@@ -41,6 +44,19 @@ export default async function check(open) {
   await app.settle();
   await button(/^납부 예정 1건/).click();
   await app.look('3-payments');
+  await button('예시 관리비 납부 완료').click();
+  // 창을 열면 내용의 첫 칸을 고르고, 스크롤하지 않아도 닫기와 아래 버튼이 모두 보인다.
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'paid-amount');
+  const frame = await dialog.boundingBox();
+  for (const name of ['닫기', '납부 완료', '건너뛰기', '납부 수정']) {
+    const box = await dialog.getByRole('button', { name }).boundingBox();
+    assert.ok(box.y >= frame.y && box.y + box.height <= frame.y + frame.height, `${name}가 잘립니다`);
+    assert.ok(box.height < 60, `${name}가 두 줄입니다`);
+  }
+  await app.look('3-pay-dialog');
+  await dialog.getByRole('button', { name: '닫기' }).click();
+  assert.equal((await item('care-12')).completedAt, null);
+  await app.settle();
   await button('예시 관리비 납부 완료').click();
   await dialog.locator('button[type=submit]').click();
   await dialog.waitFor({ state: 'detached' });

@@ -62,6 +62,9 @@ export default async function check(open) {
   await page.locator('#deposit-amount').fill('');
   await page.locator('#deposit-amount').pressSequentially('205000');
   await app.has('190,000원보다 ▲ 15,000원', dialog);
+  // 스크롤하지 않아도 맨 아래 버튼까지 보인다.
+  const [frame, last] = [await dialog.boundingBox(), await dialog.getByRole('button', { name: '연금 수정' }).boundingBox()];
+  assert.ok(last.y + last.height <= frame.y + frame.height, '연금 수정이 잘립니다');
   await app.look('4-dialog');
   await page.locator('#deposit-date').fill('2026-12-28');
   await dialog.locator('button[type=submit]').click();
@@ -85,7 +88,7 @@ export default async function check(open) {
   await app.look('6-month');
   await app.settle();
   await button(/^늦은 연금/).click();
-  await dialog.getByRole('button', { name: '이번은 건너뛰기' }).click();
+  await dialog.getByRole('button', { name: '건너뛰기' }).click();
   await app.toasted('건너뛰었습니다');
   assert.equal((await stored()).skipped, true);
   await app.settle();

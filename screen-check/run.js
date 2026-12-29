@@ -36,7 +36,7 @@ for (const name of names) {
   for (const screen of SCREENS) jobs.push({ name, check, screen });
 }
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ env: { ...process.env, LANGUAGE: 'ko' } }); // 날짜 칸이 2026. 12. 27.처럼 나오게 한다.
 let failed = 0;
 
 async function run({ name, check, screen }) {

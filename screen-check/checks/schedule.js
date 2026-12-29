@@ -21,6 +21,9 @@ export default async function check(open) {
   await page.locator('.card-open').click();
   assert.equal(await page.locator('#amount').inputValue(), '264,000');
   await app.look('2-edit');
+  // 삭제는 저장의 아래 줄에 있다.
+  const [save, remove] = [await button('수정 저장').boundingBox(), await button('삭제').boundingBox()];
+  assert.ok(remove.y >= save.y + save.height);
   assert.equal(await page.locator('.back-to').innerText(), '일정');
   await page.goBack();
   assert.equal(await search.inputValue(), '관리비');

@@ -20,16 +20,20 @@ import { photoCanvas } from './photo.js';
 
 let opened = 0; // 창 위에 창을 열 수 있어 제목의 id를 다르게 한다.
 
-/** 창을 연다. build(close)가 내용을 만들고, close(답)으로 닫는다. */
-export async function open(title, build) {
+/**
+ * 창을 연다. build(close)가 내용을 만들고, close(답)으로 닫는다.
+ * 적거나 고르는 창은 hasClose로 제목 오른쪽에 닫기를 둔다. 묻고 답하는 창은 아래에 취소나 건너뛰기를 둔다.
+ */
+export async function open(title, build, { hasClose = false } = {}) {
   await untilOpen();
   return new Promise((resolve) => {
     let answer = null;
     const close = (value) => { answer = value; dialog.close(); };
     opened += 1;
     const titleId = `dialog-title-${opened}`;
+    const content = build(close);
     const dialog = h('dialog', { 'aria-labelledby': titleId },
-      h('h2', { id: titleId }, title), build(close));
+      h('div', { class: 'dialog-head' }, h('h2', { id: titleId }, title), hasClose ? button('닫기', () => close(null)) : null), content);
     // 뒤로 가기나 Esc로 닫으면 답은 null이다.
     dialog.addEventListener('close', () => {
       // 잠긴 화면에서 누른 뒤로 가기가 아래에 있는 이 창까지 닫으면, 쓰던 내용이 남도록 열린 뒤 다시 띄운다.
@@ -43,6 +47,8 @@ export async function open(title, build) {
     });
     document.body.append(dialog);
     dialog.showModal();
+    // 제목 옆의 닫기보다 내용의 첫 칸을 먼저 고른다.
+    if (hasClose && !content.querySelector('[autofocus]')) content.querySelector('input, select, textarea, button')?.focus();
   });
 }
 
@@ -117,7 +123,7 @@ export function askPayment({ item, name, last, isLast }, onSave) {
   if (isLast) nextText = '납입 만기가 되어 다음 납부는 만들지 않습니다.';
   else if (next) nextText = `다음 납부는 ${formatDate(next, today)} 기한으로 예상해 둡니다.`;
 
-  return open(name === null ? '납부 확인' : `${name} 납부 확인`, (close) => h('form', {
+  return open(name === null ? '납부' : `${name} 납부`, (close) => h('form', {
     novalidate: true,
     onsubmit: (event) => {
       event.preventDefault();
@@ -142,10 +148,9 @@ export function askPayment({ item, name, last, isLast }, onSave) {
   nextText ? h('p', { class: 'hint' }, nextText) : null,
   formError,
   h('div', { class: 'form-actions' },
-    h('button', { type: 'submit', class: 'primary wide' }, '납부 완료'),
-    button('이번은 건너뛰기', () => close('skip')),
-    button('금액·기한 고치기', () => close('edit')),
-    button('닫기', () => close(null), { class: 'wide' }))));
+    h('button', { type: 'submit', class: 'primary wide with-icon' }, icon('check'), '납부 완료'),
+    button('건너뛰기', () => close('skip')),
+    button('납부 수정', () => close('edit')))), { hasClose: true });
 }
 
 // 고치면 달라지는 것의 [이름, 전, 후].
@@ -186,8 +191,7 @@ export function askExisting(existing, fields, name) {
       : null,
     h('div', { class: 'form-actions' },
       changes.length > 0 ? button(`그 ${noun} 고치기`, () => close('fix'), { class: 'primary wide' }) : null,
-      button('따로 하나 더 등록', () => close('add')),
-      button('닫기', () => close(null)))));
+      button('따로 하나 더 등록', () => close('add'), { class: 'wide' }))), { hasClose: true });
 }
 
 /** 다녀왔으면 true, 아직이면 false, 등록을 그만두면 null. */
@@ -196,8 +200,8 @@ export function askVisited(item) {
     h('p', {}, `방문일이 ${formatFullDate(item.dueDate)}입니다.`),
     h('p', {}, '다녀왔으면 방문 완료로 등록합니다.'),
     h('div', { class: 'form-actions' },
-      button('다녀왔어요', () => close(true), { class: 'primary' }),
-      button('아직 안 갔어요', () => close(false)))));
+      button('아직 안 갔어요', () => close(false)),
+      button('다녀왔어요', () => close(true), { class: 'primary' }))));
 }
 
 /**
@@ -233,8 +237,8 @@ export async function askVisitCosts(visit, onSave) {
   Object.values(fields).map((field) => field.element),
   formError,
   h('div', { class: 'form-actions' },
-    h('button', { type: 'submit', class: 'primary' }, '저장'),
-    button('건너뛰기', () => close(false)))))) === true;
+    button('건너뛰기', () => close(false)),
+    h('button', { type: 'submit', class: 'primary' }, '저장'))))) === true;
 }
 
 /** 방문을 완료한 뒤 약 등록 화면을 열지 묻는다. */
@@ -242,20 +246,19 @@ export async function askMedicine() {
   return (await open('처방받은 약을 등록할까요?', (close) => h('div', {},
     h('p', {}, '병원과 시작일을 채운 등록 화면을 엽니다.'),
     h('div', { class: 'form-actions' },
-      button('약 등록', () => close(true), { class: 'primary' }),
-      button('건너뛰기', () => close(false)))))) === true;
+      button('건너뛰기', () => close(false)),
+      button('약 등록', () => close(true), { class: 'primary' }))))) === true;
 }
 
 /** createEntry는 입력 폼, onSave(fields)는 저장 결과를 돌려준다. 추가한 항목을, 그만두면 null을 돌려준다. */
 function askNew(label, createEntry, onSave) {
   return open(`새 ${label} 추가`, (close) => createEntry({
-    onCancel: () => close(null),
     onSave(fields) {
       const result = onSave(fields);
       if (result.ok) close(result.entry);
       return result;
     },
-  }));
+  }), { hasClose: true });
 }
 
 export const askNewClinic = (onSave) => askNew('병원', createClinicForm, onSave);
@@ -332,8 +335,7 @@ export function askBackupFolder(folder) {
       folder ? [
         h('p', { class: 'wide reset-note' }, '아래를 누르면 다음 백업부터 다운로드 폴더에 저장합니다. 지금 폴더와 그 안의 파일은 그대로 남습니다.'),
         button('다운로드 폴더로 되돌리기', () => close('reset'), { class: 'wide' }),
-      ] : null,
-      button('취소', () => close(null), { class: 'wide', autofocus: true }))));
+      ] : null)), { hasClose: true });
 }
 
 const COUNT_LABEL = { items: ['일정', '건'], clinics: ['병원', '곳'], medicines: ['약', '종'], payees: ['납부 대상', '개'], pensions: ['연금', '개'], deposits: ['입금 기록', '건'], doses: ['복용 기록', '건'] };
@@ -449,6 +451,6 @@ export function askFollowUp(completed, onSave) {
   preview,
   formError,
   h('div', { class: 'form-actions' },
-    h('button', { type: 'submit', class: 'primary' }, '등록'),
-    button('건너뛰기', () => close(null)))));
+    button('건너뛰기', () => close(null)),
+    h('button', { type: 'submit', class: 'primary' }, '등록'))));
 }

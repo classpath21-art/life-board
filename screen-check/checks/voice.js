@@ -23,7 +23,7 @@ function fakeRecognition() {
 export default async function check(open) {
   const app = await open({ data: sampleData(), init: fakeRecognition });
   const { page, dialog, button } = app;
-  const toggle = page.locator('.voice > .voice-toggle');
+  const toggle = page.locator('.voice > .voice-open');
   const words = page.locator('#voice-text');
   const listens = () => page.evaluate(() => window.heard.length);
 

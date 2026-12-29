@@ -10,7 +10,7 @@ import { recentItems } from '../rules/lists.js';
 import { itemTitle } from '../rules/names.js';
 import { createBillPaste } from './bill-paste.js';
 import { button, h } from './dom.js';
-import { createField, dateInput, moneyInput, numberInput, showErrors, timeInput } from './field.js';
+import { addBeside, createField, dateInput, moneyInput, numberInput, showErrors, timeInput } from './field.js';
 import { CYCLE_HINT, CYCLE_LABEL, DUE_LABEL, MEDICINE_COST_HINT, REPEAT_LABEL, TYPE_LABEL, formatFullDate, groupDigits } from './format.js';
 import { backTo, pageHead } from './heading.js';
 import { KIND_ICON, kindIcon } from './kind.js';
@@ -18,6 +18,7 @@ import { medicineInfo } from './medicines.js';
 import { payeeInfo } from './payees.js';
 import { createPeriod, medicinePreview } from './period.js';
 import { createVoiceEntry } from './voice-entry.js';
+import { icon } from './icon.js';
 
 const TYPE_FIELDS = {
   payment: ['payeeId', 'dueDate', 'amount', 'repeat', 'memo'],
@@ -36,7 +37,7 @@ function recentLabel(item, data) {
  * loadData()는 최근 등록과 목록에 쓸 데이터를, onAddClinic(), onAddMedicine(), onAddPayee()는 새로 추가한 항목이나 null을 돌려준다.
  * onSave(fields)와, 약을 이어서 등록하는 onSaveMore(fields)는 저장 결과를 돌려준다. onSave는 등록을 그만두면 null을 돌려줄 수 있다. 실패해도 입력한 내용은 그대로 남는다.
  */
-export function createForm({ previous = null, initial = null, loadData, loadDirectVoice, onAddClinic, onAddMedicine, onAddPayee, onSave, onSaveMore, onCancel, backName, onDelete }) {
+export function createForm({ previous = null, initial = null, loadData, loadDirectVoice, onAddClinic, onAddMedicine, onAddPayee, onSave, onSaveMore, onCancel, backName = '현황판', onDelete }) {
   let type = previous?.type ?? initial?.type ?? '';
 
   function pickType(value) {
@@ -55,7 +56,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
 
   const typeRadios = Object.entries(TYPE_LABEL).map(([value, label]) => h('label', { class: 'type-choice' },
     h('input', { type: 'radio', name: 'type', value, checked: value === type, onchange: () => { pickType(value); voiceNote.hidden = true; } }),
-    kindIcon(value), h('span', {}, label)));
+    kindIcon(value), h('span', {}, label), icon('check', 'choice-mark')));
   const typeHint = h('p', { class: 'hint type-hint' }, '납부는 관리비·공과금·보험·통신비·세금처럼 기한까지 내는 돈입니다. 병원비는 병원 방문에 적습니다.');
   const typeArea = previous
     ? h('p', { class: 'fixed-type' }, `종류: ${TYPE_LABEL[type]}`)
@@ -100,35 +101,20 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
   const voiceEntry = previous ? null : createVoiceEntry({ loadData, loadDirectVoice, onToggle: (shown) => { inputs.hidden = shown; }, onFill: fillSpoken });
   const allFields = { ...fields, ...period.fields };
 
-  fields.clinicId.element.append(button('새 병원 추가', async () => {
-    const clinic = await onAddClinic();
-    if (!clinic) return;
+  // 목록을 다시 채운 뒤 새 것을 고르고 나서, 고른 것에 맞춰 화면을 바꾼다.
+  const added = (field, after) => (entry) => {
     refresh();
-    fields.clinicId.control.value = clinic.id;
-    fields.clinicId.setError(null);
-    fillVisitDate();
-  }));
+    field.control.value = entry.id;
+    after();
+  };
+  addBeside(fields.clinicId, '병원', onAddClinic, added(fields.clinicId, () => fillVisitDate()));
   fields.clinicId.control.addEventListener('change', () => fillVisitDate());
 
   // 고른 약이나 납부 대상이 무엇인지 바로 아래에 보여준다.
   let shownEntry = 'null';
   const info = h('div', { class: 'panel medicine-info', role: 'status', hidden: true });
-  fields.payeeId.element.append(button('새 납부 대상 추가', async () => {
-    const payee = await onAddPayee();
-    if (!payee) return;
-    refresh();
-    fields.payeeId.control.value = payee.id;
-    fields.payeeId.setError(null);
-    update();
-  }));
-  fields.medicineId.element.append(button('새 약 추가', async () => {
-    const medicine = await onAddMedicine();
-    if (!medicine) return;
-    refresh();
-    fields.medicineId.control.value = medicine.id;
-    fields.medicineId.setError(null);
-    update();
-  }));
+  addBeside(fields.payeeId, '납부 대상', onAddPayee, added(fields.payeeId, () => update()));
+  addBeside(fields.medicineId, '약', onAddMedicine, added(fields.medicineId, () => update()));
 
   // 병원의 최근 방문일로 채운 시작일. 직접 고치면 null이 되고 더는 바꾸지 않는다.
   let filledStart = null;
@@ -163,9 +149,9 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     fields.memo.element,
     formError,
     h('div', { class: 'form-actions' },
-      h('button', { type: 'submit', class: 'primary' }, previous ? '수정 저장' : '등록'),
+      h('button', { type: 'submit', class: 'primary wide' }, previous ? '수정 저장' : '등록'),
       moreButton,
-      onDelete ? button('삭제', onDelete, { class: 'danger' }) : null));
+      onDelete ? button('삭제', onDelete, { class: 'danger wide' }) : null));
 
   const inputs = h('div', {}, typeArea, voiceNote, details); // 말하는 동안에는 숨긴다.
   const form = h('form', { novalidate: true, oninput: () => update(), onsubmit: (event) => { event.preventDefault(); save(onSave); } }, voiceEntry, inputs);
@@ -239,9 +225,9 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
   // 최근 등록과 병원·약 목록만 새로 만든다. 입력한 내용은 건드리지 않는다.
   function refresh() {
     const data = loadData();
-    fillPicker(fields.clinicId.control, data.clinics, type === 'visit' ? '병원을 골라 주세요' : '고르지 않음');
-    fillPicker(fields.medicineId.control, data.medicines, '약을 골라 주세요');
-    fillPicker(fields.payeeId.control, data.payees, '납부 대상을 골라 주세요');
+    fillPicker(fields.clinicId.control, data.clinics, type === 'visit' ? '골라 주세요' : '고르지 않음');
+    fillPicker(fields.medicineId.control, data.medicines, '골라 주세요');
+    fillPicker(fields.payeeId.control, data.payees, '골라 주세요');
     showEntry();
 
     const choices = previous || type === '' ? [] : recentItems(data.items, type);
@@ -337,9 +323,13 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
   }
   update();
 
+  const back = h('div', {}, backTo(backName, onCancel));
+
   return {
+    /** 등록 화면은 쓰던 내용을 두고 여러 곳에서 열어, 나갈 곳만 바꾼다. */
+    setBack(name) { back.replaceChildren(backTo(name, onCancel)); },
     element: h('div', { class: 'narrow' },
-      previous ? backTo(backName, onCancel) : null,
+      back,
       previous ? pageHead([KIND_ICON[type], type], '일정 수정') : pageHead('add', '등록'), form),
     refresh,
     chooseType,

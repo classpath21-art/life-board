@@ -10,6 +10,7 @@ import { createField, textInput } from './field.js';
 import { createLookField } from './look.js';
 import { createPhotoField } from './photo.js';
 import { createScheduleField } from './schedule.js';
+import { foldToggle } from './fold.js';
 
 // 붙여넣은 글자는 저장하지 않는다. 고른 줄만 이름 칸에 넣는다.
 function createPaste(nameField) {
@@ -40,7 +41,7 @@ function createPaste(nameField) {
   }
   text.control.addEventListener('input', update);
 
-  const toggleButton = button('복사한 글자로 채우기', () => toggle(area.hidden), { 'aria-expanded': 'false', 'aria-controls': area.id });
+  const toggleButton = foldToggle('복사한 글자로 채우기', area, toggle);
   return [toggleButton, area];
 }
 
