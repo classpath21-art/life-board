@@ -108,13 +108,21 @@ export function restoreItem(data, item, index) {
  * 완료를 취소하고, 완료 직후 이어서 등록한 일정(added)도 지운다.
  * 그 일정이 그 사이에 바뀌었으면 지우지 않고 notice로 알린다.
  * original은 완료하기 전의 일정이다. 있으면 완료하면서 바꾼 금액과 메모, 병원비도 되돌린다.
+ * isNew이면 다녀온 방문을 새로 등록한 것이므로 그 방문도 지운다.
  */
-export function undoCompleteAndAdded(data, id, added, original = null) {
+export function undoCompleteAndAdded(data, id, added, original = null, isNew = false) {
   let result = undoComplete(data, id);
   if (result.ok && original) {
     const keys = { payment: ['amount', 'memo'], visit: ['treatmentCost', 'medicineCost'] }[original.type] ?? [];
     const before = Object.fromEntries(keys.map((key) => [key, original[key]]));
     result = { ...result, data: { ...result.data, items: result.data.items.map((item) => (item.id === id ? { ...item, ...before } : item)) } };
+  }
+  if (result.ok && isNew && !result.notice) {
+    // 그 사이에 고쳤으면 고친 것이 사라지지 않게 남긴다.
+    const same = JSON.stringify(result.data.items.find((item) => item.id === id)) === JSON.stringify(original);
+    result = same
+      ? { ...result, data: removeItem(result.data, id).data }
+      : { ...result, notice: { code: 'new-edited', message: '등록한 방문은 내용이 바뀌어 지우지 않았습니다.' } };
   }
   if (!result.ok || !added) return result;
   const current = result.data.items.find((item) => item.id === added.id);

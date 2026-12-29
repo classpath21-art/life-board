@@ -64,7 +64,8 @@ export function completeItem(data, id, { today = todayLocal(), createId = newId,
 /**
  * 완료를 취소하고 그때 생긴 다음 회차를 지운다.
  * 다음 회차가 이미 완료되었거나 수정되었으면 지우지 않고 notice로 알린다.
- * 성공: { ok: true, changed, data, notice: null | { code: 'next-completed' | 'next-edited', message } }
+ * 성공: { ok: true, changed, data, notice: null | { code: 'next-completed' | 'next-edited', message }, undone }
+ * undone은 redoComplete로 다시 완료할 때 쓴다.
  * 실패: { ok: false, error: { code: 'not-found', message } }
  */
 export function undoComplete(data, id) {
@@ -84,5 +85,14 @@ export function undoComplete(data, id) {
   const reopened = { ...item, completedAt: null, nextId: notice ? item.nextId : null, ...(item.type === 'payment' && { skipped: false }) };
   const items = replaceItem(data.items, reopened)
     .filter((candidate) => notice || !next || candidate.id !== next.id);
-  return { ok: true, changed: true, data: { ...data, items }, notice };
+  const removed = next && !notice ? { item: next, index: data.items.indexOf(next) } : null;
+  return { ok: true, changed: true, data: { ...data, items }, notice, undone: { item, reopened, removed } };
+}
+
+/** 완료 취소를 되돌린다. undone은 undoComplete의 결과에 있다. 그 사이에 그 일정이 바뀌었으면 되돌리지 않는다. */
+export function redoComplete(data, { item, reopened, removed }) {
+  const current = data.items.find((candidate) => candidate.id === item.id);
+  if (!current || !sameValue(current, reopened)) return failure('changed', '그 사이에 일정이 바뀌어 되돌리지 않았습니다.');
+  const items = replaceItem(data.items, item);
+  return { ok: true, data: { ...data, items: removed ? items.toSpliced(removed.index, 0, removed.item) : items } };
 }

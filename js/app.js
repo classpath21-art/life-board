@@ -4,7 +4,7 @@ import { backupFileDate, backupFileName, checkBackupSize, parseBackup, serialize
 import { addItem, buildItem, findPending, finishItem, mergeFields, removeItem, restoreItem, undoCompleteAndAdded, updateItem } from './rules/changes.js';
 import { findEntry } from './rules/catalog.js';
 import { clinicCatalog, visitDate } from './rules/clinics.js';
-import { completeItem, isLastPayment } from './rules/completion.js';
+import { completeItem, isLastPayment, redoComplete, undoComplete } from './rules/completion.js';
 import { classifyDueDate, timeLocal, todayLocal } from './rules/dates.js';
 import { dueSlots, recordDoses, restoreDoses } from './rules/doses.js';
 import { emptyData } from './rules/items.js';
@@ -27,7 +27,7 @@ import { createClinicList } from './ui/clinics.js';
 import { askDeposit, askPension } from './ui/deposit.js';
 import {
   askBackupFolder, askExisting, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisited, confirmBackup, confirmClear, confirmDelete,
-  confirmDeleteEntry, confirmDirectVoice, confirmRestore, showPhoto,
+  confirmDeleteEntry, confirmDirectVoice, confirmLeave, confirmNewDraft, confirmRestore, showPhoto,
 } from './ui/dialogs.js';
 import { createDoseTimesScreen } from './ui/dose-times.js';
 import { createDoseHistory } from './ui/doses.js';
@@ -59,6 +59,7 @@ import { createStoryPage } from './ui/story.js';
 import { createAboutPage, createBackupPage, createThemePage, createVoicePage } from './ui/settings-pages.js';
 import { applyTheme } from './ui/theme.js';
 import { showToast } from './ui/toast.js';
+import { formState, isChanged } from './ui/unsaved.js';
 
 const DAY_CHECK_MS = 15000;
 const DOUBLE_TAP_MS = 700;
@@ -72,12 +73,14 @@ const navButtons = [...document.querySelectorAll('.nav button')];
 
 let current = null;
 let shownName = null;
+let shownState = null; // 방문 기록에 넣은 { name, id }
 let addFrom = 'board'; // 등록 화면을 연 화면
 let editFrom = 'list'; // 수정을 마치면 돌아갈 화면
 let doseTimes = emptyData().doseTimes;
 let shownMoment = null;
 let lastTap = -Infinity;
 let keepAsked = false;
+let editing = null; // 나가면 쓰던 내용이 사라지는 화면의 { element, start }. 저장했으면 null이다.
 
 /** 바꾸기 직전에 다시 읽고, 규칙을 적용하고, 저장한다. */
 function change(apply) {
@@ -173,10 +176,29 @@ function undoReplace(previous, replaced) {
   else afterChange('복원을 취소하고 이전 일정으로 되돌렸습니다.');
 }
 
-function undoCompletion(id, added = null, original = null) {
-  const result = change((data) => undoCompleteAndAdded(data, id, added, original));
+function undoCompletion(id, added = null, original = null, isNew = false) {
+  const result = change((data) => undoCompleteAndAdded(data, id, added, original, isNew));
   if (!result.ok) reportFailure(result);
-  else afterChange(['완료를 취소했습니다.', result.notice?.message].filter(Boolean).join(' '));
+  else afterChange([isNew ? '등록을 취소했습니다.' : '완료를 취소했습니다.', result.notice?.message].filter(Boolean).join(' '));
+}
+
+/** 완료 이력에서 취소한다. 잘못 눌렀으면 다시 완료로 되돌릴 수 있다. */
+function cancelCompletion(id) {
+  if (isDoubleTap()) return;
+  const result = change((data) => undoComplete(data, id));
+  if (!result.ok) {
+    reportFailure(result);
+    return;
+  }
+  if (!result.changed) {
+    refresh();
+    return;
+  }
+  afterChange([result.undone.item.skipped ? '건너뛰기를 취소했습니다.' : '완료를 취소했습니다.', result.notice?.message].filter(Boolean).join(' '), () => {
+    const redone = change((data) => redoComplete(data, result.undone));
+    if (redone.ok) afterChange('원래대로 되돌렸습니다.');
+    else reportFailure(redone);
+  });
 }
 
 /**
@@ -196,7 +218,7 @@ async function settleItem(item, { isNew = false, onSaved = refresh } = {}) {
   if (!result.changed) return result;
   const completed = result.data.items.find(({ id }) => id === item.id);
   const next = answer.added ?? result.data.items.find(({ id }) => id === completed.nextId);
-  if (answer.wantsMedicine) {
+  if (answer.wantsMedicine && (!addForm?.hasDraft() || await confirmNewDraft())) {
     addForm = createAddForm({ type: 'medicine', clinicId: completed.clinicId, startDate: visitDate(completed) });
     openAdd();
   }
@@ -204,7 +226,7 @@ async function settleItem(item, { isNew = false, onSaved = refresh } = {}) {
     isVisit ? '방문 완료로 기록했습니다.' : '복용 완료로 기록했습니다.',
     next && (isVisit ? `다음 방문은 ${formatDate(next.dueDate, todayLocal())}입니다.` : '새로 받은 약도 등록했습니다.'),
     answer.hasCosts && '병원비는 지출에서 볼 수 있습니다.',
-  ].filter(Boolean).join(' '), () => undoCompletion(item.id, answer.added, item));
+  ].filter(Boolean).join(' '), () => undoCompletion(item.id, answer.added, item, isNew));
   return result;
 }
 
@@ -335,7 +357,7 @@ const actions = {
   },
   doses: () => navigate('doses', current === views.board ? 'board' : null),
   doseTimes: () => navigate('doseTimes'),
-  undoComplete: (id) => undoCompletion(id),
+  undoComplete: cancelCompletion,
   edit(id) {
     editFrom = ['flow', 'payments'].find((name) => current === views[name]) ?? 'list';
     navigate('edit', id);
@@ -547,6 +569,7 @@ function createEditForm(id) {
   const item = loaded.ok && loaded.data.items.find((candidate) => candidate.id === id);
   if (!item) return null;
   const leave = () => navigate(editFrom, null, true);
+  const leaveSaved = () => leaveEditing(leave);
   return createForm({
     previous: item,
     loadData,
@@ -558,7 +581,7 @@ function createEditForm(id) {
     onSave(fields) {
       const result = change((data) => updateItem(data, id, fields));
       if (result.ok) {
-        leave();
+        leaveSaved();
         showToast('수정했습니다.');
       }
       return result;
@@ -570,7 +593,7 @@ function createEditForm(id) {
         reportFailure(result);
         return;
       }
-      leave();
+      leaveSaved();
       showToast('삭제했습니다.', {
         onUndo() {
           const restored = change((data) => restoreItem(data, result.removed, result.index));
@@ -588,13 +611,14 @@ function createEntryEditor({ list, view = list, label, catalog, createEntry }, i
   const previous = id && loaded.ok ? findEntry(loaded.data[list], id) : null;
   if (id && !previous) return null;
   const leave = () => navigate(view, null, true);
+  const leaveSaved = () => leaveEditing(leave);
   return createCatalogScreen(list, label, createEntry, {
     previous,
     onCancel: leave,
     onSave(fields) {
       const result = change((data) => (previous ? catalog.update(data, id, fields) : catalog.add(data, fields)));
       if (result.ok) {
-        leave();
+        leaveSaved();
         showToast(previous ? `${label} 정보를 수정했습니다.` : `${particle(label, '을', '를')} 추가했습니다.`);
       }
       return result;
@@ -612,7 +636,7 @@ function createEntryEditor({ list, view = list, label, catalog, createEntry }, i
         reportFailure(result);
         return;
       }
-      leave();
+      leaveSaved();
       showToast(`${particle(label, '을', '를')} 삭제했습니다.`, {
         onUndo() {
           const restored = change((data) => catalog.restore(data, result));
@@ -676,7 +700,7 @@ function createDoseTimesEditor() {
     onSave(times) {
       const result = change((data) => ({ ok: true, data: { ...data, doseTimes: times } }));
       if (result.ok) {
-        leave();
+        leaveEditing(leave);
         showToast('복용 시간을 저장했습니다. 휴대폰 시계 앱의 알람도 맞춰 주세요.');
       }
       return result;
@@ -722,6 +746,8 @@ function show(name, id) {
   current = view;
   refresh();
   container.replaceChildren(view.element);
+  editing = name === 'edit' || name === 'doseTimes' || EDITORS[name] ? { element: view.element, start: formState(view.element) } : null;
+  shownState = { name, id };
   for (const element of navButtons) {
     const shown = { add: addFrom, edit: editFrom, doses: id ?? 'doses' }[name] ?? name;
     const active = element.dataset.view === (PARENT_VIEW[shown] ?? shown);
@@ -747,7 +773,24 @@ function askToKeep() {
   keeper.request();
 }
 
+// 저장한 뒤에는 묻지 않고 나간다.
+function leaveEditing(leave) {
+  editing = null;
+  leave();
+}
+
+/** 저장하지 않은 내용이 있으면 물어보고, 나가도 되면 leave()를 부른다. */
+async function askToLeave(leave) {
+  if (await confirmLeave()) leaveEditing(leave);
+}
+
+const isUnsaved = () => editing !== null && isChanged(editing.element, editing.start);
+
 function navigate(name, id = null, replace = false) {
+  if (isUnsaved()) {
+    askToLeave(() => navigate(name, id, replace));
+    return;
+  }
   history[replace ? 'replaceState' : 'pushState']({ name, id }, '');
   show(name, id);
 }
@@ -758,7 +801,18 @@ for (const element of navButtons) {
   // 지출과 연금은 메뉴에서 열 때마다 이번 달부터 보여준다.
   element.addEventListener('click', () => (view === 'payments' || view === 'pensions' ? actions[view]() : navigate(view)));
 }
-window.addEventListener('popstate', (event) => show(event.state?.name ?? 'board', event.state?.id));
+// 창이 열려 있으면 뒤로 가기는 창만 닫고, 쓰던 내용이 있으면 먼저 묻는다. 이미 옮겨 간 방문 기록은 보던 화면으로 다시 맞춘다.
+window.addEventListener('popstate', (event) => {
+  const dialog = [...document.querySelectorAll('dialog:not(.lock)')].at(-1);
+  if (dialog || isUnsaved()) {
+    history.pushState(shownState, '');
+    if (document.querySelector('dialog.lock')) return; // 잠긴 동안에는 뒤의 화면을 그대로 둔다.
+    if (dialog) dialog.close();
+    else askToLeave(() => history.back());
+    return;
+  }
+  show(event.state?.name ?? 'board', event.state?.id);
+});
 
 const lock = createLock({
   ...context,
@@ -771,7 +825,7 @@ const lock = createLock({
     const result = await eraseAll();
     if (!result.ok) return result;
     for (const dialog of document.querySelectorAll('dialog:not(.lock)')) dialog.close();
-    navigate('backup', null, true);
+    leaveEditing(() => navigate('backup', null, true));
     showToast('초기화했습니다. 백업 파일이 있으면 아래의 백업 파일에서 복원을 눌러 되살리세요.', { keep: true });
     return result;
   },

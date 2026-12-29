@@ -333,5 +333,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
       previous ? pageHead([KIND_ICON[type], type], '일정 수정') : pageHead('add', '등록'), form),
     refresh,
     chooseType,
+    /** 종류를 고른 것 말고도 적거나 고른 것이 있는지. */
+    hasDraft: () => ['clinicId', 'medicineId', 'payeeId', 'title', 'dueDate', 'startDate', 'amount', 'memo'].some((name) => fields[name].control.value !== ''),
   };
 }

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { finishItem, undoCompleteAndAdded } from '../js/rules/changes.js';
+import { completeItem, redoComplete, undoComplete } from '../js/rules/completion.js';
 import { latestVisitDate } from '../js/rules/clinics.js';
 import { createItem, validateData } from '../js/rules/items.js';
 import { itemStatus } from '../js/rules/lists.js';
@@ -49,4 +50,28 @@ test('끝낸 것과 이어서 등록할 일정을 한 번에 기록하고, 할 �
   // 다른 곳에서 이미 끝냈으면 이어서 등록하지 않는다.
   assert.equal(finishItem(done.data, before.items[0], { added }).data, done.data);
   assert.equal(finishItem(empty(), before.items[0], { added }).ok, false);
+});
+
+test('다녀온 방문의 등록을 되돌리면 방문도 지우고, 그 사이에 고쳤으면 남긴다', () => {
+  const before = empty();
+  const item = visit('2026-11-14', { kind: 'monthly' });
+  const added = createItem({ type: 'visit', clinicId: 'c', dueDate: '2027-01-26' }, 'next');
+  const { data } = finishItem(before, item, { isNew: true, added, changes: { treatmentCost: 5000, medicineCost: null }, createId: () => 'n' });
+  assert.equal(data.items.length, 3);
+  assert.deepEqual(undoCompleteAndAdded(data, 'v', added, item, true).data, before);
+  const edited = { ...data, items: data.items.map((entry) => (entry.id === 'v' ? { ...entry, memo: '고침' } : entry)) };
+  const kept = undoCompleteAndAdded(edited, 'v', added, item, true);
+  assert.ok(kept.notice);
+  assert.ok(kept.data.items.some(({ id }) => id === 'v'));
+});
+
+test('완료 취소를 되돌리면 완료와 다음 회차가 원래 자리로 돌아온다', () => {
+  const start = { ...empty(), items: [visit(today, { kind: 'monthly' }), createItem({ type: 'visit', clinicId: 'c', dueDate: '2027-03-01' }, 'other')] };
+  const done = completeItem(start, 'v', { today, createId: () => 'n' }).data;
+  const undo = undoComplete(done, 'v');
+  assert.deepEqual(undo.data.items.map(({ id }) => id), ['v', 'other']);
+  assert.deepEqual(redoComplete(undo.data, undo.undone).data, done);
+  const edited = { ...undo.data, items: undo.data.items.map((entry) => (entry.id === 'v' ? { ...entry, memo: '고침' } : entry)) };
+  assert.equal(redoComplete(edited, undo.undone).ok, false);
+  assert.equal(redoComplete(empty(), undo.undone).ok, false);
 });
