@@ -746,7 +746,8 @@ body:has(.version) > .update { display: none; }
 .version-status { margin-top: 0.75rem; color: var(--accent); font-weight: 600; }
 .version-status.is-failed { color: var(--danger); }
 .copyright { text-align: center; }
-.copyright > .app-icon { vertical-align: -0.375rem; }
+.app-name { font-weight: 700; }
+:is(.copyright, .app-name) > .app-icon { vertical-align: -0.375rem; }
 .field-read { margin: 0 0 0.375rem; }
 .read-toggle { display: inline-flex; flex: none; align-items: center; gap: 0.5rem; }
 .read-toggle.is-reading { border-color: var(--accent); background: var(--soft); color: var(--accent); font-weight: 700; }

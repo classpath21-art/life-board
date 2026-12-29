@@ -3,7 +3,7 @@
 import { canPickFolder } from './backup-folder.js';
 import { h } from './dom.js';
 import { formatFullDate } from './format.js';
-import { backTo, pageHead } from './heading.js';
+import { appIcon, backTo, pageHead } from './heading.js';
 import { createLettersPicker } from './letters.js';
 import { storageProblem } from './problem.js';
 import { createReadSetting } from './read-aloud.js';
@@ -120,7 +120,7 @@ export function createAboutPage({ load, getKeepState, actions }) {
   }
   return {
     element: page(['info', 'visit'], '알아 두세요', actions, sheet(
-      h('p', {}, '하루챙김 (', h('span', { lang: 'en' }, 'Life Board'), ')'),
+      h('p', { class: 'app-name' }, appIcon(), ' 하루챙김 (', h('span', { lang: 'en' }, 'Life Board'), ')'),
       state,
       keep), h('div', { class: 'sheet' }, h('div', { class: 'sheet-body about-list' },
       note('저장되는 곳', '일정은 이 기기의 이 브라우저에만 있습니다. 브라우저 데이터를 지우거나 기기를 바꾸면 사라지며, 다른 기기와 맞춰지지 않습니다.'),

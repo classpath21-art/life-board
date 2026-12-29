@@ -145,6 +145,9 @@ export default async function check(open) {
   await button('전체 화면으로 돌아가기').click();
   await button(/^알아 두세요/).click();
   await page.getByText('저장 보호: 켜짐').waitFor();
+  await app.has('하루챙김 (Life Board)', page.locator('.app-name'));
+  assert.ok(await page.locator('.app-name img').evaluate((image) => image.complete && image.naturalWidth > 0));
+  await app.look('5-about');
 
   // 지킬 것이 없으면 요청하지 않고, 일정이 생기면 요청한다. 거절되면 꺼짐이라고 쓴다.
   const empty = await open({ init: () => {
