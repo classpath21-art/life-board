@@ -335,6 +335,15 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .recent-items button { max-width: 100%; text-align: left; }
 .hint { color: var(--muted); }
 .field button { margin-top: 0.25rem; }
+/* 고르는 칸과 새로 추가. 글자를 크게 해 좁아지면 버튼이 아래로 내려간다. */
+.pick-line { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.field .pick-line select { flex: 1 1 9rem; width: auto; min-width: 0; }
+.field .pick-line button { flex: none; margin: 0; padding-inline: 0.75rem; }
+.with-icon { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; }
+.with-icon > .icon { width: 1.125rem; height: 1.125rem; stroke-width: 3; }
+.fold-toggle { display: flex; align-items: center; gap: 0.5rem; width: 100%; text-align: left; }
+.fold-toggle > span { flex: 1; min-width: 0; }
+.voice-open { border-color: var(--accent); color: var(--accent); }
 .entry-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
 .entry-actions > * { flex: 1 1 7rem; }
 .link-button {
@@ -355,6 +364,7 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .types { min-width: 0; margin: 0 0 1.25rem; padding: 0; border: 0; }
 .type-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin-top: 0.5rem; }
 .type-choice {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -366,6 +376,11 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
   font-weight: 600;
   cursor: pointer;
 }
+/* 등록할 종류. 그림을 크게, 글자는 그 아래에 둔다. */
+.types .type-choice { flex-direction: column; gap: 0.25rem; padding: 0.625rem 0.25rem; }
+.types .type-choice input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.types .type-choice:has(:focus-visible) { outline: 3px solid var(--visit); outline-offset: 2px; }
+.types .kind-icon { width: 1.75rem; height: 1.75rem; }
 .type-choice:has(:checked) { border: 2px solid var(--accent); color: var(--accent); }
 .type-hint { margin-top: 0.5rem; }
 .fixed-type { margin-bottom: 1rem; font-weight: 600; }
@@ -429,9 +444,16 @@ dialog {
   color: var(--text);
 }
 dialog::backdrop { background: rgb(0 0 0 / 0.5); }
-dialog h2 { margin-bottom: 0.5rem; }
-dialog p { margin-bottom: 1rem; }
+dialog h2 { margin: 0; }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; }
+.dialog-head:has(button) { margin-top: -0.5rem; margin-bottom: 0.25rem; }
+.dialog-head h2 { min-width: 0; overflow-wrap: anywhere; }
+.dialog-head button { flex: none; margin-right: -0.5rem; padding-inline: 0.5rem; border-color: transparent; background: none; color: var(--accent); }
+dialog p { margin-bottom: 0.75rem; }
 dialog .field-error, dialog .field .hint { margin-bottom: 0; }
+/* 창의 버튼이 한눈에 보이게 줄인다. */
+dialog .field { margin-bottom: 0.75rem; }
+dialog .field textarea.short { min-height: 3rem; }
 .backup-tips { display: grid; gap: 0.5rem; padding-inline: 0.375rem; color: var(--muted); }
 .warning { color: var(--danger); font-weight: 600; }
 .compare { width: 100%; margin-bottom: 0.75rem; border-collapse: collapse; }
@@ -495,7 +517,7 @@ dialog .field-error, dialog .field .hint { margin-bottom: 0; }
 .slot-choice input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .slot-choice:has(:focus-visible) { outline: 3px solid var(--visit); outline-offset: 2px; }
 .choice-mark { position: absolute; top: 0.25rem; right: 0.25rem; display: none; stroke-width: 3; }
-.slot-choice:has(:checked) .choice-mark { display: block; }
+.type-choice:has(:checked) .choice-mark { display: block; }
 
 /* 약의 모양과 색. 실제 약의 색이라 밝기와 관계없이 같다. */
 .look { width: 1.875rem; height: 1.875rem; stroke: #4a4f4c; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }

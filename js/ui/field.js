@@ -45,6 +45,22 @@ export function createChoiceField(id, label, options, iconName) {
 }
 
 export const textInput = (props = {}) => h('input', { type: 'text', autocomplete: 'off', ...props });
+/**
+ * 목록에서 고르는 칸 옆에 새로 추가하는 버튼을 둔다. noun은 추가하는 것, onAdd()는 추가한 것이나 null을 돌려준다.
+ * onAdded(entry)는 목록을 다시 채우고 새 것을 고른다.
+ */
+export function addBeside(field, noun, onAdd, onAdded) {
+  const line = h('div', { class: 'pick-line' });
+  field.control.before(line);
+  line.append(field.control, button([icon('plus'), '새로 추가'], async () => {
+    const entry = await onAdd();
+    if (!entry) return;
+    onAdded(entry);
+    field.control.value = entry.id;
+    field.setError(null);
+  }, { class: 'with-icon', 'aria-label': `${noun} 새로 추가` }));
+}
+
 export const dateInput = () => h('input', { type: 'date', max: '9999-12-31' });
 export const monthInput = () => h('input', { type: 'month', max: '9999-12', placeholder: '예: 2027-01' });
 export const numberInput = () => h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off' });

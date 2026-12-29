@@ -13,14 +13,18 @@ export default async function check(open) {
   assert.ok(await page.locator('#clinicId-error').isVisible());
   await app.look('2-empty');
 
-  await button('새 병원 추가').click();
+  await button('병원 새로 추가').click();
   await page.locator('#clinic-name').fill('<b>예시 의원</b>');
   await app.look('3-clinic');
   await dialog.locator('button[type=submit]').click();
   await dialog.waitFor({ state: 'detached' });
   await page.locator('#dueDate').fill('2027-01-05');
-  // 다른 메뉴에 다녀와도 쓰던 내용이 남는다.
+  // 다른 메뉴에 다녀와도 쓰던 내용이 남고, 나가면 연 화면으로 돌아간다.
+  assert.equal(await page.locator('.back-to').innerText(), '현황판');
   await app.menu('일정');
+  await app.add();
+  await page.locator('.back-to').filter({ hasText: '일정' }).click();
+  assert.equal(await app.title(), '일정');
   await app.add();
   assert.equal(await page.locator('#dueDate').inputValue(), '2027-01-05');
   await app.submit();
@@ -31,7 +35,8 @@ export default async function check(open) {
 
   await app.add();
   await page.locator('[value=payment]').check();
-  await button('새 납부 대상 추가').click();
+  await app.look('3-types');
+  await button('납부 대상 새로 추가').click();
   await page.locator('#payee-name').fill('예시 납부');
   await page.locator('#payee-kind').selectOption('gas');
   await dialog.locator('button[type=submit]').click();

@@ -3,9 +3,9 @@
 import { nextPayment, parsePayKindForm, parsePayeeForm } from '../rules/payees.js';
 import { findEntry } from '../rules/catalog.js';
 import { PAY_CATEGORIES } from '../rules/items.js';
-import { button, h } from './dom.js';
+import { h } from './dom.js';
 import { createEntryForm } from './entry-form.js';
-import { createChoiceField, createField, dateInput, moneyInput, numberInput, textInput } from './field.js';
+import { addBeside, createChoiceField, createField, dateInput, moneyInput, numberInput, textInput } from './field.js';
 import { CATEGORY_LABEL, CYCLE_HINT, CYCLE_LABEL, METHOD_LABEL, groupDigits } from './format.js';
 
 // 분류로 묶은 종류. 종류 하나를 고르면 분류도 정해진다.
@@ -44,13 +44,7 @@ export function createPayeeForm({ loadData, onAddKind, withPayment = true, previ
   fields.organization.element.append(h('p', { class: 'hint' }, '계좌번호나 고객번호는 적지 마세요. 백업 파일은 암호화되지 않습니다.'));
   fields.endDate.element.append(h('p', { class: 'hint' }, '보험이나 대출처럼 납입이 모두 끝나는 날입니다. 이날 뒤로는 다음 납부를 만들지 않습니다.'));
   fillKinds(fields.kindId.control, loadData().payKinds);
-  fields.kindId.element.append(button('새 종류 추가', async () => {
-    const kind = await onAddKind();
-    if (!kind) return;
-    fillKinds(fields.kindId.control, loadData().payKinds);
-    fields.kindId.control.value = kind.id;
-    fields.kindId.setError(null);
-  }));
+  addBeside(fields.kindId, '종류', onAddKind, () => fillKinds(fields.kindId.control, loadData().payKinds));
 
   const filled = previous && {
     ...previous, varies: previous.varies ? 'yes' : 'no', amount: groupDigits(next?.amount ?? ''), dueDate: next?.dueDate ?? '',

@@ -70,6 +70,7 @@ const navButtons = [...document.querySelectorAll('.nav button')];
 
 let current = null;
 let shownName = null;
+let addFrom = 'board'; // 등록 화면을 연 화면
 let editFrom = 'list'; // 수정을 마치면 돌아갈 화면
 let doseTimes = emptyData().doseTimes;
 let shownMoment = null;
@@ -186,7 +187,7 @@ async function afterComplete(data, id, original) {
   // 병원에 다녀온 뒤에는 처방받은 약을 이어서 등록할 수 있게 한다.
   if (completed.type === 'visit' && await askMedicine()) {
     addForm = createAddForm({ type: 'medicine', clinicId: completed.clinicId, startDate: visitDate(completed) });
-    navigate('add');
+    openAdd();
   }
   let message = '완료했습니다.';
   if (added) message = '완료하고 다음 일정을 등록했습니다.';
@@ -343,13 +344,13 @@ const actions = {
   },
   // 목록과 흐름은 같은 메뉴라 뒤로 가기에 쌓지 않는다.
   schedule: (view) => navigate(view, null, true),
-  add: () => navigate('add'),
+  add: () => openAdd(),
   list: () => navigate('list'),
   /** 종류를 골라 둔 등록 화면을 연다. 쓰던 내용은 그대로 둔다. */
   start(type) {
     addForm ??= createAddForm();
     addForm.chooseType(type);
-    navigate('add');
+    openAdd();
   },
   help: () => navigate('help'),
   calories: () => navigate('calories'),
@@ -489,9 +490,18 @@ function fixExisting(existing, fields) {
   return result;
 }
 
+// 등록 화면에서 나가면 돌아갈 화면의 이름. 여기에 없는 화면에서 열면 현황판으로 간다.
+const ADD_FROM = { board: '현황판', list: '일정', flow: '일정', payments: '지출', help: '사용 방법' };
+
+function openAdd() {
+  if (shownName !== 'add') addFrom = ADD_FROM[shownName] ? shownName : 'board';
+  navigate('add');
+}
+
 function createAddForm(initial = null) {
   return createForm({
     initial,
+    onCancel: () => navigate(addFrom),
     loadData,
     loadDirectVoice: store.loadDirectVoice,
     onAddClinic,
@@ -687,14 +697,17 @@ const ADD_BUTTON = {
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
   theme: 'settings', voice: 'settings', backup: 'settings', about: 'settings', story: 'settings', lock: 'settings', help: 'settings', calories: 'settings',
-  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'settings', add: 'board', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments',
+  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };
 
 function show(name, id) {
   cancelListening(); // 다른 화면으로 가면 마이크를 끈다.
   let view = views[name];
-  if (name === 'add') view = addForm ??= createAddForm();
+  if (name === 'add') {
+    view = addForm ??= createAddForm();
+    view.setBack(ADD_FROM[addFrom]);
+  }
   if (name === 'edit') view = createEditForm(id);
   if (PAST_FORMS[name]) view = openPastForm(name, id);
   if (name === 'calories') view = createCalories(context); // 나갔다 오면 새로 시작한다.
@@ -711,7 +724,7 @@ function show(name, id) {
   refresh();
   container.replaceChildren(view.element);
   for (const element of navButtons) {
-    const shown = { edit: editFrom, doses: id ?? 'doses' }[name] ?? name;
+    const shown = { add: addFrom, edit: editFrom, doses: id ?? 'doses' }[name] ?? name;
     const active = element.dataset.view === (PARENT_VIEW[shown] ?? shown);
     if (active) element.setAttribute('aria-current', 'page');
     else element.removeAttribute('aria-current');

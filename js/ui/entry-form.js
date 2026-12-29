@@ -5,10 +5,9 @@ import { showErrors } from './field.js';
 
 /**
  * fields는 칸 이름이 저장 항목과 같은 입력칸, checkbox는 { name, input, label } 또는 null이다.
- * parse(values)는 입력 검사, onSave(fields)는 저장 결과를 돌려준다. 실패해도 입력한 내용은 그대로 남는다.
- * onCancel은 창에서만 준다. 화면에서는 제목 위의 버튼으로 나간다.
+ * parse(values)는 입력 검사, onSave(fields)는 저장 결과를 돌려준다. 실패해도 입력한 내용은 그대로 남는다. 나가는 버튼은 화면의 제목 위나 창의 제목 옆에 있다.
  */
-export function createEntryForm({ fields, checkbox = null, parse, addLabel, previous = null, onSave, onCancel = null, onDelete = null }) {
+export function createEntryForm({ fields, checkbox = null, parse, addLabel, previous = null, onSave, onDelete = null }) {
   const formError = h('p', { class: 'field-error', role: 'alert', hidden: true });
 
   if (previous) {
@@ -39,7 +38,6 @@ export function createEntryForm({ fields, checkbox = null, parse, addLabel, prev
     checkbox ? h('label', { class: 'check' }, checkbox.input, h('span', {}, checkbox.label)) : null,
     formError,
     h('div', { class: 'form-actions' },
-      h('button', { type: 'submit', class: 'primary' }, previous ? '수정 저장' : addLabel),
-      onCancel ? button('닫기', onCancel) : null,
-      onDelete ? button('삭제', onDelete, { class: 'danger' }) : null));
+      h('button', { type: 'submit', class: 'primary wide' }, previous ? '수정 저장' : addLabel),
+      onDelete ? button('삭제', onDelete, { class: 'danger wide' }) : null));
 }

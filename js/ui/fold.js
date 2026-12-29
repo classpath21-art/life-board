@@ -33,5 +33,11 @@ export function createFoldState(isOpen = false) {
   };
 }
 
+/** 입력 화면에서 아래의 area를 펼치는 버튼. onToggle(펼칠지)이 area를 열고 닫는다. picture는 글자 앞의 그림이다. */
+export function foldToggle(label, area, onToggle, { picture = null, class: className = '' } = {}) {
+  return h('button', { type: 'button', class: `fold-toggle ${className}`.trim(), 'aria-expanded': 'false', 'aria-controls': area.id, onclick: () => onToggle(area.hidden) },
+    picture ? icon(picture) : null, h('span', {}, label), icon('down', 'fold-mark'));
+}
+
 /** 긴 글을 접어 두는 자리. 다른 화면의 묶음과 같은 꺾쇠를 쓴다. */
 export const foldDetails = (title, ...content) => h('details', {}, h('summary', {}, h('span', {}, title), icon('down', 'fold-mark')), ...content);

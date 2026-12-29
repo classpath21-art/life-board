@@ -47,7 +47,7 @@ export function askPension(data) {
       h('span', { class: 'row-note' }, entry.month === null ? '모두 받음' : `${portion(entry.month, today)} ${STATE_LABEL[entry.state]} · ${depositAmount(entry)}`)),
     icon('next', 'row-mark')], () => close({ pensionId: entry.pension.id, month: entry.month }), { class: 'row', disabled: entry.month === null }))),
     h('p', { class: 'hint' }, '지난 입금은 연금 관리의 지난 입금 넣기에서 한꺼번에 넣을 수 있습니다.'),
-    h('div', { class: 'form-actions' }, button('새 연금 추가', () => close('add')), button('닫기', () => close(null)))));
+    h('div', { class: 'form-actions' }, button('새 연금 추가', () => close('add'), { class: 'wide' }))), { hasClose: true });
 }
 
 /** 현황판의 카드. */
@@ -67,20 +67,20 @@ export function depositCard(entry, today, actions, { inFold = false } = {}) {
 
 /**
  * 입금을 확인하거나 확인한 것을 고치는 창. onSave(fields, keepAmount)는 저장 결과를 돌려준다.
- * 답은 'saved', 'skip', 'cancel'(확인이나 건너뛰기 취소), 'edit'(연금 정보 고치기), 그만두면 null이다.
+ * 답은 'saved', 'skip', 'cancel'(확인이나 건너뛰기 취소), 'edit'(연금 수정), 그만두면 null이다.
  */
 export function askDeposit(entry, data, onSave) {
   const today = todayLocal();
   const { pension, record, month } = entry;
   const hidden = pension.sensitive;
-  const title = hidden ? '입금 확인' : `${pension.name} 입금 확인`;
+  const title = hidden ? '입금' : `${pension.name} 입금`;
   const about = [
     h('p', {}, `${portion(month, today)} · 예정일 ${formatDate(entry.date, today)}`),
     movedText(entry, today) ? h('p', { class: 'hint' }, movedText(entry, today)) : null,
   ];
   if (record?.skipped) {
     return open(title, (close) => h('div', {}, about, h('p', {}, '이번 입금을 건너뛰었습니다.'), h('div', { class: 'form-actions' },
-      button('건너뛰기 취소', () => close('cancel'), { class: 'wide' }), button('닫기', () => close(null), { class: 'wide', autofocus: true }))));
+      button('건너뛰기 취소', () => close('cancel'), { class: 'wide' }))), { hasClose: true });
   }
 
   const fields = {
@@ -135,8 +135,7 @@ export function askDeposit(entry, data, onSave) {
     },
   }, about, Object.values(fields).map((field) => field.element), formError,
   h('div', { class: 'form-actions' },
-    h('button', { type: 'submit', class: 'primary wide' }, record ? '수정 저장' : '입금 확인'),
-    record ? button('입금 확인 취소', () => close('cancel')) : button('이번은 건너뛰기', () => close('skip')),
-    button('연금 정보 고치기', () => close('edit')),
-    button('닫기', () => close(null), { class: 'wide' }))));
+    h('button', { type: 'submit', class: 'primary wide with-icon' }, record ? null : icon('check'), record ? '수정 저장' : '입금 확인'),
+    record ? button('입금 확인 취소', () => close('cancel')) : button('건너뛰기', () => close('skip')),
+    button('연금 수정', () => close('edit')))), { hasClose: true });
 }
