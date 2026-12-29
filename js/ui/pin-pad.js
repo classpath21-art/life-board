@@ -79,17 +79,24 @@ export function createPinPad({ note, onPin, getWait = () => 0, onFinger = null, 
   };
 }
 
-/** 복구 번호를 한 번 보여준다. */
-export function codeNote(code, onDone) {
+/** 복구 번호를 한 번 보여준다. 적었다고 눌러야 save()로 바꾸고 onDone을 부른다. */
+export function codeNote({ code, save }, onDone) {
+  const error = h('p', { class: 'field-error', role: 'alert' });
   return h('div', { class: 'recovery' },
     h('p', {}, '숫자를 잊었을 때 기록을 지우지 않고 여는 번호입니다. 지금 한 번만 보여 드립니다.'),
     h('p', { class: 'recovery-code' }, formatCode(code)),
-    h('p', {}, '종이에 적어 집 안의 안전한 곳에 두세요. 이 번호를 아는 사람은 앱을 열 수 있습니다. 새로 받으면 예전 번호는 쓸 수 없습니다.'),
-    h('div', { class: 'form-actions' }, button('종이에 적었습니다', onDone, { class: 'primary' })));
+    h('p', {}, '종이에 적어 집 안의 안전한 곳에 두세요. 이 번호를 아는 사람은 앱을 열 수 있습니다.'),
+    h('p', {}, '아래를 눌러야 저장됩니다. 그때부터 예전 번호는 쓸 수 없습니다.'),
+    error,
+    h('div', { class: 'form-actions' }, button('종이에 적었습니다', () => {
+      const saved = save();
+      if (saved.ok) onDone();
+      else error.textContent = saved.error.message;
+    }, { class: 'primary' })));
 }
 
-/** 새 숫자를 두 번 누르게 한다. onSave(숫자)는 { ok, code }를 돌려주고, code가 있으면 보여준 뒤 onDone을 부른다. */
-export function createPinSetup({ onSave, onDone }) {
+/** 새 숫자를 두 번 누르게 한다. make(숫자)는 { code, save }를 돌려준다. code가 있으면 보여준 뒤, 없으면 바로 저장하고 onDone을 부른다. */
+export function createPinSetup({ make, onDone }) {
   const FIRST = '새로 쓸 숫자 6자리를 눌러 주세요.';
   let first = null;
   const element = h('div');
@@ -108,12 +115,15 @@ export function createPinSetup({ onSave, onDone }) {
         pad.setNote(FIRST);
         return '두 숫자가 다릅니다. 처음부터 다시 정해 주세요.';
       }
-      const saved = await onSave(pin);
-      if (!saved.ok) return saved.error.message;
-      if (saved.code) {
-        element.replaceChildren(codeNote(saved.code, onDone));
+      const made = await make(pin);
+      if (made.code) {
+        element.replaceChildren(codeNote(made, onDone));
         element.querySelector('button').focus();
-      } else onDone();
+        return null;
+      }
+      const saved = made.save();
+      if (!saved.ok) return saved.error.message;
+      onDone();
       return null;
     },
   });

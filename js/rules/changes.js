@@ -72,9 +72,16 @@ export function mergeFields(existing, item) {
   };
 }
 
-/** 이미 다녀온 방문을 등록한다. 방문일에 완료한 것으로 하고, 반복이면 다음 회차도 만든다. */
-export function addVisited(data, item, createId) {
-  return completeItem(addItem(data, item).data, item.id, { today: item.dueDate, createId });
+/**
+ * 방문이나 약을 끝낸 것으로 한 번에 기록한다. changes는 함께 적은 병원비, added는 이어서 등록할 일정이다.
+ * isNew이면 이미 다녀온 방문을 등록하는 것이라 방문일에 끝낸 것으로 하고, 반복이면 다음 회차도 만든다.
+ * 돌려주는 모양은 completeItem과 같다. 하나라도 할 수 없으면 아무것도 바꾸지 않는다.
+ */
+export function finishItem(data, item, { changes = {}, added = null, isNew = false, ...options } = {}) {
+  const result = isNew
+    ? completeItem(addItem(data, item).data, item.id, { today: item.dueDate, changes, ...options })
+    : completeItem(data, item.id, { changes, ...options });
+  return result.ok && result.changed && added ? { ...result, data: addItem(result.data, added).data } : result;
 }
 
 export function updateItem(data, id, fields) {
@@ -82,12 +89,6 @@ export function updateItem(data, id, fields) {
   if (!previous) return notFound();
   const changed = buildItem(fields, previous);
   return { ok: true, data: { ...data, items: data.items.map((item) => (item.id === id ? changed : item)) } };
-}
-
-/** 방문에 진료비와 약값을 적는다. */
-export function saveVisitCosts(data, id, { treatmentCost, medicineCost }) {
-  if (!data.items.some((item) => item.id === id && item.type === 'visit')) return notFound();
-  return { ok: true, data: { ...data, items: data.items.map((item) => (item.id === id ? { ...item, treatmentCost, medicineCost } : item)) } };
 }
 
 /** 되돌릴 수 있도록 지운 일정과 자리를 함께 돌려준다. */

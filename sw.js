@@ -53,7 +53,7 @@ const FILES = [
   './js/ui/doses.js',
   './js/ui/download.js',
   './js/ui/entry-form.js',
-  './js/ui/field.js',
+  './js/ui/field.js', './js/ui/finish.js',
   './js/ui/flow.js',
   './js/ui/fingerprint.js', './js/ui/fold.js',
   './js/ui/lock.js', './js/ui/lock-keys.js', './js/ui/lock-setting.js', './js/ui/pin-pad.js', './js/ui/secret.js',

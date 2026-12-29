@@ -25,24 +25,28 @@ export default async function check(open) {
   // 오늘 방문 옆에 오늘을 되풀이하지 않는다.
   assert.equal(await page.locator('.card-meta', { hasText: '오늘 방문' }).first().innerText(), '오늘 방문');
 
+  // 다녀왔어요?는 창을 열 뿐이고, 진한 버튼을 눌러야 병원비와 다음 방문까지 한 번에 기록한다.
   await button('둘째 예시 의원 다녀왔어요?').click();
-  await dialog.getByText('병원비를 적을까요?').waitFor();
-  await app.look('2-costs');
-  // 건너뛰기는 왼쪽, 저장은 오른쪽이다.
-  const placeX = async (name) => (await dialog.getByRole('button', { name }).boundingBox()).x;
-  assert.ok(await placeX('건너뛰기') < await placeX('저장'));
+  await app.look('2-visit');
+  assert.equal(await page.locator('#next-dueDate').isVisible(), false);
+  const yes = (label) => dialog.getByRole('group', { name: label }).getByRole('button', { name: '네' }).click();
+  await yes('다음 방문일을 정했나요?');
   await page.locator('#visit-treatment-cost').pressSequentially('8000');
-  await dialog.getByRole('button', { name: '저장' }).click();
-  await dialog.getByText('다음 방문일을').waitFor();
-  await dialog.getByRole('button', { name: '건너뛰기' }).click();
-  await dialog.getByText('처방받은 약을').waitFor();
-  await dialog.getByRole('button', { name: '건너뛰기' }).click();
-  await app.toasted('완료');
+  await dialog.getByRole('button', { name: '방문 완료로 기록' }).click();
+  await dialog.getByText('방문일을 골라 주세요').waitFor();
+  assert.equal((await item('visit-today')).completedAt, null);
+  await page.locator('#next-dueDate').fill('2027-01-27');
+  await app.look('2-visit-next');
+  await dialog.getByRole('button', { name: '방문 완료로 기록' }).click();
+  await app.toasted('방문 완료로 기록했습니다. 다음 방문은 2027년 1월 27일');
+  const nextVisits = async () => (await app.stored()).items.filter((entry) => entry.dueDate === '2027-01-27').length;
+  assert.equal(await nextVisits(), 1);
   let done = await item('visit-today');
   assert.deepEqual([done.completedAt, done.treatmentCost], ['2026-12-27', 8000]);
   await app.undo();
   done = await item('visit-today');
   assert.deepEqual([done.completedAt, done.treatmentCost], [null, null]);
+  assert.equal(await nextVisits(), 0);
 
   // 매월 내는 납부를 끝내면 다음 달 납부가 생긴다.
   await app.settle();

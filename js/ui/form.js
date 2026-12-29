@@ -87,7 +87,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
   // 다녀온 방문에는 병원비를 적을 수 있다.
   const isVisited = previous?.type === 'visit' && previous.completedAt !== null;
   fields.medicineCost.element.append(h('p', { class: 'hint' }, MEDICINE_COST_HINT));
-  const medicineCostNote = h('p', { class: 'hint' }, '약값은 여기가 아니라 처방받은 병원 방문에 적습니다. 방문을 완료하면 물어봅니다.');
+  const medicineCostNote = h('p', { class: 'hint' }, '약값은 여기가 아니라 처방받은 병원 방문에 적습니다. 방문을 기록할 때 함께 적습니다.');
   const period = createPeriod({ onChange: () => update() });
   const setField = (name, value) => {
     fields[name].control.value = value;

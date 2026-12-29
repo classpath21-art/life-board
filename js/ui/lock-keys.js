@@ -48,17 +48,20 @@ export function createLockKeys({ loadLock, saveLock }) {
       const made = await createFinger();
       return made.ok ? patch({ fingerId: made.id }) : made;
     },
-    /** 숫자를 정한다. withCode이면 복구 번호도 새로 만들어 { ok, code }로 돌려준다. 번호는 이때 한 번만 알 수 있다. */
-    async setPin(pin, withCode) {
+    /**
+     * 새 숫자를 만든다. withCode이면 복구 번호도 만들고, 그 번호는 이때 한 번만 알 수 있다.
+     * 만들기만 하고 바꾸지는 않는다. save()를 불러야 바뀐다.
+     */
+    async makePin(pin, withCode) {
       const code = withCode ? randomDigits(CODE_LENGTH) : null;
       const secrets = { pin: await makeSecret(pin), ...(code ? { code: await makeSecret(code) } : {}) };
-      const saved = saveLock({ ...NEW_LOCK, ...loadLock(), ...secrets, tries: FRESH });
-      return saved.ok ? { ok: true, code } : saved;
+      return { code, save: () => saveLock({ ...NEW_LOCK, ...loadLock(), ...secrets, tries: FRESH }) };
     },
-    async newCode() {
+    /** 새 복구 번호를 만든다. save()를 불러야 바뀐다. */
+    async makeCode() {
       const code = randomDigits(CODE_LENGTH);
-      const saved = patch({ code: await makeSecret(code) });
-      return saved.ok ? { ok: true, code } : saved;
+      const secret = await makeSecret(code);
+      return { code, save: () => patch({ code: secret }) };
     },
   };
 }

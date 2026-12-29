@@ -116,7 +116,7 @@ export function createLock({ loadLock, keys, backupInfo, onReset, onOpen }) {
 
   // 복구 번호를 쓴 뒤에는 숫자와 복구 번호를 모두 새로 정하고 연다.
   function showNewPin() {
-    const setup = createPinSetup({ onSave: (pin) => keys.setPin(pin, true), onDone: open });
+    const setup = createPinSetup({ make: (pin) => keys.makePin(pin, true), onDone: open });
     show('숫자를 새로 정해 주세요', null, setup.element);
     setup.focus();
   }

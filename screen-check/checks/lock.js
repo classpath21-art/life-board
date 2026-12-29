@@ -55,12 +55,31 @@ export default async function check(open) {
   await press(PIN);
   const codeText = top.locator('.recovery-code');
   await codeText.waitFor();
-  const code = await codeText.innerText();
-  assert.match(code, /^\d{4} \d{4}$/);
+  assert.match(await codeText.innerText(), /^\d{4} \d{4}$/);
   await app.look('1-code');
+  // 번호를 적었다고 누르기 전에 닫으면 켜지지 않는다.
+  assert.equal(await lockKey(), null);
+  await top.press('Escape');
+  await page.locator('dialog').waitFor({ state: 'detached' });
+  assert.equal(await lockKey(), null);
+  await button('앱 잠금 켜기').click();
+  await top.getByRole('button', { name: '숫자 정하기' }).click();
+  await press(PIN);
+  await top.getByText('한 번 더').waitFor();
+  await press(PIN);
+  await codeText.waitFor();
+  const code = await codeText.innerText();
   await top.getByRole('button', { name: '종이에 적었습니다' }).click();
   await app.toasted('앱 잠금을 켰습니다');
   await app.look('1-on');
+  // 새 복구 번호를 보다가 닫으면 예전 번호가 그대로이다.
+  const beforeCode = await lockKey();
+  await button(/^복구 번호/).click();
+  await press(PIN);
+  await codeText.waitFor();
+  await top.getByRole('button', { name: '닫기' }).click();
+  await page.locator('dialog').waitFor({ state: 'detached' });
+  assert.equal(await lockKey(), beforeCode);
 
   // 1분 안에 돌아오면 그대로이고, 지나면 잠긴다. 벗어나는 순간 내용을 가린다.
   await goAway(page, 30000);

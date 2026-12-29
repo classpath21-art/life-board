@@ -23,10 +23,10 @@ export function createField(id, label, control, iconName = null) {
   return { element: h('div', { class: 'field' }, labelElement, control, error), control, label: labelText, setError };
 }
 
-/** 하나만 고르는 버튼 칸. options는 [값, 글자]이고, 다른 입력칸처럼 control.value로 읽고 쓴다. 고르지 않았으면 ''이다. */
-export function createChoiceField(id, label, options, iconName) {
+/** 하나만 고르는 버튼 칸. options는 [값, 글자], onPick(값)은 눌러서 고를 때 부르고, 다른 입력칸처럼 control.value로 읽고 쓴다. 고르지 않았으면 ''이다. */
+export function createChoiceField(id, label, options, iconName, onPick = () => {}) {
   let picked = '';
-  const buttons = options.map(([value, text]) => button(text, () => { control.value = value; }, { 'aria-pressed': 'false' }));
+  const buttons = options.map(([value, text]) => button(text, () => { control.value = value; onPick(value); }, { 'aria-pressed': 'false' }));
   const control = {
     get value() { return picked; },
     set value(value) {
@@ -37,7 +37,7 @@ export function createChoiceField(id, label, options, iconName) {
   };
   return {
     element: h('div', { class: 'field', role: 'group', 'aria-labelledby': id },
-      h('p', { class: 'group-label', id }, icon(iconName), h('span', {}, label)),
+      h('p', { class: 'group-label', id }, iconName ? icon(iconName) : null, h('span', {}, label)),
       h('div', { class: 'choices' }, buttons)),
     control,
     setError() {}, // 버튼으로만 고르므로 틀릴 수 없다.
