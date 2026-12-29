@@ -1,6 +1,8 @@
 // 화면의 제목. 제목 앞에 그 화면을 여는 메뉴나 목록과 같은 그림을 붙인다.
 
+import { todayLocal } from '../rules/dates.js';
 import { h } from './dom.js';
+import { formatFullDate } from './format.js';
 import { icon, iconBadge } from './icon.js';
 
 /** 앱 아이콘. 옆에 항상 앱 이름이 있다. */
@@ -17,4 +19,18 @@ export function pageHead(picture, title, ...notes) {
   return h('header', { class: 'page-head' },
     h('h1', { class: 'page-title', tabindex: '-1' }, drawing, h('span', {}, title)),
     ...notes);
+}
+
+const todayText = () => `오늘 ${formatFullDate(todayLocal())}`;
+
+/** 아래 메뉴로 여는 다섯 화면의 제목. 오른쪽에 오늘 날짜가 있다. */
+export function menuHead(picture, title) {
+  const head = pageHead(picture, title, h('p', { class: 'today-date' }, todayText()));
+  head.classList.add('menu-head');
+  return head;
+}
+
+/** 제목을 다시 만들지 않는 화면에서 날짜만 오늘로 바꾼다. */
+export function refreshToday(screen) {
+  screen.querySelector('.today-date').textContent = todayText();
 }

@@ -6,7 +6,7 @@ import { buildFlow, flowPosition, inRange, medicineDay, monthStarts, pointDate }
 import { isHidden, itemTitle } from '../rules/names.js';
 import { statusTag } from './card.js';
 import { h, labeled, svg } from './dom.js';
-import { TYPE_LABEL, formatDate, formatFullDate, formatRelative } from './format.js';
+import { TYPE_LABEL, formatDate, formatRelative } from './format.js';
 import { kindHeading } from './kind.js';
 import { storageProblem } from './problem.js';
 import { scheduleHeader } from './schedule-tabs.js';
@@ -87,7 +87,7 @@ export function createFlow({ load, actions }) {
 
   function refresh() {
     const today = todayLocal();
-    const header = scheduleHeader('flow', actions, h('p', { class: 'today-date' }, `오늘 ${formatFullDate(today)}`));
+    const header = scheduleHeader('flow', actions);
     const result = load();
     if (!result.ok) {
       element.replaceChildren(...header, storageProblem(result, actions));
