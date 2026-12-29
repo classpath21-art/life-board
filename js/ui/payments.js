@@ -10,7 +10,7 @@ import { monthOf, monthPayments } from '../rules/payments.js';
 import { paidBySeries, seriesOf, yearCompare, yearPayments, yearSplit, yearTotals } from '../rules/paystats.js';
 import { statusTag } from './card.js';
 import { button, h } from './dom.js';
-import { createFoldState, foldGroup } from './fold.js';
+import { foldGroup } from './fold.js';
 import { METHOD_LABEL, formatAmount, formatDate, formatMoney, formatRelative, formatVisitCost } from './format.js';
 import { menuHead } from './heading.js';
 import { icon } from './icon.js';
@@ -70,10 +70,10 @@ function basisText({ hidden, count, bases }, month) {
   return [count > 1 || hidden ? `${count}건` : null, ...(hidden ? [] : bases.map((basis) => words[basis]))].filter(Boolean).join(' · ');
 }
 
-export function createPayments({ load, actions }) {
+export function createPayments({ load, foldMemory, actions }) {
   let shown = null; // 보고 있는 달. null이면 이번 달이고, 달이 바뀌면 따라간다. 연별은 이 달의 해를 보여준다.
   let byYear = false;
-  const folds = createFoldState();
+  const folds = foldMemory.state('payments');
   let rankView = { by: 'kind', all: false };
   let compareView = { mode: 'none' };
   let yearOpen = false;

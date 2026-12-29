@@ -11,7 +11,7 @@ async function leaving(open) {
   const before = await saved();
   const gone = () => dialog.waitFor({ state: 'detached' });
   const manage = (name) => async () => {
-    await app.menu('전체');
+    await app.openAll();
     await button(new RegExp(`^${name} 관리`)).click();
     await button(`새 ${name} 추가`).click();
   };
@@ -48,7 +48,7 @@ async function leaving(open) {
     await gone();
     await page.waitForFunction((name) => document.querySelector('h1').textContent !== name, title);
   }
-  await app.menu('전체');
+  await app.openAll();
   await button(/^복용 시간/).click();
   await page.locator('#time-morning').fill('05:55');
   await button('전체').click();

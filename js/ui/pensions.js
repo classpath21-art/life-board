@@ -5,7 +5,7 @@ import { guaranteePeriod, monthDeposits, nextPendingMonth, payDate, remainingCou
 import { createCatalogList } from './catalog.js';
 import { changeMark, changeText, depositAmount, depositTag, movedText, pensionTitle, portion } from './deposit.js';
 import { button, h, labeled } from './dom.js';
-import { createFoldState, foldGroup } from './fold.js';
+import { foldGroup } from './fold.js';
 import { HOLIDAY_RULE_LABEL, PENSION_KIND_LABEL, formatDate, formatFullDate, formatGuarantee, formatMoney, formatMonth, formatPensionCycle, formatShortDate } from './format.js';
 import { menuHead } from './heading.js';
 import { icon } from './icon.js';
@@ -63,11 +63,11 @@ function changeLine(entry, name, openText, tag = 'p') {
   }[entry.state]);
 }
 
-export function createPensions({ load, actions }) {
+export function createPensions({ load, foldMemory, actions }) {
   let shown = null; // 보고 있는 달. null이면 이번 달이다. 연별은 이 달의 해를 보여준다.
   let mode = 'month';
   let yearView = { all: false };
-  const folds = createFoldState();
+  const folds = foldMemory.state('pensions');
   const element = h('div', { class: 'narrow pensions' });
 
   function move(month) {
@@ -101,7 +101,7 @@ export function createPensions({ load, actions }) {
       byPension.length > 1 ? pensionRows(folds, 'month-pensions', byPension, paid, (row) => rowChange(row, `${Number(before.slice(5))}월`)) : null,
       // 확인할 것이 있으면 펼쳐 둔다. 다 확인한 달에 접은 것이 확인할 달까지 이어지지 않게 이름을 나눈다.
       entries.length > 0 ? foldGroup(folds, waiting > 0 ? 'deposits-waiting' : 'deposits', {
-        picture: waiting > 0 ? 'clock' : 'check', tone: 'pension', title: `입금 ${entries.length}건`, startsOpen: waiting > 0,
+        picture: waiting > 0 ? 'clock' : 'check', tone: 'pension', title: `입금 ${entries.length}건`, startsOpen: waiting > 0, remembers: waiting === 0,
         line: waiting > 0 ? `아직 확인하지 않은 입금 ${waiting}건` : `✓ 모두 ${allPaid ? '입금 완료' : '확인함'}`,
       }, h('div', { class: 'fold-box' }, entries.map((entry) => depositRow(entry, today, actions)))) : h('p', { class: 'none' }, '이 달에 받는 연금이 없습니다.'),
       h('p', { class: 'hint' }, MONTH_HINT),

@@ -8,7 +8,7 @@ import { boardCard } from './card.js';
 import { depositCard } from './deposit.js';
 import { button, h } from './dom.js';
 import { createTodayDoses } from './doses.js';
-import { createFoldState, foldText } from './fold.js';
+import { foldText } from './fold.js';
 import { formatFullDate, formatMoney, formatMonth, formatRelative, formatShortDate } from './format.js';
 import { menuHead } from './heading.js';
 import { icon } from './icon.js';
@@ -39,9 +39,9 @@ function createWelcome(actions) {
       row('restore', 'visit', '백업 파일에서 가져오기', '다른 휴대폰에서 쓰던 내용이 있을 때', actions.backup)));
 }
 
-export function createBoard({ load, loadLastBackup, actions }) {
+export function createBoard({ load, loadLastBackup, foldMemory, actions }) {
   const element = h('div', { class: 'board' });
-  const { fold: createFold } = createFoldState();
+  const { fold: createFold } = foldMemory.state('board');
   const todayDoses = createTodayDoses(actions);
   // 다가오는 일정을 이번 달만 볼지 모두 볼지. 앱을 새로 열면 이번 달이다.
   let showAll = false;

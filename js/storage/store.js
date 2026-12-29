@@ -3,6 +3,7 @@
 
 import { isValidDate } from '../rules/dates.js';
 import { SCHEMA_VERSION, emptyData, upgradeData, validateData } from '../rules/items.js';
+import { DEFAULT_FOLDS, foldsProblem } from '../rules/folds.js';
 import { DEFAULT_LETTERS, lettersProblem } from '../rules/letters.js';
 import { isLock } from '../rules/lock.js';
 import { DEFAULT_THEME, themeProblem } from '../rules/theme.js';
@@ -12,6 +13,7 @@ export const BACKUP_KEY = 'lifeboard:backup';
 export const LAST_BACKUP_KEY = 'lifeboard:last-backup';
 export const THEME_KEY = 'lifeboard:theme';
 export const LETTERS_KEY = 'lifeboard:letters';
+export const FOLDS_KEY = 'lifeboard:folds';
 export const DIRECT_VOICE_KEY = 'lifeboard:direct-voice';
 export const READ_ALOUD_KEY = 'lifeboard:read-aloud';
 export const LOCK_KEY = 'lifeboard:lock';
@@ -132,7 +134,7 @@ export function createStore(backend = browserBackend) {
     }
   }
 
-  /** 직전 저장본과 마지막 백업일까지 모두 지운다. 손상된 데이터도 지운다. 구글 음성 인식과 읽어 주기의 동의, 앱 잠금도 지우고 화면 밝기는 남긴다. */
+  /** 직전 저장본과 마지막 백업일까지 모두 지운다. 손상된 데이터도 지운다. 구글 음성 인식과 읽어 주기의 동의, 앱 잠금도 지우고 화면 밝기 같은 보기 설정은 남긴다. */
   function clearAll() {
     try {
       // 중간에 실패해도 지금 저장본이 남도록 뒤에 지운다. 내용이 남은 채로 잠금만 풀리지 않게 잠금은 맨 끝이다.
@@ -204,6 +206,27 @@ export function createStore(backend = browserBackend) {
     }
   }
 
+  /** 접고 펼친 모습의 기억. 없거나 잘못되었으면 기억한 것이 없는 것이다. */
+  function loadFolds() {
+    try {
+      const folds = JSON.parse(backend.getItem(FOLDS_KEY));
+      return foldsProblem(folds) ? DEFAULT_FOLDS : folds;
+    } catch {
+      return DEFAULT_FOLDS;
+    }
+  }
+
+  function saveFolds(folds) {
+    const problem = foldsProblem(folds);
+    if (problem) return failure('invalid', problem);
+    try {
+      backend.setItem(FOLDS_KEY, JSON.stringify(folds));
+      return { ok: true };
+    } catch {
+      return failure('write-failed', '접기와 펼치기를 저장하지 못했습니다.');
+    }
+  }
+
   /** 구글 음성 인식에 동의하고 골랐는지. 없거나 읽을 수 없으면 고르지 않은 것이다. */
   function loadDirectVoice() {
     try {
@@ -264,7 +287,7 @@ export function createStore(backend = browserBackend) {
     }
   }
 
-  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadLetters, saveLetters, loadDirectVoice, saveDirectVoice, loadReadAloud, saveReadAloud, loadLock, saveLock };
+  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadLetters, saveLetters, loadFolds, saveFolds, loadDirectVoice, saveDirectVoice, loadReadAloud, saveReadAloud, loadLock, saveLock };
 }
 
 /**

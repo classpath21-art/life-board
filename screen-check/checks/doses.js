@@ -46,7 +46,7 @@ export default async function check(open) {
   await button(/^복용 기록 보기/).click();
   await page.locator('.back-to').filter({ hasText: '현황판' }).click();
   assert.equal(await app.title(), '현황판');
-  await app.menu('전체');
+  await app.openAll();
   await button(/^복용 기록/).click();
   await app.look('2-history');
 }

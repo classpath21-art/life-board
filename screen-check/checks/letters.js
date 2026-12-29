@@ -14,7 +14,7 @@ export default async function check(open) {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   assert.deepEqual(await stateOf(page), { size: 16, family: 'system-ui', fonts: [] }, '기본은 글꼴을 받지 않는다');
-  await app.menu('전체');
+  await app.openAll();
   await app.has('기본 · 기본 크기', button(/^글자체와 크기/));
   await button(/^글자체와 크기/).click();
   const reset = button('기본으로 되돌리기');
@@ -77,7 +77,7 @@ export default async function check(open) {
   await app.look('4-year');
 
   // 되돌리면 둘 다 기본이다.
-  await app.menu('전체');
+  await app.openAll();
   await app.has('고딕 · 아주 크게', button(/^글자체와 크기/));
   await button(/^글자체와 크기/).click();
   await reset.click();

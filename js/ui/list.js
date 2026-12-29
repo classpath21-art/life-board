@@ -13,16 +13,18 @@ import { scheduleHeader } from './schedule-tabs.js';
 
 const KIND_TITLE = { visit: '병원 방문', medicine: '약', payment: '납부' };
 
-export function createList({ load, actions }) {
+export function createList({ load, foldMemory, actions }) {
   const filter = { state: 'active', type: 'all', query: '' };
-  // 처음에는 모두 펼쳐 둔다. 찾거나 고르는 것을 바꾸면 결과가 숨지 않게 다시 펼친다.
-  const folds = createFoldState(true);
+  // 처음에는 모두 펼쳐 둔다. 처음 보는 목록에서 접은 것만 기억하고, 찾거나 고른 결과는 숨지 않게 늘 펼쳐서 보여준다.
+  const mainFolds = foldMemory.state('list', true);
+  const foundFolds = createFoldState(true);
+  const isMain = () => filter.state === 'active' && filter.type === 'all' && filter.query.trim() === '';
 
   // 하나만 고르는 버튼 묶음. 고른 값은 filter에 둔다. 글자는 결과에 따라 바꿀 수 있게 버튼을 함께 돌려준다.
   function choices(label, key, options) {
     const buttons = options.map(([value, text]) => button(text, () => {
       filter[key] = value;
-      folds.reset();
+      foundFolds.reset();
       mark();
       refresh();
     }));
@@ -40,7 +42,7 @@ export function createList({ load, actions }) {
   const results = h('div', { class: 'results' });
   const search = h('input', {
     id: 'search', type: 'search', autocomplete: 'off',
-    oninput: () => { filter.query = search.value; folds.reset(); refresh(); },
+    oninput: () => { filter.query = search.value; foundFolds.reset(); refresh(); },
   });
   const element = h('div', { class: 'narrow' },
     scheduleHeader('list', actions),
@@ -68,7 +70,7 @@ export function createList({ load, actions }) {
       items.length > 0
         ? h('div', { class: 'sheet' }, KIND_ORDER.map((type) => [type, items.filter((item) => item.type === type)])
           .filter(([, members]) => members.length > 0)
-          .map(([type, members]) => folds.fold(type, [kindBadge(type), foldText(`${KIND_TITLE[type]} ${members.length}건`)],
+          .map(([type, members]) => (isMain() ? mainFolds : foundFolds).fold(type, [kindBadge(type), foldText(`${KIND_TITLE[type]} ${members.length}건`)],
             h('ul', { class: 'cards fold-box' }, members.map((item) => listCard(item, result.data, today, actions))), { level: 'h2', className: `kind-${type}` })))
         : h('p', { class: 'none' }, filter.query.trim() ? '찾는 일정이 없습니다.' : '일정이 없습니다.'),
     ].flat());

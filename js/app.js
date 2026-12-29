@@ -7,6 +7,7 @@ import { clinicCatalog, visitDate } from './rules/clinics.js';
 import { completeItem, isLastPayment, redoComplete, undoComplete } from './rules/completion.js';
 import { classifyDueDate, timeLocal, todayLocal } from './rules/dates.js';
 import { dueSlots, recordDoses, restoreDoses } from './rules/doses.js';
+import { withRemember } from './rules/folds.js';
 import { emptyData } from './rules/items.js';
 import { medicineCatalog } from './rules/medicines.js';
 import { payKindCatalog, payeeCatalog } from './rules/payees.js';
@@ -57,6 +58,8 @@ import { cancelListening } from './ui/listen.js';
 import { createSettings } from './ui/settings.js';
 import { createStoryPage } from './ui/story.js';
 import { createAboutPage, createBackupPage, createReadPage, createThemePage, createLettersPage, createVoicePage } from './ui/settings-pages.js';
+import { createFoldMemory } from './ui/fold.js';
+import { createFoldsPage } from './ui/fold-setting.js';
 import { applyLetters } from './ui/letters.js';
 import { applyTheme } from './ui/theme.js';
 import { stopSpeaking } from './ui/speak.js';
@@ -355,6 +358,14 @@ const actions = {
     if (result.ok) applyTheme(themeAt(theme, timeLocal()));
     return result;
   },
+  changeFolds(remember) {
+    return store.saveFolds(withRemember(store.loadFolds(), remember));
+  },
+  resetFolds() {
+    const result = store.saveFolds({ ...store.loadFolds(), open: {} });
+    if (result.ok) foldMemory.reset();
+    return result;
+  },
   changeLetters(letters) {
     const result = store.saveLetters(letters);
     if (result.ok) applyLetters(letters);
@@ -401,6 +412,7 @@ const actions = {
   settings: () => navigate('settings'),
   theme: () => navigate('theme'),
   letters: () => navigate('letters'),
+  folds: () => navigate('folds'),
   voice: () => navigate('voice'),
   reading: () => navigate('reading'),
   backup: () => navigate('backup'),
@@ -505,10 +517,11 @@ const actions = {
 };
 
 let updates = null; // 새 버전 알림. 화면을 모두 만든 뒤에 시작한다.
-const context = { load: store.load, loadLastBackup: store.loadLastBackup, getKeepState: keeper.state, getBackupFolder: () => backupFolder, loadTheme: store.loadTheme, loadLetters: store.loadLetters, loadDirectVoice: store.loadDirectVoice, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
+const foldMemory = createFoldMemory(store);
+const context = { load: store.load, loadFolds: store.loadFolds, foldMemory, loadLastBackup: store.loadLastBackup, getKeepState: keeper.state, getBackupFolder: () => backupFolder, loadTheme: store.loadTheme, loadLetters: store.loadLetters, loadDirectVoice: store.loadDirectVoice, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
-  theme: createThemePage(context), letters: createLettersPage(context), voice: createVoicePage(context), reading: createReadPage(context), backup: createBackupPage(context), about: createAboutPage(context), version: createVersionPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
+  theme: createThemePage(context), letters: createLettersPage(context), folds: createFoldsPage(context), voice: createVoicePage(context), reading: createReadPage(context), backup: createBackupPage(context), about: createAboutPage(context), version: createVersionPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
   clinics: createClinicList(context), medicines: createMedicineList(context),
   payees: createPayeeList(context), payKinds: createPayKindList(context), payments: createPayments(context),
   pensions: createPensions(context), pensionList: createPensionList(context),
@@ -749,7 +762,7 @@ const ADD_BUTTON = {
 
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
-  theme: 'settings', letters: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
+  theme: 'settings', letters: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };

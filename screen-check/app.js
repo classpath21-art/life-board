@@ -48,6 +48,12 @@ export async function openApp(browser, { width, height, scheme, name, shots }, {
     toast: page.locator('#toast'),
     button: (label) => page.locator('main').getByRole('button', { name: label }),
     menu: (label) => page.locator('.nav').getByRole('button', { name: label }).click(),
+    /** 전체를 열고 접힌 묶음을 모두 펼친다. 안의 줄을 바로 누를 수 있다. */
+    async openAll() {
+      await app.menu('전체');
+      const closed = page.locator('.settings .fold-button[aria-expanded="false"]');
+      while (await closed.count() > 0) await closed.first().click();
+    },
     /** 오른쪽 아래에 떠 있는 등록 버튼. */
     add: () => page.locator('#add').click(),
     title: () => page.locator('h1').innerText(),
