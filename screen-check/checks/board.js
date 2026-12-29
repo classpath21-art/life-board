@@ -16,7 +16,7 @@ export default async function check(open) {
     return { back: backgroundColor, border: borderTopWidth, icons: element.querySelectorAll('svg').length };
   });
   const [complete, picked, tag] = [await look(page.locator('.complete')), await look(page.locator('.choices [aria-pressed="true"]')), await look(page.locator('.tag'))];
-  assert.deepEqual([complete.icons, picked.icons, tag.border], [1, 0, '0px']);
+  assert.deepEqual([complete.icons, picked.icons, tag.border], [0, 0, '0px']);
   assert.notEqual(complete.back, picked.back);
   // 묻는 버튼은 종류와 관계없이 같은 색이고, 끝난 말처럼 쓰지 않는다.
   const asks = await page.locator('.complete, .complete-mark').evaluateAll((all) => all.map((ask) => [ask.textContent, getComputedStyle(ask).color, getComputedStyle(ask).backgroundColor]));
