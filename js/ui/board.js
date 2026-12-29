@@ -10,7 +10,7 @@ import { button, h } from './dom.js';
 import { createTodayDoses } from './doses.js';
 import { createFoldState, foldText } from './fold.js';
 import { formatFullDate, formatMoney, formatMonth, formatRelative, formatShortDate } from './format.js';
-import { menuHead } from './heading.js';
+import { pageHead } from './heading.js';
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
 import { storageProblem } from './problem.js';
@@ -48,7 +48,7 @@ export function createBoard({ load, loadLastBackup, actions }) {
 
   function refresh() {
     const today = todayLocal();
-    const header = menuHead('board', '현황판',
+    const header = pageHead('board', '현황판',
       h('p', { class: 'today-date' }, `오늘 ${formatFullDate(today)}`));
     const result = load();
     if (!result.ok) {

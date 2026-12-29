@@ -24,6 +24,7 @@ export function createStoryPage({ actions }) {
     element: page(appBadge(), '하루챙김 이야기', actions,
       h('div', { class: 'sheet story' },
         h('img', { src: './icons/icon.svg', alt: '하루챙김 앱 아이콘', width: 96, height: 96 }),
+        h('p', { class: 'story-name' }, '하루챙김 ', h('span', { lang: 'en' }, 'Life Board')),
         h('p', {}, '오늘 하나를 챙기면,', h('br'), '그것이 하루의 빛이 됩니다.')),
       section('아이콘에 담은 뜻', MEANINGS), section('하루챙김의 마음', PROMISES)),
     refresh() {},

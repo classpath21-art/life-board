@@ -18,12 +18,3 @@ export function pageHead(picture, title, ...notes) {
     h('h1', { class: 'page-title', tabindex: '-1' }, drawing, h('span', {}, title)),
     ...notes);
 }
-
-const brand = () => h('p', { class: 'brand' }, appIcon(), h('span', {}, '하루챙김'), h('span', { class: 'brand-en', lang: 'en' }, 'Life Board'));
-
-/** 아래 메뉴 다섯 화면의 제목. 오른쪽에 앱 아이콘과 이름을 붙인다. 안쪽 화면은 제목이 길어 붙이지 않는다. */
-export function menuHead(picture, title, ...notes) {
-  const head = pageHead(picture, title, brand(), ...notes);
-  head.classList.add('menu-head');
-  return head;
-}
