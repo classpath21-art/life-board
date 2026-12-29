@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { extname } from 'node:path';
 
 const ROOT = new URL('../', import.meta.url);
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 
 /** { url, patch, hold, close }. hold에 약속을 넣으면 그 약속이 끝날 때까지 답하지 않아 느린 인터넷처럼 된다. patch에 '경로': (글자) => 글자를 넣으면 그 파일을 새 버전처럼 바꿔 보낸다. */
 export async function startServer() {

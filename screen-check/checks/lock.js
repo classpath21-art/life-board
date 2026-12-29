@@ -24,6 +24,13 @@ async function iconAbove(page) {
   assert.ok(title.y - image.y - image.height >= 16);
   assert.ok(Math.abs(image.x + image.width / 2 - page.viewportSize().width / 2) <= 1);
   assert.ok(last.y + last.height <= page.viewportSize().height);
+  // 글자를 가장 크게 해도 마지막 버튼까지 보인다. 넓지만 낮은 화면에서는 밀어서 본다.
+  if (page.viewportSize().width > 480) return;
+  const size = (value) => page.evaluate((name) => { document.documentElement.dataset.size = name; }, value);
+  await size('largest');
+  const big = await box('.lock-body > button:last-child');
+  await size('normal');
+  assert.ok(big.y + big.height <= page.viewportSize().height, `큰 글자에서 잘립니다: ${big.y + big.height}`);
 }
 
 export default async function check(open) {

@@ -3,9 +3,9 @@
 import { previousPayment } from '../rules/payments.js';
 import { barParts, paidExtremes, rankSpending, seriesOf } from '../rules/paystats.js';
 import { button, h, svg } from './dom.js';
-import { createFoldState, foldLine, foldText } from './fold.js';
+import { createFoldState, foldGroup, foldLine, foldText } from './fold.js';
 import { CATEGORY_LABEL, formatAmount, formatDate, formatMoney, formatMonth } from './format.js';
-import { icon, iconBadge } from './icon.js';
+import { icon } from './icon.js';
 import { goTo } from './row.js';
 
 const PLOT = { top: 28, height: 132 };
@@ -184,16 +184,21 @@ function beforeName(period, today) {
   return today.startsWith(period) ? '지난달' : `${(Number(period.slice(5)) + 10) % 12 + 1}월`;
 }
 
+/** 금액과 전체에서 차지하는 비율. "264,000원 · 85%" */
+function rankAmount({ total }, all) {
+  const percent = all > 0 ? (total / all) * 100 : 0;
+  return `${formatMoney(total)} · ${percent > 0 && percent < 1 ? '1% 미만' : `${Math.round(percent)}%`}`;
+}
+
 /**
  * 순위 한 줄. rank는 { total, left, ... }, all은 비율을 낼 합계다. series는 그래프의 몫과 같은 색의 차례다.
  * onOpen이 null이면 누를 수 없는 줄이다.
  */
 export function rankRow(rank, index, all, { series, leftName, change = null, onOpen }) {
-  const percent = all > 0 ? (rank.total / all) * 100 : 0;
   const content = [
     h('span', { class: 'row-text' },
       h('span', { class: 'pay-line' }, h('strong', {}, `${index + 1}. ${partName(rank)}`),
-        h('span', { class: 'pay-amount' }, `${formatMoney(rank.total)} · ${percent > 0 && percent < 1 ? '1% 미만' : `${Math.round(percent)}%`}`)),
+        h('span', { class: 'pay-amount' }, rankAmount(rank, all))),
       bar(rank.total, all, series),
       rank.left > 0 ? h('span', { class: 'row-note' }, `${leftName} ${formatMoney(rank.left)} 포함`) : null,
       change ? h('span', { class: 'row-note' }, change) : null)];
@@ -204,10 +209,11 @@ export function rankRow(rank, index, all, { series, leftName, change = null, onO
  * 금액이 큰 순서. 종류별과 분류별을 바꿔 보고, 누르면 onOpen(rank)를 부른다.
  * 연별에 견줄 기록이 모자라면 onFill로 가는 버튼을 둔다.
  * 월별과 연별 모두 그 해의 그래프와 같은 색을 쓰고, 묶는 방법을 바꾸면 onMode를 불러 위의 막대도 바꾼다.
- * view는 { by, all }이고 화면을 다시 그려도 남는다.
+ * view는 { by, all }이고 화면을 다시 그려도 남는다. folds는 createFoldState의 결과이고, 접혀 있으면 가장 큰 것 하나만 요약으로 쓴다.
  */
-export function rankSection(data, period, today, view, { onOpen, onFill, onMode = () => {} }) {
-  const element = h('section', { class: 'group', 'aria-label': '금액이 큰 순서' });
+export function rankSection(folds, data, period, today, view, { onOpen, onFill, onMode = () => {} }) {
+  const element = h('div');
+  const line = h('span');
   const isYear = period.length === 4;
   const leftName = !isYear && period < today.slice(0, 7) ? '미납' : (isYear ? '납부할 금액' : '납부 예정');
 
@@ -226,11 +232,11 @@ export function rankSection(data, period, today, view, { onOpen, onFill, onMode 
       element.querySelector('.rank-modes [aria-pressed="true"]').focus();
     }, { 'aria-pressed': String(view.by === by) });
 
+    if (ranks.length > 0) line.textContent = `1위 ${partName(ranks[0])} ${rankAmount(ranks[0], all)}`;
     element.replaceChildren(
-      h('h2', { class: 'section-title' }, '금액이 큰 순서'),
       h('div', { class: 'choices rank-modes', role: 'group', 'aria-label': '묶는 방법' }, pick('kind', '종류별'), pick('category', '분류별')),
       // 숨긴 납부는 어느 분류인지 알리지 않으므로 열 곳이 없다.
-      h('div', { class: 'sheet' }, shown.map((rank, index) => rankRow(rank, index, all, {
+      h('div', { class: 'fold-box' }, shown.map((rank, index) => rankRow(rank, index, all, {
         series: slots.get(rank.key), leftName, change: rankChange(rank.change, before), onOpen: rank.hidden ? null : () => onOpen(rank),
       }))),
       ...(ranks.length > RANK_SHORT ? [button(view.all ? '5개만 보기' : `모두 보기 (${ranks.length}개)`, () => {
@@ -242,7 +248,7 @@ export function rankSection(data, period, today, view, { onOpen, onFill, onMode 
     return ranks.length > 0;
   }
 
-  return draw() ? element : null;
+  return draw() ? foldGroup(folds, isYear ? 'year-rank' : 'month-rank', { picture: 'list', tone: 'payment', title: '금액이 큰 순서', line }, element) : null;
 }
 
 /**
@@ -268,18 +274,21 @@ export const withYear = (entries, year) => (entries.some((entry) => entry.year =
 
 /**
  * 해마다의 목록. entries는 가까운 해부터이고, 처음에는 보는 해(year)를 넣어 이어진 셋만 보여준다. rowOf(entry)는 해 하나의 줄이다.
- * view는 { all }이고 화면을 다시 그려도 남는다. draw는 줄을 다시 그린다.
+ * view는 { all }이고 화면을 다시 그려도 남는다. draw는 줄을 다시 그린다. 접혀 있으면 보는 해와 그 앞 해의 금액만 쓴다.
  */
-export function yearSection(entries, year, view, rowOf) {
-  const element = h('section', { class: 'group', 'aria-label': '해마다' });
+export function yearSection(folds, tone, entries, year, view, rowOf) {
+  const list = h('div');
+  const at = entries.findIndex((entry) => entry.year === year);
+  const line = entries.slice(at, at + 2).flatMap((entry) => [h('span', { class: 'keep fold-year' }, `${Number(entry.year)}년 ${entry.paid > 0 ? formatMoney(entry.paid) : '기록 없음'}`), ' ']);
+  const element = foldGroup(folds, 'years', { picture: 'calendar', tone, title: '해마다', line }, list);
   function draw() {
-    const start = Math.max(0, Math.min(entries.findIndex((entry) => entry.year === year), entries.length - YEARS_SHORT));
+    const start = Math.max(0, Math.min(at, entries.length - YEARS_SHORT));
     const shown = view.all ? entries : entries.slice(start, start + YEARS_SHORT);
-    element.replaceChildren(h('h2', { class: 'section-title' }, '해마다'), h('div', { class: 'sheet' }, shown.map(rowOf)),
+    list.replaceChildren(h('div', { class: 'fold-box' }, shown.map(rowOf)),
       ...(entries.length > YEARS_SHORT ? [button(view.all ? `${YEARS_SHORT}개만 보기` : `모두 보기 (${entries.length}개)`, () => {
         view.all = !view.all;
         draw();
-        element.querySelector('.rank-more').focus();
+        list.querySelector('.rank-more').focus();
       }, { class: 'rank-more' })] : []));
   }
   draw();
@@ -303,14 +312,13 @@ export function monthList(state, months, { tone, leftName, rowsOf, onOpen }) {
   const filled = months.filter(({ paid, left }) => paid + left > 0).reverse();
   if (filled.length === 0) return null;
   const most = Math.max(...filled.map(({ paid, left }) => paid + left));
-  return h('div', { class: 'group sheet' }, state.fold('months',
-    [iconBadge('calendar', tone), foldText('달마다', foldLine(`기록이 있는 ${filled.length}개월의 금액`))],
+  return foldGroup(state, 'months', { picture: 'calendar', tone, title: '달마다', line: `기록이 있는 ${filled.length}개월의 금액` },
     h('div', { class: 'fold-box' }, filled.map((month) => button([
       h('span', { class: 'row-text' },
         h('span', { class: 'pay-line' }, h('strong', {}, `${Number(month.month.slice(5))}월`), h('strong', { class: 'pay-amount' }, formatMoney(month.paid))),
         stackBar(rowsOf(month), most),
         month.left > 0 ? h('span', { class: 'row-note' }, `${leftName} ${formatMoney(month.left)}`) : null),
-      icon('next', 'row-mark')], () => onOpen(month.month), { class: 'row' }))), { level: 'h2' }));
+      icon('next', 'row-mark')], () => onOpen(month.month), { class: 'row' }))));
 }
 
 /** 누르면 낸 것을 하나씩 펼치는 줄. 화면을 다시 그려도 펼친 것이 남도록 화면마다 한 번 만든다. */

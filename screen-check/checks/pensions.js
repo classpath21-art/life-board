@@ -84,7 +84,13 @@ export default async function check(open) {
 
   await app.menu('연금');
   await app.has('이번 달 받은 연금');
-  await app.has('연금마다');
+  const fold = (name) => page.locator('main .fold-group h2 button', { hasText: name });
+  // 확인할 입금이 있으면 펼쳐져 있고, 연금마다는 접혀 있다.
+  assert.equal(await fold(/^입금/).getAttribute('aria-expanded'), 'true');
+  assert.equal(await fold('연금마다').getAttribute('aria-expanded'), 'false');
+  await app.has('2개 · 입금 예정 311,000원', fold('연금마다'));
+  await app.look('6-folded');
+  await fold('연금마다').click();
   await app.look('6-month');
   await app.settle();
   await button(/^늦은 연금/).click();
@@ -103,6 +109,10 @@ export default async function check(open) {
   await app.toasted('입금 완료로 기록했습니다');
   await button('연별').click();
   await app.has('올해 받은 연금');
+  await app.has('2026년 2,290,000원 2025년 360,000원', fold('해마다'));
+  await app.look('7-folded');
+  await fold('해마다').click();
+  await fold('연금마다').click();
   await app.has('2,290,000원');
   await app.has('2025년 1~11월');
   await app.has('속이 빈 막대는 입금 예정');
@@ -111,7 +121,7 @@ export default async function check(open) {
   const colorOf = (area) => page.locator(`${area} .series-name`, { hasText: '늦은 연금' }).getAttribute('class');
   assert.equal(await colorOf('.pay-chart-detail'), await colorOf('.pension-line'));
   await app.look('7-year');
-  // 해마다는 관리 버튼 위에 있고, 처음에는 세 해만 보여준다.
+  // 접는 묶음은 모두 관리 버튼 위에 있고, 처음에는 세 해만 보여준다.
   const years = page.locator('section[aria-label="해마다"]');
   assert.ok((await years.boundingBox()).y < (await button('연금 관리').boundingBox()).y);
   assert.equal(await colorOf('.pay-chart-detail'), 'series-name series-1');

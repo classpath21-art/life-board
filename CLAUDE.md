@@ -48,6 +48,7 @@ node screen-check/run.js
 - `js/rules/lists.js` 일정 상태, 현황판 묶음, 일정 목록 고르기와 순서
 - `js/rules/flow.js` 일정의 흐름 화면의 줄 묶기, 날짜 범위와 가로 위치
 - `js/rules/theme.js` 화면 밝기 고르기와 시간에 따른 밝기
+- `js/rules/letters.js` 고를 수 있는 글자체와 글자 크기
 - `js/rules/lock.js` 앱 잠금의 숫자 검사, 다시 잠글 때, 틀렸을 때 기다리는 시간
 - `js/rules/foods.js` 음식 자료 읽기, 이름으로 찾기, 고른 양의 칼로리·탄수화물·당류, 하루 기준, 자료의 출처와 원문 주소
 - `js/data/foods.js` 음식 자료. 손으로 고치지 않고 `tools/foods.js`로 만든다(방법은 그 파일의 맨 위에 있다). 500KB를 넘지 않는다.
@@ -55,10 +56,11 @@ node screen-check/run.js
 - `js/rules/backup.js` 백업 파일 검사, 백업 안내 기준
 - `js/storage/store.js` 저장, 읽기, 복구. 저장 방식을 아는 유일한 파일
 - `js/app.js` 화면 전환, 동작 연결, 오른쪽 아래의 등록 버튼
-- `js/ui/` 화면. `board` 현황판, `totals` 현황판의 지출과 연금 현황, `flow` 일정의 흐름(SVG 그래프), `list` 일정의 목록, `schedule-tabs` 두 화면의 제목과 바꾸는 버튼, `icon` 모든 아이콘, `heading` 화면의 제목과 그 앞의 그림, 메뉴 다섯 화면의 오늘 날짜, 앱 아이콘, 앞 화면으로 나가기, `kind` 종류별 색과 아이콘, 했는지 묻는 버튼과 상태 글자, `fold` 누르면 펼치고 접는 묶음, `theme` 화면 밝기 적용과 고르기, `form` 등록·수정, `backup-folder` 고른 폴더에 백업 저장, `bill-paste` 고지서 글자로 채우기, `voice-entry` 말로 등록, `listen` 말로 등록의 구글 음성 인식(목소리를 밖으로 보내는 유일한 파일), `voice-setting` 음성 인식 방법 고르기, `read-aloud` 약 설명 읽어 주기의 버튼과 설정, `speak` 글을 소리로 읽기(음성 기능에 글을 넘기는 유일한 파일), `lock` 잠긴 화면과 숫자를 잊었을 때, `lock-setting` 앱 잠금 설정, `lock-keys` 숫자·복구 번호·지문 만들기와 확인, `pin-pad` 숫자 누르는 칸, `secret` 숫자를 되돌릴 수 없는 값으로 바꾸기, `fingerprint` 지문 확인(패스키를 다루는 유일한 파일), `calories` 칼로리·당 찾기, `unsaved` 저장하지 않은 내용이 있는지 알아보기, `update` 새 버전 알림과 새로 열기, `version` 버전 화면, `row` 그림과 제목이 있는 한 줄 버튼, 다른 화면으로 가는 버튼, 줄 안의 `수정 ›`, `guide` 버튼 모양의 뜻(버튼의 모양이나 색의 뜻을 바꾸면 설명도 고친다), `help` 사용 방법(기능을 바꾸면 답도 고친다), `settings` 전체 화면(도구, 관리, 설정의 목록), `settings-pages` 화면 밝기·말로 등록·읽어 주기·백업과 복원·알아 두세요 화면, `story` 하루챙김 이야기(아이콘을 바꾸면 글도 고친다), `dialogs` 창의 틀과 확인 창, 납부 창, `finish` 방문 완료와 복용 완료 창, `period` 약 처방 기간 입력, `catalog`·`entry-form` 병원·약·납부 대상 관리의 공통 틀, `payees`·`payee-form` 납부 대상과 종류 관리, `past-payments` 지난 납부 넣기와 지난 입금 넣기, `payments` 월별·연별 지출, `paystats` 지출 그래프와 금액이 큰 순서, `pay-category` 분류 하나의 12개월, `pay-compare` 달과 해의 비교, `pay-trend` 종류 하나의 12개월, `pensions` 연금 화면과 연금 관리, `pension-form` 연금 기본 정보 입력, `deposit` 입금 확인 창, 연금 고르는 창과 현황판의 입금 카드, `clinics`·`clinic-form` 병원 관리, `medicines`·`medicine-form` 약 관리, `doses` 오늘 복용과 복용 기록, `look` 약 모양과 색의 그림과 고르기, `photo` 약 사진 줄이기·그리기·고르기, `dose-times` 복용 시간과 먹는 때 고르기, `schedule` 먹는 간격 고르기
+- `js/ui/` 화면. `board` 현황판, `totals` 현황판의 지출과 연금 현황, `flow` 일정의 흐름(SVG 그래프), `list` 일정의 목록, `schedule-tabs` 두 화면의 제목과 바꾸는 버튼, `icon` 모든 아이콘, `heading` 화면의 제목과 그 앞의 그림, 메뉴 다섯 화면의 오늘 날짜, 앱 아이콘, 앞 화면으로 나가기, `kind` 종류별 색과 아이콘, 했는지 묻는 버튼과 상태 글자, `fold` 누르면 펼치고 접는 묶음, `theme` 화면 밝기 적용과 고르기, `letters` 글자체와 크기의 적용과 고르기, 글꼴 받기, `form` 등록·수정, `backup-folder` 고른 폴더에 백업 저장, `bill-paste` 고지서 글자로 채우기, `voice-entry` 말로 등록, `listen` 말로 등록의 구글 음성 인식(목소리를 밖으로 보내는 유일한 파일), `voice-setting` 음성 인식 방법 고르기, `read-aloud` 약 설명 읽어 주기의 버튼과 설정, `speak` 글을 소리로 읽기(음성 기능에 글을 넘기는 유일한 파일), `lock` 잠긴 화면과 숫자를 잊었을 때, `lock-setting` 앱 잠금 설정, `lock-keys` 숫자·복구 번호·지문 만들기와 확인, `pin-pad` 숫자 누르는 칸, `secret` 숫자를 되돌릴 수 없는 값으로 바꾸기, `fingerprint` 지문 확인(패스키를 다루는 유일한 파일), `calories` 칼로리·당 찾기, `unsaved` 저장하지 않은 내용이 있는지 알아보기, `update` 새 버전 알림과 새로 열기, `version` 버전 화면, `row` 그림과 제목이 있는 한 줄 버튼, 다른 화면으로 가는 버튼, 줄 안의 `수정 ›`, `guide` 버튼 모양의 뜻(버튼의 모양이나 색의 뜻을 바꾸면 설명도 고친다), `help` 사용 방법(기능을 바꾸면 답도 고친다), `settings` 전체 화면(도구, 관리, 설정의 목록), `settings-pages` 화면 밝기·글자체와 크기·말로 등록·읽어 주기·백업과 복원·알아 두세요 화면, `story` 하루챙김 이야기(아이콘을 바꾸면 글도 고친다), `dialogs` 창의 틀과 확인 창, 납부 창, `finish` 방문 완료와 복용 완료 창, `period` 약 처방 기간 입력, `catalog`·`entry-form` 병원·약·납부 대상 관리의 공통 틀, `payees`·`payee-form` 납부 대상과 종류 관리, `past-payments` 지난 납부 넣기와 지난 입금 넣기, `payments` 월별·연별 지출, `paystats` 지출 그래프와 금액이 큰 순서, `pay-category` 분류 하나의 12개월, `pay-compare` 달과 해의 비교, `pay-trend` 종류 하나의 12개월, `pensions` 연금 화면과 연금 관리, `pension-form` 연금 기본 정보 입력, `deposit` 입금 확인 창, 연금 고르는 창과 현황판의 입금 카드, `clinics`·`clinic-form` 병원 관리, `medicines`·`medicine-form` 약 관리, `doses` 오늘 복용과 복용 기록, `look` 약 모양과 색의 그림과 고르기, `photo` 약 사진 줄이기·그리기·고르기, `dose-times` 복용 시간과 먹는 때 고르기, `schedule` 먹는 간격 고르기
 - `index.html`, `css/style.css`
+- `fonts/` 고른 사람만 받는 글꼴. 손으로 고치지 않고 `tools/fonts.py`로 만든다. 내용을 바꾸면 파일 이름의 번호도 바꾼다. 모두 1MB를 넘지 않는다. 고친 글꼴에는 원래 이름을 쓰지 않는다(라이선스).
 - `manifest.webmanifest`, `icons/` 홈 화면 추가. PNG는 `icon.svg`를 그대로 옮긴 것이다. 그림을 바꾸면 PNG의 파일 이름도 바꾼다. 크롬은 주소가 같으면 이미 설치한 앱의 아이콘을 바꾸지 않는다.
-- `sw.js` 오프라인 실행. 앱 파일을 더하거나 지우면 `FILES` 목록도 고친다(시험이 확인한다).
+- `sw.js` 오프라인 실행. 앱 파일을 더하거나 지우면 `FILES` 목록도 고친다(시험이 확인한다). 글꼴은 `FONTS`에 적는다.
 - `test/` 규칙과 저장의 자동 시험
 - `screen-check/` 화면 시험. `run.js` 실행, `app.js` 앱을 여는 도우미, `layout.js` 글자·버튼 크기와 대비 검사, `data.js` 가짜 데이터, `checks/` 화면별 시험. 바꾼 화면은 `--shots`로 그림을 남겨 눈으로도 본다.
 
@@ -70,6 +72,7 @@ node screen-check/run.js
 - 날짜는 `YYYY-MM-DD` 문자열로 다루고 `js/rules/dates.js`로만 계산한다. `toISOString`을 쓰지 않는다.
 - `index.html`의 콘텐츠 보안 정책을 풀지 않는다. 서비스 워커는 이 앱의 경로와 `lifeboard-app-` 캐시만 다룬다.
 - 사용자가 쓴 글자는 텍스트로만 넣는다. `innerHTML`을 쓰지 않고 `js/ui/dom.js`의 `h`로 만든다.
+- 글자 크기와 간격은 `rem`으로 적는다. 글자를 130%로 키워도 겹치지 않아야 한다.
 - 글자 16px 이상, 버튼 높이 48px 이상, 360px에서 가로 스크롤 없음을 지킨다. 상태는 색과 글자로 함께 표시한다.
 - 진단, 약 용량 조언, 실제 결제, 캘린더 연동, 알림, 식사 관리는 만들지 않는다. 음식은 칼로리, 탄수화물, 당류와 공식 하루 기준 찾아보기만 허용하고 식사 기록, 개인 목표, 평가, 식단 조언은 만들지 않는다. 음식 정보에는 출처를 함께 적는다.
 - 저장 형식을 바꾸면 `SCHEMA_VERSION`을 올리고 `upgradeData`에 변환을 더한다. 예전 데이터와 백업 파일을 계속 읽을 수 있어야 한다.

@@ -2,7 +2,7 @@
 
 import { CURRENT, VERSIONS } from '../data/versions.js';
 import { button, h } from './dom.js';
-import { foldDetails } from './fold.js';
+import { createFoldState, foldDetails, foldGroup } from './fold.js';
 import { formatDay, formatLongDay } from './format.js';
 import { appIcon } from './heading.js';
 import { page } from './settings-pages.js';
@@ -42,8 +42,8 @@ export function createVersionPage({ actions }) {
         h('p', { class: 'version-number' }, `버전 ${CURRENT.number}`),
         h('p', { class: 'hint' }, `${formatLongDay(CURRENT.date)}에 고침`),
         status, check, reopen)),
-      h('section', {}, h('h2', { class: 'section-title' }, '바뀐 내용'),
-        h('div', { class: 'sheet help' }, VERSIONS.map(({ number, date, text }) => foldDetails(`버전 ${number} · ${formatDay(date)}`, h('p', {}, text))))),
+      foldGroup(createFoldState(), 'versions', { picture: 'list', tone: 'visit', title: '바뀐 내용', line: `최근 ${VERSIONS.length}개 버전` },
+        h('div', { class: 'fold-box help' }, VERSIONS.map(({ number, date, text }) => foldDetails(`버전 ${number} · ${formatDay(date)}`, h('p', {}, text))))),
       h('p', { class: 'hint copyright' }, '© 2026 ', appIcon(), ' 하루챙김 ', h('span', { lang: 'en' }, 'Life Board'))),
     // 앞서 확인한 결과는 오래된 것일 수 있어 다시 들어오면 지운다. 확인하는 중이면 그대로 둔다.
     refresh() {
