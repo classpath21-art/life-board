@@ -74,6 +74,12 @@ export default async function check(open) {
   assert.match(await totals.innerText(), /이번 달 지출 47,000원\s+이번 달 받은 연금 112,000원/);
   await totals.click();
   assert.deepEqual(await totalsApp.page.locator('.totals-title').allInnerTexts(), ['이번 달', '다음 달', '올해']);
+  // 예정 금액만 이름과 같은 회색이고, 완료와 합계는 기본 글자색이다.
+  const textColorOf = (locator) => locator.evaluate((element) => getComputedStyle(element).color);
+  const gray = await textColorOf(totalsApp.page.locator('.totals-label').first());
+  for (const [name, isGray] of [['이번 달 지출 완료', false], ['이번 달 지출 예정', true], ['이번 달 연금 예정', true], ['이번 달 지출 합계', false], ['다음 달 지출 예정', true], ['다음 달 연금 예정', true], ['올해 연금 완료', false]]) {
+    assert.equal(await textColorOf(totalsApp.button(new RegExp(`^${name} `))) === gray, isGray, name);
+  }
   await totalsApp.page.locator('.totals').last().scrollIntoViewIfNeeded();
   await totalsApp.look('5-totals');
   for (const [name, amount, title, mode, shown] of [
