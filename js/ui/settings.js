@@ -3,7 +3,7 @@
 import { todayLocal } from '../rules/dates.js';
 import { button, h } from './dom.js';
 import { formatShortDate } from './format.js';
-import { pageHead } from './heading.js';
+import { menuHead } from './heading.js';
 import { iconBadge } from './icon.js';
 import { lockLabel } from './lock-setting.js';
 import { storageProblem } from './problem.js';
@@ -19,7 +19,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadDirectVoic
   const [clinicNote, medicineNote, payeeNote, pensionNote, themeNote, voiceNote, backupNote, lockNote] = Array.from({ length: 8 }, () => h('span'));
 
   const element = h('div', { class: 'narrow' },
-    pageHead('list', '전체'),
+    menuHead('list', '전체'),
     h('div', { class: 'settings' },
       status,
       h('div', { class: 'tools' },
