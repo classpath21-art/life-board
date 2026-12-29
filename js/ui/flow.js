@@ -28,13 +28,16 @@ function axis(range, today) {
     months.filter(([x]) => x <= 88).map(([x, date]) => svg('text', { x: percent(x), y: '42' }, `${Number(date.slice(5, 7))}월`))));
 }
 
+// 막대의 끝은 둥글다. 날짜 범위를 넘으면 둥근 끝을 그림 밖에 두어, 잘린 쪽은 각지게 보이고 더 이어진다는 것을 알 수 있다.
+const BEYOND = 10;
+
 function medicineChart(item, range, today) {
-  const start = flowPosition(range, item.startDate);
-  const end = flowPosition(range, item.dueDate, 1);
-  const now = Math.min(end, Math.max(start, flowPosition(range, today, 0.5)));
+  const start = item.startDate < range.start ? -BEYOND : flowPosition(range, item.startDate);
+  const end = item.dueDate > range.end ? 100 + BEYOND : flowPosition(range, item.dueDate, 1);
+  const now = item.dueDate < today ? end : flowPosition(range, today, 0.5);
   const bar = (from, to, className) => svg('rect',
-    { x: percent(from), width: percent(to - from), y: '3', height: '14', class: className });
-  return [bar(start, end, 'flow-bar'), bar(start, now, 'flow-bar-past')];
+    { x: percent(from), width: percent(to - from), y: '3', height: '14', rx: '7', class: className });
+  return svg('svg', { class: 'flow-clip' }, bar(start, end, 'flow-bar'), now > start ? bar(start, now, 'flow-bar-past') : null);
 }
 
 function pointChart(row, range, today) {
@@ -54,7 +57,8 @@ function pointChart(row, range, today) {
 // 줄 전체가 수정 버튼이다. 그림은 화면 읽기에서 빼고 글자만 읽게 한다.
 function flowRow(title, target, texts, chart, data, today, actions) {
   return h('li', {}, h('button', { type: 'button', class: 'flow-row', onclick: () => actions.edit(target.id) },
-    h('span', { class: 'card-meta' }, h('span', { class: 'flow-title' }, title), statusTag(target, data, today), rowAction('수정')),
+    h('span', { class: 'flow-head' },
+      h('span', { class: 'card-meta' }, h('span', { class: 'flow-title' }, title), statusTag(target, data, today)), rowAction('수정')),
     svg('svg', { class: 'flow-chart', 'aria-hidden': 'true' }, chart),
     texts.map((text) => h('span', { class: 'flow-text' }, h('span', {}, text)))));
 }
@@ -97,7 +101,7 @@ export function createFlow({ load, actions }) {
     const { medicines, visits, payments, range } = buildFlow(result.data, today);
     const sections = [
       ['visit', '병원 방문', '●는 다녀온 방문, ○는 예정, 빨간 ○는 날짜가 지난 방문입니다.', visits.map((row) => pointRow(row, result.data, range, today, actions))],
-      ['medicine', '복용 중인 약', '진한 막대는 지난 기간, 연한 막대는 남은 기간입니다.', medicines.map((item) => medicineRow(item, result.data, range, today, actions))],
+      ['medicine', '복용 중인 약', '초록 막대는 지난 기간, 회색 막대는 남은 기간입니다.', medicines.map((item) => medicineRow(item, result.data, range, today, actions))],
       ['payment', '납부', '●는 납부함, ○는 예정, 빨간 ○는 날짜가 지난 납부입니다.', payments.map((row) => pointRow(row, result.data, range, today, actions))],
     ].filter(([, , , rows]) => rows.length > 0);
     if (sections.length === 0) {
