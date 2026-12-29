@@ -11,6 +11,7 @@ export const BACKUP_KEY = 'lifeboard:backup';
 export const LAST_BACKUP_KEY = 'lifeboard:last-backup';
 export const THEME_KEY = 'lifeboard:theme';
 export const DIRECT_VOICE_KEY = 'lifeboard:direct-voice';
+export const READ_ALOUD_KEY = 'lifeboard:read-aloud';
 export const LOCK_KEY = 'lifeboard:lock';
 
 // localStorage는 접근만 해도 오류가 날 수 있어 실제로 쓸 때 접근한다.
@@ -129,11 +130,11 @@ export function createStore(backend = browserBackend) {
     }
   }
 
-  /** 직전 저장본과 마지막 백업일까지 모두 지운다. 손상된 데이터도 지운다. 구글 음성 인식의 동의와 앱 잠금도 지우고 화면 밝기는 남긴다. */
+  /** 직전 저장본과 마지막 백업일까지 모두 지운다. 손상된 데이터도 지운다. 구글 음성 인식과 읽어 주기의 동의, 앱 잠금도 지우고 화면 밝기는 남긴다. */
   function clearAll() {
     try {
       // 중간에 실패해도 지금 저장본이 남도록 뒤에 지운다. 내용이 남은 채로 잠금만 풀리지 않게 잠금은 맨 끝이다.
-      for (const key of [DIRECT_VOICE_KEY, LAST_BACKUP_KEY, BACKUP_KEY, DATA_KEY, LOCK_KEY]) backend.removeItem(key);
+      for (const key of [DIRECT_VOICE_KEY, READ_ALOUD_KEY, LAST_BACKUP_KEY, BACKUP_KEY, DATA_KEY, LOCK_KEY]) backend.removeItem(key);
       return { ok: true };
     } catch {
       return failure('write-failed', '데이터를 모두 지우지 못했습니다. 다시 시도해 주세요.');
@@ -199,6 +200,25 @@ export function createStore(backend = browserBackend) {
     }
   }
 
+  /** 약 설명 읽어 주기에 동의했는지. 없거나 읽을 수 없으면 동의하지 않은 것이다. */
+  function loadReadAloud() {
+    try {
+      return backend.getItem(READ_ALOUD_KEY) === 'on';
+    } catch {
+      return false;
+    }
+  }
+
+  function saveReadAloud(isOn) {
+    try {
+      if (isOn) backend.setItem(READ_ALOUD_KEY, 'on');
+      else backend.removeItem(READ_ALOUD_KEY);
+      return { ok: true };
+    } catch {
+      return failure('write-failed', '읽어 주기 설정을 저장하지 못했습니다.');
+    }
+  }
+
   /** 앱 잠금 설정. 꺼져 있으면 null이다. 잘못된 값이면 열 방법이 없어지므로 꺼진 것으로 본다. */
   function loadLock() {
     try {
@@ -221,7 +241,7 @@ export function createStore(backend = browserBackend) {
     }
   }
 
-  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadDirectVoice, saveDirectVoice, loadLock, saveLock };
+  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadDirectVoice, saveDirectVoice, loadReadAloud, saveReadAloud, loadLock, saveLock };
 }
 
 /**

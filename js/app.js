@@ -27,7 +27,7 @@ import { createClinicList } from './ui/clinics.js';
 import { askDeposit, askPension } from './ui/deposit.js';
 import {
   askBackupFolder, askExisting, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisited, confirmBackup, confirmClear, confirmDelete,
-  confirmDeleteEntry, confirmDirectVoice, confirmLeave, confirmNewDraft, confirmRestore, showPhoto,
+  confirmDeleteEntry, confirmDirectVoice, confirmLeave, confirmNewDraft, confirmReadAloud, confirmRestore, showPhoto,
 } from './ui/dialogs.js';
 import { createDoseTimesScreen } from './ui/dose-times.js';
 import { createDoseHistory } from './ui/doses.js';
@@ -56,8 +56,9 @@ import { createPensionList, createPensions } from './ui/pensions.js';
 import { cancelListening } from './ui/listen.js';
 import { createSettings } from './ui/settings.js';
 import { createStoryPage } from './ui/story.js';
-import { createAboutPage, createBackupPage, createThemePage, createVoicePage } from './ui/settings-pages.js';
+import { createAboutPage, createBackupPage, createReadPage, createThemePage, createVoicePage } from './ui/settings-pages.js';
 import { applyTheme } from './ui/theme.js';
+import { stopSpeaking } from './ui/speak.js';
 import { showToast } from './ui/toast.js';
 import { formState, isChanged } from './ui/unsaved.js';
 
@@ -355,6 +356,18 @@ const actions = {
     if (isOn && !await confirmDirectVoice()) return null;
     return store.saveDirectVoice(isOn);
   },
+  /** 읽어 주기를 켤 때는 동의를 받는다. 그만두면 null을 돌려준다. */
+  async changeReadAloud(isOn) {
+    if (isOn && !await confirmReadAloud()) return null;
+    return store.saveReadAloud(isOn);
+  },
+  /** 읽어 주기를 눌렀을 때 읽어도 되는지. 동의한 적이 없으면 묻는다. */
+  async allowReading() {
+    if (store.loadReadAloud()) return true;
+    const result = await actions.changeReadAloud(true);
+    if (result?.ok === false) reportFailure(result);
+    return result?.ok === true;
+  },
   doses: () => navigate('doses', current === views.board ? 'board' : null),
   doseTimes: () => navigate('doseTimes'),
   undoComplete: cancelCompletion,
@@ -379,6 +392,7 @@ const actions = {
   settings: () => navigate('settings'),
   theme: () => navigate('theme'),
   voice: () => navigate('voice'),
+  reading: () => navigate('reading'),
   backup: () => navigate('backup'),
   about: () => navigate('about'),
   story: () => navigate('story'),
@@ -476,10 +490,10 @@ const actions = {
   },
 };
 
-const context = { load: store.load, loadLastBackup: store.loadLastBackup, getKeepState: keeper.state, getBackupFolder: () => backupFolder, loadTheme: store.loadTheme, loadDirectVoice: store.loadDirectVoice, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
+const context = { load: store.load, loadLastBackup: store.loadLastBackup, getKeepState: keeper.state, getBackupFolder: () => backupFolder, loadTheme: store.loadTheme, loadDirectVoice: store.loadDirectVoice, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
-  theme: createThemePage(context), voice: createVoicePage(context), backup: createBackupPage(context), about: createAboutPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
+  theme: createThemePage(context), voice: createVoicePage(context), reading: createReadPage(context), backup: createBackupPage(context), about: createAboutPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
   clinics: createClinicList(context), medicines: createMedicineList(context),
   payees: createPayeeList(context), payKinds: createPayKindList(context), payments: createPayments(context),
   pensions: createPensions(context), pensionList: createPensionList(context),
@@ -719,13 +733,14 @@ const ADD_BUTTON = {
 
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
-  theme: 'settings', voice: 'settings', backup: 'settings', about: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
+  theme: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', about: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };
 
 function show(name, id) {
-  cancelListening(); // 다른 화면으로 가면 마이크를 끈다.
+  cancelListening(); // 다른 화면으로 가면 마이크를 끄고 읽기를 멈춘다.
+  stopSpeaking();
   let view = views[name];
   if (name === 'add') {
     view = addForm ??= createAddForm();
@@ -836,6 +851,7 @@ const lock = createLock({
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     cancelListening();
+    stopSpeaking();
     lock.leave();
   } else {
     lock.back();

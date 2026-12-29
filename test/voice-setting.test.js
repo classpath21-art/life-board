@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { emptyData } from '../js/rules/items.js';
 import { serializeBackup } from '../js/rules/backup.js';
-import { DIRECT_VOICE_KEY, createStore } from '../js/storage/store.js';
+import { DIRECT_VOICE_KEY, READ_ALOUD_KEY, createStore } from '../js/storage/store.js';
 
 function memory() {
   const saved = new Map();
@@ -39,10 +39,24 @@ test('저장소를 쓸 수 없으면 꺼진 것으로 본다', () => {
   assert.equal(store.saveDirectVoice(true).error.code, 'write-failed');
 });
 
-test('밖으로 보내는 기능은 listen.js의 음성 인식뿐이다', () => {
+test('읽어 주기도 동의해야 켜지고, 데이터와 백업에 들어가지 않으며, 전체 삭제하면 꺼진다', () => {
+  const { saved, store } = memory();
+  assert.equal(store.loadReadAloud(), false);
+  saved.set(READ_ALOUD_KEY, 'true');
+  assert.equal(store.loadReadAloud(), false);
+  store.saveReadAloud(true);
+  assert.equal(store.loadReadAloud(), true);
+  store.save(emptyData());
+  assert.doesNotMatch(serializeBackup(store.load().data), /read-?aloud/i);
+  store.clearAll();
+  assert.equal(store.loadReadAloud(), false);
+});
+
+test('음성 기능은 listen.js와 speak.js만 쓰고, 그 밖에 밖으로 보내는 기능은 없다', () => {
   const root = new URL('../js/', import.meta.url);
   const files = readdirSync(root, { recursive: true }).filter((file) => file.endsWith('.js'));
   const using = (pattern) => files.filter((file) => pattern.test(readFileSync(new URL(file, root), 'utf8'))).map((file) => file.replaceAll('\\', '/'));
   assert.deepEqual(using(/SpeechRecognition/), ['ui/listen.js']);
+  assert.deepEqual(using(/globalThis\.speechSynthesis|SpeechSynthesisUtterance/), ['ui/speak.js']);
   assert.deepEqual(using(/\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|getUserMedia|RTCPeerConnection/), []);
 });
