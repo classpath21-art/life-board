@@ -87,6 +87,20 @@ export default async function check(open) {
   assert.equal(await app.title(), '관리비');
   await app.has('한 달 평균');
   await app.look('5-kind');
+  // 낸 금액 가운데 최고와 최저가 하나씩이고, 아직 안 낸 것에는 쓰지 않는다. 한눈에의 달과 같다.
+  await button(/^예시 관리비/).click();
+  const rows = page.locator('.pay-entries li');
+  const [high, low] = [rows.filter({ hasText: '최고' }), rows.filter({ hasText: '최저' })];
+  assert.deepEqual([await high.count(), await low.count()], [1, 1]);
+  assert.equal(await rows.filter({ hasText: '아직 안 냄' }).filter({ hasText: /최고|최저/ }).count(), 0);
+  const digits = async (locator) => (await locator.innerText()).split('월').pop().replace(/\D/g, '');
+  assert.equal(await digits(page.locator('.pay-facts p', { hasText: '가장 많은 달' })), (await high.locator('.pay-amount').innerText()).replace(/\D/g, ''));
+  assert.equal(await digits(page.locator('.pay-facts p', { hasText: '가장 적은 달' })), (await low.locator('.pay-amount').innerText()).replace(/\D/g, ''));
+  // 최고라고 써도 한 줄이다.
+  const plain = rows.filter({ hasNotText: /최고|최저|아직/ }).first();
+  assert.equal((await high.boundingBox()).height, (await plain.boundingBox()).height);
+  await high.scrollIntoViewIfNeeded();
+  await app.look('5-kind-open');
   await button('돌아가기').click();
   await button('분류별').click();
   await openRank('주거');

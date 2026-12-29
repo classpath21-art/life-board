@@ -255,6 +255,18 @@ const monthsBefore = (month, count) => monthOf(addMonths(`${month}-01`, -count) 
 const byPayee = (data, items) => groupBy(items, (item) => item.payeeId)
   .map(([payeeId, own]) => ({ payee: findEntry(data.payees, payeeId), total: total(own), items: own })).sort(byTotal);
 
+/**
+ * 납부 대상 하나의 목록에서 가장 많이 낸 것과 가장 적게 낸 것 { most, least }. items는 납부기한이 늦은 것부터다.
+ * 아직 내지 않은 것과 금액을 적지 않은 것은 뺀다. 세 번보다 적게 냈거나 금액이 모두 같으면 null이다. 같은 금액이 여럿이면 가까운 것을 고른다.
+ */
+export function paidExtremes(items) {
+  const paid = items.filter((item) => item.completedAt !== null && item.amount !== null);
+  if (paid.length < 3) return null;
+  const most = paid.reduce((best, item) => (item.amount > best.amount ? item : best));
+  const least = paid.reduce((best, item) => (item.amount < best.amount ? item : best));
+  return most.amount === least.amount ? null : { most, least };
+}
+
 // period가 달이면 그 달까지, 해면 그 해 12월까지(올해는 이번 달까지)의 열두 달.
 function lastMonths(period, today) {
   const thisMonth = monthOf(today);
@@ -267,7 +279,7 @@ function lastMonths(period, today) {
  * 종류 하나의 12개월. period가 달이면 그 달까지, 지난해나 뒤의 해면 그 해 12월까지, 올해면 이번 달까지다.
  * 낸 것과 아직 내지 않은 것을 함께 세고, 이름을 숨긴 납부와 건너뛴 납부는 세지 않는다.
  * { months: [{ month, paid, left, count, missing }], total, left, missing, average, averageMonths, most, least, yearChange, split, payees }
- * average, most, least는 기록이 있고 금액을 모두 적은 달로만 정하고, 그런 달이 둘보다 적으면 null이다.
+ * average는 기록이 있고 금액을 모두 적은 달로만 정한다. most와 least는 그 가운데 모두 낸 달로만 정한다. 그런 달이 둘보다 적으면 null이다.
  * yearChange는 기록이 있는 마지막 달을 지난해 같은 달과 견준 { month, before, state, change }이다. 앞으로 올 달이면 null이다.
  * split은 이 종류 하나만 몫으로 둔 splitMonths의 결과다.
  * payees는 [{ payee, total, items }]로 많이 낸 순서이고, items는 납부기한이 늦은 것부터다.
@@ -288,10 +300,11 @@ export function kindTrend(data, kindId, period, today) {
   const shown = own.filter((item) => window.includes(monthOf(item.dueDate))).sort(byLateDue);
 
   const known = months.filter(({ count, missing }) => count > 0 && missing === 0)
-    .map(({ month, paid, left }) => ({ month, amount: paid + left }));
+    .map(({ month, paid, left }) => ({ month, amount: paid + left, isDone: inMonth(month).every(isPaid) }));
+  const done = known.filter(({ isDone }) => isDone).map(({ month, amount }) => ({ month, amount }));
   const enough = known.length > 1;
   // 금액이 같은 달이 여럿이면 가까운 달을 고른다.
-  const pick = (isBetter) => (enough ? known.reduce((best, entry) => (isBetter(entry.amount, best.amount) ? entry : best)) : null);
+  const pick = (isBetter) => (done.length > 1 ? done.reduce((best, entry) => (isBetter(entry.amount, best.amount) ? entry : best)) : null);
 
   const recent = months.findLast(({ count }) => count > 0)?.month ?? null;
   let yearChange = null;

@@ -1,7 +1,7 @@
 // 지출 통계의 그림과 목록: 달마다 막대그래프, 금액이 큰 순서, 납부 대상마다 낸 것.
 
 import { previousPayment } from '../rules/payments.js';
-import { barParts, rankSpending, seriesOf } from '../rules/paystats.js';
+import { barParts, paidExtremes, rankSpending, seriesOf } from '../rules/paystats.js';
 import { button, h, svg } from './dom.js';
 import { createFoldState, foldLine, foldText } from './fold.js';
 import { CATEGORY_LABEL, formatAmount, formatDate, formatMoney, formatMonth } from './format.js';
@@ -316,24 +316,31 @@ export function monthList(state, months, { tone, leftName, rowsOf, onOpen }) {
 export function createFolds() {
   const { fold } = createFoldState();
 
-  // 이름과 합계를 보여주고, 누르면 낸 것을 하나씩 펼친다. entries는 [날짜 글, 금액 글]이다.
+  // 이름과 합계를 보여주고, 누르면 낸 것을 하나씩 펼친다. entries는 [날짜 글, 금액 글, 금액의 색]이다.
   const entryFold = (key, { name, total, note, hint = null, entries }) => fold(key,
     h('span', { class: 'row-text' },
       h('span', { class: 'pay-line' }, h('strong', {}, name), h('strong', { class: 'pay-amount' }, formatMoney(total))),
       h('span', { class: 'row-note' }, note)),
     [hint ? h('p', { class: 'hint' }, hint) : null,
-      h('ul', { class: 'pay-entries fold-box' }, entries.map(([date, amount]) => h('li', { class: 'pay-line' },
-        h('span', {}, date), h('strong', { class: 'pay-amount' }, amount))))]);
+      h('ul', { class: 'pay-entries fold-box' }, entries.map(([date, amount, tone = '']) => h('li', { class: 'pay-line' },
+        h('span', {}, date), h('strong', { class: `pay-amount ${tone}`.trim() }, amount))))]);
 
   function payeeFold({ payee, total, items }, data, today) {
     const latest = items.find((item) => item.completedAt !== null);
+    // 이름을 숨긴 납부는 여러 대상이 섞여 있어 견주지 않는다.
+    const extremes = payee ? paidExtremes(items) : null;
+    const amountOf = (item) => {
+      if (item === extremes?.most) return [`최고 ${formatAmount(item, payee)}`, 'change-more'];
+      if (item === extremes?.least) return [`최저 ${formatAmount(item, payee)}`, 'change-less'];
+      return [formatAmount(item, payee)];
+    };
     const unpaid = items.filter((item) => item.completedAt === null).length;
     return entryFold(payee?.id ?? 'hidden', {
       name: payee?.name ?? '납부 (이름 숨김)',
       total,
       note: [payee?.organization, unpaid > 0 ? `${items.length}번 (아직 안 낸 것 ${unpaid}번)` : `${items.length}번`].filter(Boolean).join(' · '),
       hint: payee && latest ? changeText(data.items, latest) : null,
-      entries: items.map((item) => [`기한 ${formatDate(item.dueDate, today)}${item.completedAt === null ? ' · 아직 안 냄' : ''}`, formatAmount(item, payee)]),
+      entries: items.map((item) => [`기한 ${formatDate(item.dueDate, today)}${item.completedAt === null ? ' · 아직 안 냄' : ''}`, ...amountOf(item)]),
     });
   }
 

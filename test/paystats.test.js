@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createItem, emptyData, validateData } from '../js/rules/items.js';
-import { barParts, categoryTrend, kindTrend, monthCompare, paidBySeries, rankSpending, seriesOf, yearCompare, yearPayments, yearSplit, yearTotals } from '../js/rules/paystats.js';
+import { barParts, categoryTrend, kindTrend, monthCompare, paidBySeries, paidExtremes, rankSpending, seriesOf, yearCompare, yearPayments, yearSplit, yearTotals } from '../js/rules/paystats.js';
 import { parseForm } from '../js/rules/form.js';
 import { groupDigits } from '../js/ui/format.js';
 
@@ -129,7 +129,8 @@ test('종류 하나의 12개월을 지난해 같은 달과 견준다', () => {
     { month: '2027-01', paid: 0, left: 0, count: 1, missing: 1 }, { month: '2027-02', paid: 0, left: 80, count: 1, missing: 0 },
   ]);
   assert.deepEqual([now.total, now.left, now.missing, now.average, now.averageMonths], [120, 80, 1, 40, 3]);
-  assert.deepEqual([now.most, now.least], [{ month: '2027-02', amount: 80 }, { month: '2026-03', amount: 10 }]);
+  // 아직 내지 않은 2월의 80원은 가장 많은 달로 고르지 않는다.
+  assert.deepEqual([now.most, now.least], [{ month: '2026-12', amount: 30 }, { month: '2026-03', amount: 10 }]);
   assert.deepEqual(now.yearChange, { month: '2027-02', before: '2026-02', state: 'more', change: 20 });
   assert.deepEqual(now.payees.map(({ payee: { id }, total, items: own }) => [id, total, own.map((item) => item.id)]), [['a', 90, ['4', '5', '2']], ['b', 30, ['3']]]);
   // 올해는 이번 달까지, 지난해는 12월까지다.
@@ -137,6 +138,18 @@ test('종류 하나의 12개월을 지난해 같은 달과 견준다', () => {
   const last = trend('2026');
   assert.deepEqual([last.months[0].month, last.months[11].month, last.yearChange.month, last.yearChange.state], ['2026-01', '2026-12', '2026-12', 'none']);
   assert.equal(trend('2027-03').yearChange, null);
+});
+
+test('낸 것 가운데 가장 많은 것과 적은 것을 고른다', () => {
+  const ids = (items) => { const found = paidExtremes(items); return found && [found.most.id, found.least.id]; };
+  const items = [
+    pay('7', 'a', '2027-07-31', 999, { completedAt: null }), pay('6', 'a', '2027-06-30', null), pay('5', 'a', '2027-05-31', 50), pay('4', 'a', '2027-04-30', 10),
+    pay('3', 'a', '2027-03-31', 50), pay('2', 'a', '2027-02-28', 10), pay('1', 'a', '2027-01-31', 30),
+  ];
+  assert.deepEqual(ids(items), ['5', '4'], '내지 않은 것과 금액이 없는 것은 빼고, 같으면 가까운 것');
+  assert.equal(ids(items.slice(0, 4)), null, '낸 것이 두 번뿐이다');
+  assert.equal(ids(['1', '2', '3'].map((id) => pay(id, 'a', '2027-01-31', 20))), null, '모두 같다');
+  assert.equal(ids([]), null);
 });
 
 test('종류 하나의 기록이 적거나 막혔으면 평균과 비교를 만들지 않는다', () => {
