@@ -17,6 +17,8 @@ export default async function check(open) {
   await app.menu('지출');
   await app.has('지출 금액 47,000원');
   await app.has('납부 예정');
+  // 매번 다른 금액은 아직 내지 않았으면 약을 붙인다.
+  await app.has('예시 관리비 약 264,000원');
   // 순위의 줄마다 지난달과 견준 차이를 쓴다. 이번 달 가스비는 없어 순위에 나오지 않는다.
   await app.has('▲ 7,000원', ranks);
   await app.hasNot('가스비', ranks);

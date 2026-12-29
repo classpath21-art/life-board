@@ -114,10 +114,10 @@ export function formatMoney(amount) {
   return `${amount.toLocaleString('ko-KR')}원`;
 }
 
-/** 납부의 금액. 매번 다른 대상의 아직 내지 않은 금액은 예상이라고 알린다. */
+/** 납부의 금액. 매번 다른 대상의 아직 내지 않은 금액은 달라질 수 있어 약이라고 쓴다. */
 export function formatAmount(item, payee) {
   if (item.amount === null) return '금액 미입력';
-  return `${payee?.varies && item.completedAt === null ? '예상 ' : ''}${formatMoney(item.amount)}`;
+  return `${payee?.varies && item.completedAt === null ? '약 ' : ''}${formatMoney(item.amount)}`;
 }
 
 export function formatTime(time) {

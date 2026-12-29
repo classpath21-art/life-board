@@ -27,7 +27,7 @@ export function totalsFold(createFold, data, today, actions) {
       rows.flatMap(([label, ...amounts]) => [
         h('span', { class: 'totals-label' }, label),
         ...amounts.slice(0, hasPension ? 2 : 1).map((amount, index) => button(formatMoney(amount), () => actions.openTotals(index === 0 ? 'payments' : 'pensions', open),
-          { 'aria-label': `${title} ${index === 0 ? '지출' : '연금'} ${label} ${formatMoney(amount)} 자세히 보기` })),
+          { class: label === '예정' ? 'totals-planned' : '', 'aria-label': `${title} ${index === 0 ? '지출' : '연금'} ${label} ${formatMoney(amount)} 자세히 보기` })),
       ])),
     ...notes.filter(Boolean).map((note) => h('p', { class: 'hint fold-more' }, note)),
   ];

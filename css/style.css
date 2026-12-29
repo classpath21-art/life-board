@@ -732,3 +732,5 @@ dialog.lock { width: 100%; max-width: none; height: 100dvh; max-height: none; ma
 .totals-label { color: var(--muted); white-space: nowrap; }
 .totals-head { color: var(--muted); text-align: right; white-space: nowrap; }
 .totals button { padding-inline: 0; border-color: transparent; background: none; text-align: right; white-space: nowrap; }
+/* 아직 확정되지 않은 금액은 흐리게 써서 끝난 금액과 구별한다. */
+.totals .totals-planned { color: var(--muted); font-weight: 500; }

@@ -74,6 +74,12 @@ export default async function check(open) {
   assert.match(await totals.innerText(), /이번 달 지출 47,000원\s+이번 달 받은 연금 112,000원/);
   await totals.click();
   assert.deepEqual(await totalsApp.page.locator('.totals-title').allInnerTexts(), ['이번 달', '다음 달', '올해']);
+  // 예정 금액만 이름과 같은 회색이고, 완료와 합계는 기본 글자색이다.
+  const textColorOf = (locator) => locator.evaluate((element) => getComputedStyle(element).color);
+  const gray = await textColorOf(totalsApp.page.locator('.totals-label').first());
+  for (const [name, isGray] of [['이번 달 지출 완료', false], ['이번 달 지출 예정', true], ['이번 달 연금 예정', true], ['이번 달 지출 합계', false], ['다음 달 지출 예정', true], ['다음 달 연금 예정', true], ['올해 연금 완료', false]]) {
+    assert.equal(await textColorOf(totalsApp.button(new RegExp(`^${name} `))) === gray, isGray, name);
+  }
   await totalsApp.page.locator('.totals').last().scrollIntoViewIfNeeded();
   await totalsApp.look('5-totals');
   for (const [name, amount, title, mode, shown] of [
@@ -105,6 +111,10 @@ export default async function check(open) {
   for (const text of ['예정 가운데 1건은 납부기한이 지났습니다.', '예정 가운데 연금 1건은 입금일이', '앞선 달에 내지 않은 납부 1건(29,500원)은', '앞선 달에 확인하지 않은 연금 1건은', '금액을 적지 않은 1건은']) await late.has(text);
   await late.page.locator('.totals').first().scrollIntoViewIfNeeded();
   await late.look('5-totals-late');
+
+  // 현황판에서 아직 내지 않은 금액은 약으로 쓰고 예상이라는 말은 쓰지 않는다.
+  await late.has('약 29,500원');
+  await late.hasNot('예상');
 
   // 연금이 없으면 지출만 보여준다.
   const alone = await open({ data: sampleData((data) => { data.pensions = []; }) });
