@@ -31,7 +31,7 @@ const FILES = [
   './js/rules/form.js',
   './js/rules/holidays.js',
   './js/rules/items.js',
-  './js/rules/lists.js', './js/rules/lock.js',
+  './js/rules/letters.js', './js/rules/lists.js', './js/rules/lock.js',
   './js/rules/medical.js',
   './js/rules/medicines.js',
   './js/rules/names.js',
@@ -64,7 +64,7 @@ const FILES = [
   './js/ui/format.js',
   './js/ui/guide.js', './js/ui/heading.js', './js/ui/help.js',
   './js/ui/icon.js',
-  './js/ui/kind.js',
+  './js/ui/kind.js', './js/ui/letters.js',
   './js/ui/list.js',
   './js/ui/listen.js', './js/ui/read-aloud.js', './js/ui/speak.js',
   './js/ui/look.js',
@@ -94,6 +94,13 @@ const FILES = [
   './js/ui/voice-setting.js',
 ];
 
+// 글꼴은 커서 미리 받지 않는다. 고른 것만 처음 쓸 때 받아 간직한다. 내용을 바꾸면 이름의 번호도 바꾼다.
+const FONTS = [
+  './fonts/gothic-regular-1.woff2', './fonts/gothic-bold-1.woff2',
+  './fonts/round-regular-1.woff2', './fonts/round-bold-1.woff2',
+];
+
+const FONT_URLS = new Set(FONTS.map((file) => new URL(file, self.registration.scope).href));
 const FILE_URLS = new Set(FILES.map((file) => new URL(file, self.registration.scope).href));
 
 let downloading = null; // 받는 중이면 그 약속. 두 번 받지 않는다.
@@ -177,6 +184,15 @@ async function fromCache(url, request) {
   return new Response(cached.body, { status: cached.status, headers });
 }
 
+async function fontFrom(url, request) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(url);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response.ok) await cache.put(url, response.clone()).catch(() => {}); // 간직하지 못해도 이번에는 쓴다.
+  return response;
+}
+
 // 앱을 열 때 새 버전을 먼저 받는다. 5초를 넘기면 지난번에 받은 것으로 열고, 뒤에서 마저 받아 알린다.
 async function openApp(event) {
   const isRenewed = await useNext().catch(() => false);
@@ -198,5 +214,7 @@ self.addEventListener('fetch', (event) => {
     if (url.href === scope || url.href === `${scope}index.html`) event.respondWith(openApp(event));
   } else if (FILE_URLS.has(url.href)) {
     event.respondWith(fromCache(url.href, request));
+  } else if (FONT_URLS.has(url.href)) {
+    event.respondWith(fontFrom(url.href, request));
   }
 });

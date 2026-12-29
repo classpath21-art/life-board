@@ -18,6 +18,15 @@ test('오프라인 목록에 앱 파일이 빠짐없이 있다', () => {
   assert.deepEqual([...listed].sort(), ['./', ...appFiles].sort());
 });
 
+test('글꼴은 고른 것만 받도록 따로 적고, 화면이 쓰는 파일과 같다', () => {
+  const fonts = filesIn('fonts/').filter((file) => file.endsWith('.woff2')).sort();
+  const namesIn = (text) => [...text.matchAll(/'(\.\/fonts\/[^']+)'/g)].map((match) => match[1]).sort();
+  assert.deepEqual(namesIn(read('sw.js')), fonts);
+  assert.deepEqual(namesIn(read('js/ui/letters.js')), fonts);
+  assert.ok(fonts.reduce((sum, file) => sum + statSync(new URL(file, root)).size, 0) < 1024 * 1024, '글꼴이 모두 1MB를 넘지 않는다');
+  assert.match(read('fonts/LICENSE.txt'), /SIL OPEN FONT LICENSE/);
+});
+
 test('앱 파일의 문법이 맞다', async () => {
   const broken = await Promise.all(appFiles.filter((file) => file.endsWith('.js')).map((file) => new Promise((resolve) => {
     const child = execFile(process.execPath, ['--check', '--input-type=module'], (error) => resolve(error ? file : null));
@@ -37,6 +46,7 @@ test('외부 주소를 쓰지 않는다', () => {
   }
   const policy = read('index.html').match(/Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(policy, /default-src 'none'/);
+  assert.match(policy, /font-src 'self'/);
   assert.doesNotMatch(policy, /\*|https?:|unsafe|data:/);
 });
 

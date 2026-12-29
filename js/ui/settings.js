@@ -5,6 +5,7 @@ import { button, h } from './dom.js';
 import { formatShortDate } from './format.js';
 import { appBadge, menuHead, refreshToday } from './heading.js';
 import { iconBadge } from './icon.js';
+import { lettersLabel } from './letters.js';
 import { lockLabel } from './lock-setting.js';
 import { storageProblem } from './problem.js';
 import { readLabel } from './read-aloud.js';
@@ -16,9 +17,9 @@ import { voiceLabel } from './voice-setting.js';
 const section = (title, ...rows) => h('section', {}, h('h2', { class: 'section-title' }, title), h('div', { class: 'sheet' }, rows));
 const tool = (iconName, tone, title, note, onclick) => button([iconBadge(iconName, tone), h('strong', {}, title), h('span', { class: 'row-note' }, note)], onclick, { class: 'tool' });
 
-export function createSettings({ load, loadLastBackup, loadTheme, loadDirectVoice, loadReadAloud, loadLock, actions }) {
+export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, loadDirectVoice, loadReadAloud, loadLock, actions }) {
   const status = h('div');
-  const [clinicNote, medicineNote, payeeNote, pensionNote, themeNote, voiceNote, readNote, backupNote, lockNote] = Array.from({ length: 9 }, () => h('span'));
+  const [clinicNote, medicineNote, payeeNote, pensionNote, themeNote, lettersNote, voiceNote, readNote, backupNote, lockNote] = Array.from({ length: 10 }, () => h('span'));
 
   const element = h('div', { class: 'narrow' },
     menuHead('list', '전체'),
@@ -37,6 +38,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadDirectVoic
       section('설정',
         row('clock', 'noon', '복용 시간 정하기', '아침, 점심, 저녁, 자기 전', actions.doseTimes),
         row('noon', 'morning', '화면 밝기', themeNote, actions.theme),
+        row('letters', 'evening', '글자체와 크기', lettersNote, actions.letters),
         row('mic', 'evening', '말로 등록', voiceNote, actions.voice),
         row('speaker', 'noon', '읽어 주기', readNote, actions.reading),
         row('lock', 'medicine', '앱 잠금', lockNote, actions.lock),
@@ -55,6 +57,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadDirectVoic
     payeeNote.textContent = result.ok ? `${result.data.payees.length}개 · 종류, 기관, 납입 만기` : '종류, 기관, 납입 만기';
     pensionNote.textContent = result.ok ? `${result.data.pensions.length}개 · 회사, 개시일, 보증 기간` : '회사, 개시일, 보증 기간';
     themeNote.textContent = themeLabel(loadTheme().mode);
+    lettersNote.textContent = lettersLabel(loadLetters());
     voiceNote.textContent = voiceLabel(loadDirectVoice());
     readNote.textContent = `약 설명 · ${readLabel(loadReadAloud())}`;
     lockNote.textContent = lockLabel(loadLock());

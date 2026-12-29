@@ -1,9 +1,10 @@
-// 전체 화면에서 들어가는 화면: 화면 밝기, 말로 등록, 읽어 주기, 백업과 복원, 알아 두세요.
+// 전체 화면에서 들어가는 화면: 화면 밝기, 글자체와 크기, 말로 등록, 읽어 주기, 백업과 복원, 알아 두세요.
 
 import { canPickFolder } from './backup-folder.js';
 import { h } from './dom.js';
 import { formatFullDate } from './format.js';
 import { backTo, pageHead } from './heading.js';
+import { createLettersPicker } from './letters.js';
 import { storageProblem } from './problem.js';
 import { createReadSetting } from './read-aloud.js';
 import { row } from './row.js';
@@ -21,6 +22,15 @@ const sheet = (...children) => h('div', { class: 'sheet' }, h('div', { class: 's
 export function createThemePage({ loadTheme, actions }) {
   const theme = createThemePicker({ loadTheme, onChange: actions.changeTheme });
   return { element: page(['noon', 'morning'], '화면 밝기', actions, sheet(theme.element)), refresh: theme.refresh };
+}
+
+export function createLettersPage({ loadLetters, actions }) {
+  const letters = createLettersPicker({ loadLetters, onChange: actions.changeLetters });
+  return {
+    element: page(['letters', 'evening'], '글자체와 크기', actions, ...letters.elements,
+      h('p', { class: 'hint' }, '글자체 파일은 고를 때 이 앱의 주소에서 한 번만 받고, 그 뒤에는 인터넷이 없어도 나옵니다. 고딕은 약 0.6MB, 둥근 고딕은 약 0.3MB입니다.')),
+    refresh: letters.refresh,
+  };
 }
 
 export function createVoicePage({ loadDirectVoice, actions }) {

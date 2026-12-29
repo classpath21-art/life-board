@@ -3,6 +3,7 @@
 
 import { isValidDate } from '../rules/dates.js';
 import { SCHEMA_VERSION, emptyData, upgradeData, validateData } from '../rules/items.js';
+import { DEFAULT_LETTERS, lettersProblem } from '../rules/letters.js';
 import { isLock } from '../rules/lock.js';
 import { DEFAULT_THEME, themeProblem } from '../rules/theme.js';
 
@@ -10,6 +11,7 @@ export const DATA_KEY = 'lifeboard:data';
 export const BACKUP_KEY = 'lifeboard:backup';
 export const LAST_BACKUP_KEY = 'lifeboard:last-backup';
 export const THEME_KEY = 'lifeboard:theme';
+export const LETTERS_KEY = 'lifeboard:letters';
 export const DIRECT_VOICE_KEY = 'lifeboard:direct-voice';
 export const READ_ALOUD_KEY = 'lifeboard:read-aloud';
 export const LOCK_KEY = 'lifeboard:lock';
@@ -181,6 +183,27 @@ export function createStore(backend = browserBackend) {
     }
   }
 
+  /** 글자체와 글자 크기. 없거나 잘못되었으면 기본값이다. */
+  function loadLetters() {
+    try {
+      const letters = JSON.parse(backend.getItem(LETTERS_KEY));
+      return lettersProblem(letters) ? DEFAULT_LETTERS : letters;
+    } catch {
+      return DEFAULT_LETTERS;
+    }
+  }
+
+  function saveLetters(letters) {
+    const problem = lettersProblem(letters);
+    if (problem) return failure('invalid', problem);
+    try {
+      backend.setItem(LETTERS_KEY, JSON.stringify(letters));
+      return { ok: true };
+    } catch {
+      return failure('write-failed', '글자체와 크기를 저장하지 못했습니다.');
+    }
+  }
+
   /** 구글 음성 인식에 동의하고 골랐는지. 없거나 읽을 수 없으면 고르지 않은 것이다. */
   function loadDirectVoice() {
     try {
@@ -241,7 +264,7 @@ export function createStore(backend = browserBackend) {
     }
   }
 
-  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadDirectVoice, saveDirectVoice, loadReadAloud, saveReadAloud, loadLock, saveLock };
+  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadLetters, saveLetters, loadDirectVoice, saveDirectVoice, loadReadAloud, saveReadAloud, loadLock, saveLock };
 }
 
 /**

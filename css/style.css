@@ -92,12 +92,18 @@
 [hidden] { display: none !important; }
 
 html { scroll-padding-top: 1rem; background: var(--bg); }
+/* 글자 크기. 모든 크기가 rem이라 버튼과 간격도 함께 커진다. */
+[data-size="large"] { font-size: 110%; }
+[data-size="larger"] { font-size: 120%; }
+[data-size="largest"] { font-size: 130%; }
+[data-face="gothic"] { --face: "Haru Gothic"; }
+[data-face="round"] { --face: "Haru Round"; }
 
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 1.0625rem/1.5 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif;
+  font: 1.0625rem/1.5 var(--face, system-ui), system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
@@ -162,7 +168,7 @@ main { max-width: 70rem; margin: 0 auto; padding: 1rem 1rem calc(var(--nav-heigh
   position: fixed;
   inset: auto 0 0;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--surface);
   border-top: 1px solid var(--line);
@@ -173,7 +179,7 @@ main { max-width: 70rem; margin: 0 auto; padding: 1rem 1rem calc(var(--nav-heigh
   align-content: center;
   gap: 0.125rem;
   min-height: var(--nav-height);
-  padding: 0.25rem;
+  padding: 0.25rem 0;
   border: 0;
   border-radius: 0;
   background: none;
@@ -445,6 +451,11 @@ input[type="radio"], input[type="checkbox"] { flex: none; width: 1.375rem; heigh
 .theme-choices { display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 0; gap: 0.5rem; background: none; }
 .theme-choices button { padding-inline: 0.5rem; border-color: var(--control-line); background: var(--surface); color: var(--text); font-weight: 600; }
 .theme-choices button[aria-pressed="true"] { border: 2px solid var(--accent); background: var(--surface); box-shadow: none; }
+.letter-choice { display: grid; }
+.letter-choice small { color: var(--muted); font-size: 1rem; font-weight: 400; }
+.letter-faces { grid-template-columns: minmax(0, 1fr); }
+.letters-amount { font-size: 1.5rem; font-weight: 700; }
+.letters-reset { width: 100%; }
 .theme-choices + .hint { margin-top: 0.75rem; }
 .theme-times { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 1rem; }
 .theme-times .field { margin: 0; }
@@ -627,7 +638,8 @@ summary > .fold-mark { flex: none; }
 .sheet.pay-year > * + * { border-top: 0; }
 .pay-year .pay-total { color: var(--text); font-size: 1.625rem; font-weight: 700; line-height: 1.4; }
 .pay-chart { display: block; width: 100%; margin-top: 0.75rem; }
-.pay-chart text { fill: var(--muted); font-size: 1rem; }
+/* 열두 달의 숫자는 글자를 키워도 서로 붙지 않게 한다. */
+.pay-chart text { fill: var(--muted); font-size: min(1rem, 18px); }
 .pay-chart .pay-chart-value { fill: var(--text); font-weight: 700; stroke: var(--surface); stroke-width: 5; stroke-linejoin: round; paint-order: stroke; }
 .pay-chart-base { stroke: var(--line); }
 /* 위아래로 밀면 화면이 움직이고, 옆으로 밀면 달을 고른다. */
@@ -688,6 +700,8 @@ summary > .fold-mark { flex: none; }
 .year-compare > .pay-line { margin-right: 2rem; }
 .year-toggle { display: flex; align-items: center; justify-content: center; gap: 0.375rem; margin-block: 0.75rem 0; }
 .lock-body > .back-to { justify-self: start; }
+/* 금액의 원이 다음 줄로 떨어지지 않게 하고, 길면 이름이 줄을 바꾼다. */
+.pay-chart-detail .pay-line > :last-child { flex: none; white-space: nowrap; }
 .pay-chart-detail strong { color: var(--text); }
 .pay-chart-detail .pay-line { flex-wrap: nowrap; }
 .pay-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 0.75rem; }
@@ -840,3 +854,29 @@ dialog.lock { width: 100%; max-width: none; height: 100dvh; max-height: none; ma
 .story-list > div { padding-block: 0.75rem; }
 .story-list dt { font-weight: 700; }
 .story-list dd { margin: 0.125rem 0 0; color: var(--muted); }
+
+/* 글자를 많이 키운 좁은 화면. 여백을 줄이고 나란히 놓던 것을 위아래로 놓아 글자가 겹치거나 잘게 끊기지 않게 한다. */
+@media (max-width: 30rem) {
+  :is([data-size="larger"], [data-size="largest"]) {
+    main { padding-inline: 0.625rem; }
+    .fold-box { margin-inline: -0.375rem; padding-inline: 0.625rem; }
+    .card { grid-template-columns: minmax(0, 1fr); }
+    .choices button:has(.icon) { flex-direction: column; gap: 0; }
+    .totals { grid-template-columns: 1fr 1fr; }
+    .totals.single { grid-template-columns: 1fr; }
+    .totals :is(.totals-title, .totals-label) { grid-column: 1 / -1; }
+    .dose-table { margin-inline: -0.375rem; width: calc(100% + 0.75rem); }
+    .dose-table tr > :first-child { width: 3.25rem; }
+    .dose-table thead th { font-size: 1rem; overflow-wrap: normal; }
+    .dose-cell { min-width: 0; }
+    /* 잠긴 화면은 숫자와 마지막 버튼까지 한 화면에 들어가게 한다. */
+    dialog.lock { padding-block: 1rem; }
+    .lock-body, .pin-pad { gap: 0.375rem; }
+    .lock-body h1 { font-size: 1.1875rem; }
+    .lock-body h1:has(.app-icon) { gap: 0.375rem; }
+    .lock-body h1 .app-icon { width: 2.5rem; height: 2.5rem; border-radius: 0.625rem; }
+    .pin-pad .field-error { min-height: 1.5rem; }
+    .pin-keys { gap: 0.375rem; }
+    .pin-keys button { min-height: 3rem; }
+  }
+}
