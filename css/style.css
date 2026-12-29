@@ -734,3 +734,12 @@ dialog.lock { width: 100%; max-width: none; height: 100dvh; max-height: none; ma
 .totals button { padding-inline: 0; border-color: transparent; background: none; text-align: right; white-space: nowrap; }
 /* 아직 확정되지 않은 금액은 흐리게 써서 끝난 금액과 구별한다. */
 .totals .totals-planned { color: var(--muted); font-weight: 500; }
+
+/* 하루챙김 이야기 */
+.sheet.story { padding-block: 1.25rem; text-align: center; font-size: 1.1875rem; font-weight: 700; }
+.sheet.story > p { border-top: 0; }
+.story img { width: 6rem; height: 6rem; margin-bottom: 0.75rem; border-radius: 1.375rem; }
+.story-list { margin: 0; }
+.story-list > div { padding-block: 0.75rem; }
+.story-list dt { font-weight: 700; }
+.story-list dd { margin: 0.125rem 0 0; color: var(--muted); }

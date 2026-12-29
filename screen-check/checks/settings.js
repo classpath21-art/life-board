@@ -25,7 +25,7 @@ export default async function check(open) {
     ['병원 관리'], ['약 관리'], ['납부 대상 관리'], ['연금 관리'], ['복용 시간 정하기', '복용 시간'], ['복용 기록'], ['칼로리·당 찾기'],
     ['화면 밝기'], ['말로 등록'], ['앱 잠금'], ['백업과 복원'], ['사용 방법'], ['알아 두세요'],
   ];
-  assert.equal(await page.locator('.settings .row, .settings .tool').count(), pages.length);
+  assert.equal(await page.locator('.settings .row, .settings .tool').count(), pages.length + 1);
   const drawing = (locator) => locator.locator('path').first().getAttribute('d');
   const titleIcon = page.locator('h1 .icon');
   for (const [label, title = label] of pages) {
@@ -42,6 +42,20 @@ export default async function check(open) {
     await page.goBack();
     assert.equal(await app.title(), '전체');
   }
+
+  // 하루챙김 이야기는 줄과 제목 앞에 앱 아이콘을 쓴다.
+  const story = button(/^하루챙김 이야기/);
+  assert.match(await story.locator('img').getAttribute('src'), /icon\.svg$/);
+  await story.scrollIntoViewIfNeeded();
+  await app.look('2-story-row');
+  await story.click();
+  assert.equal(await app.title(), '하루챙김 이야기');
+  await app.has('오늘 하나를 챙기면, 그것이 하루의 빛이 됩니다.');
+  assert.deepEqual(await page.locator('main dt:visible').allInnerTexts(), ['해', '체크', '살구색 한 줄기', '초록 언덕', '재촉하지 않습니다', '평가하지 않습니다', '쉽게 씁니다']);
+  assert.ok(await page.locator('.story img').evaluate((image) => image.complete && image.naturalWidth > 0));
+  assert.equal(await page.locator('.story p').evaluate((text) => getComputedStyle(text).borderTopWidth), '0px');
+  await app.look('2-story');
+  await page.goBack();
 
   // 메뉴의 화면은 아래 메뉴와 같은 그림이고, 제목과 같은 줄의 오른쪽 같은 자리에 앱 이름이 나온다.
   const places = [];
