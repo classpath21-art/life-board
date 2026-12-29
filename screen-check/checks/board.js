@@ -10,6 +10,17 @@ export default async function check(open) {
   await app.has('오늘 1건');
   await app.look('1-board');
 
+  // 완료 버튼에는 체크가 있고, 고르는 버튼과 바탕이 다르며, 상태 글자는 버튼처럼 보이는 테두리가 없다.
+  const look = (locator) => locator.first().evaluate((element) => {
+    const { backgroundColor, borderTopWidth } = getComputedStyle(element);
+    return { back: backgroundColor, border: borderTopWidth, icons: element.querySelectorAll('svg').length };
+  });
+  const [complete, picked, tag] = [await look(page.locator('.complete')), await look(page.locator('.choices [aria-pressed="true"]')), await look(page.locator('.tag'))];
+  assert.deepEqual([complete.icons, picked.icons, tag.border], [1, 0, '0px']);
+  assert.notEqual(complete.back, picked.back);
+  // 오늘 방문 옆에 오늘을 되풀이하지 않는다.
+  assert.equal(await page.locator('.card-meta', { hasText: '오늘 방문' }).first().innerText(), '오늘 방문');
+
   await button('둘째 예시 의원 방문 완료').click();
   await dialog.getByText('병원비를 적을까요?').waitFor();
   await app.look('2-costs');
@@ -47,7 +58,7 @@ export default async function check(open) {
   const box = page.locator('#fold-visits .fold-box');
   const colorOf = (locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
   assert.notEqual(await colorOf(box), await colorOf(page.locator('.board-next .sheet').first()));
-  assert.equal(await box.locator('svg, .tag').count(), 0);
+  assert.equal(await box.locator('.card-main svg, .tag').count(), 0);
   await app.has('방문일: 1월 8일 (금)', box);
   await button(/^복용 중인 약/).click();
   assert.ok(await page.locator('#fold-medicines .fold-box svg').count() > 0);
