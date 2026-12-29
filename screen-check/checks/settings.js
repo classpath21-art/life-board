@@ -34,6 +34,7 @@ export default async function check(open) {
     const color = await opener.locator('.icon-badge').getAttribute('class');
     await opener.click();
     assert.equal(await app.title(), title);
+    assert.equal(await page.locator('.brand').count(), 0, title);
     // 제목 앞의 그림은 누른 줄의 그림과 같다.
     assert.equal(await drawing(titleIcon), picture, title);
     assert.equal(await page.locator('h1 .icon-badge').getAttribute('class'), color, title);
@@ -42,12 +43,24 @@ export default async function check(open) {
     assert.equal(await app.title(), '전체');
   }
 
-  // 메뉴의 화면은 아래 메뉴와 같은 그림이고, 현황판에는 앱 아이콘도 나온다.
+  // 메뉴의 화면은 아래 메뉴와 같은 그림이고, 제목과 같은 줄의 오른쪽 같은 자리에 앱 이름이 나온다.
+  const places = [];
   for (const label of ['일정', '지출', '연금', '전체', '현황판']) {
     const tab = page.locator('.nav').getByRole('button', { name: label });
     await tab.click();
     assert.equal(await drawing(titleIcon), await drawing(tab), label);
+    const [title, brand] = [await page.locator('h1').boundingBox(), await page.locator('.brand').boundingBox()];
+    assert.ok(brand.x >= title.x + title.width && brand.y < title.y + title.height, label);
+    places.push(Math.round(brand.y));
+    await app.look(`2-menu-${label}`);
   }
+  assert.equal(new Set(places).size, 1);
+  // 글자를 두 배로 키워도 겹치거나 넘치지 않는다.
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  const [bigTitle, bigBrand] = [await page.locator('h1').boundingBox(), await page.locator('.brand').boundingBox()];
+  assert.ok(bigBrand.y >= bigTitle.y + bigTitle.height || bigBrand.x >= bigTitle.x + bigTitle.width);
+  assert.ok(bigBrand.x >= 0 && bigBrand.x + bigBrand.width <= page.viewportSize().width);
+  await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
   assert.ok(await page.locator('.brand img').evaluate((image) => image.decode().then(() => image.naturalWidth > 0)));
   await app.menu('전체');
 
