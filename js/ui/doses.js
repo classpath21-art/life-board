@@ -56,19 +56,33 @@ function summaryLine(state, entries) {
   ]);
 }
 
-// 오늘 얼마나 기록했는지와 다음에 할 일. 누르면 아래의 때별 기록을 펴거나 접는다. missed는 어제 빠진 기록의 수이다. 원의 둘레를 100으로 보고 기록한 만큼 칠한다.
+const RING_GAP = 3.5; // 원의 둘레를 100으로 본 칸 사이의 틈
+const RING_MAX = 8; // 이보다 많으면 칸이 너무 작아 이어진 원으로 그린다.
+
+// 기록한 수만큼 칠한 원. 약 하나에 한 칸이고, 모두 기록하면 틈 없는 원이 된다.
+function ring(done, count) {
+  const arc = (name, start, length) => svg('circle', {
+    class: name, cx: '32', cy: '32', r: '27', pathLength: '100',
+    ...(length < 100 ? { 'stroke-dasharray': `${length} 100`, 'stroke-dashoffset': String(-start) } : {}), // 온전한 원은 이은 자리가 보이지 않게 그대로 그린다.
+  });
+  const size = 100 / count;
+  const isSplit = count > 1 && count <= RING_MAX && done < count;
+  return svg('svg', { class: 'ring', viewBox: '0 0 64 64', role: 'img', 'aria-label': `${count}개 중 ${done}개 기록함` },
+    isSplit
+      ? Array.from({ length: count }, (_, index) => arc(index < done ? 'ring-done' : 'ring-left', index * size + RING_GAP / 2, size - RING_GAP))
+      : [arc('ring-left', 0, 100), done > 0 ? arc('ring-done', 0, done * size) : null],
+    svg('text', { x: '32', y: '38' }, `${done}/${count}`));
+}
+
+// 오늘 얼마나 기록했는지와 다음에 할 일. 누르면 아래의 때별 기록을 펴거나 접는다. missed는 어제 빠진 기록의 수이다.
 function hero(slots, all, doseTimes, missed, props) {
   const done = all.filter(({ dose }) => dose).length;
   const next = slots.find(({ state }) => state === 'missing') ?? slots.find(({ state }) => state === 'later');
   let title = `오늘 먹을 약 ${all.length - done}개 남았어요`;
   if (all.length === 0) title = '오늘 먹을 약이 없어요';
   else if (done === all.length) title = '오늘 약을 모두 기록했어요';
-  const circle = (className, extra = {}) => svg('circle', { class: className, cx: '32', cy: '32', r: '27', pathLength: '100', ...extra });
   return h('button', { type: 'button', class: 'hero dose-hero', ...props },
-    all.length > 0 ? svg('svg', { class: 'ring', viewBox: '0 0 64 64', role: 'img', 'aria-label': `${all.length}개 중 ${done}개 기록함` },
-      circle('ring-all'),
-      done > 0 ? circle('ring-done', { 'stroke-dasharray': `${(done / all.length) * 100} 100` }) : null,
-      svg('text', { x: '32', y: '38' }, `${done}/${all.length}`)) : iconBadge('check', 'medicine'),
+    all.length > 0 ? ring(done, all.length) : iconBadge('check', 'medicine'),
     h('span', { class: 'fold-text' }, h('span', { class: 'fold-title' }, title), next
       ? h('span', { class: `fold-line${next.state === 'missing' ? ' soon' : ''}` }, `${next.state === 'missing' ? '지금 기록할 시간' : '다음'}: `,
         h('span', { class: 'keep' }, `${SLOT_LABEL[next.slot]} ${formatTime(doseTimes[next.slot])}`))

@@ -22,6 +22,9 @@
   --danger: light-dark(#a4261d, #ff9d92);
   --change-more: light-dark(#a4261d, #ff9d92);
   --change-less: light-dark(#1f5987, #93c6f0);
+  /* 오늘 복용의 원. 기록한 칸과 남은 칸. */
+  --dose-done: light-dark(#14936c, #45d19c);
+  --dose-left: light-dark(#b9cfc4, #41574c);
   /* 그래프의 몫. 이 차례로 놓아야 색각이 달라도 붙은 색이 구별된다. 마지막은 그 밖이다. */
   --series-0: light-dark(#257de0, #338ced);
   --series-1: light-dark(#f47230, #e76624);
@@ -492,9 +495,9 @@ dialog .field textarea.short { min-height: 3rem; }
 .hero p { color: var(--muted); }
 .hero .soon { color: var(--today); font-weight: 700; }
 .ring { flex: none; width: 4.25rem; height: 4.25rem; }
-.ring circle { fill: none; stroke-width: 7; }
-.ring-all { stroke: var(--surface); }
-.ring-done { stroke: var(--accent); transform: rotate(-90deg); transform-origin: center; }
+.ring circle { fill: none; stroke-width: 7; transform: rotate(-90deg); transform-origin: center; }
+.ring-left { stroke: var(--dose-left); }
+.ring-done { stroke: var(--dose-done); }
 .ring text { fill: var(--text); font-size: 1rem; font-weight: 700; text-anchor: middle; }
 .dose-row { padding-block: 0.75rem; border-bottom: 1px solid var(--line); }
 .dose-row:last-child { border-bottom: 0; }
