@@ -2,7 +2,7 @@
 
 import { h } from './dom.js';
 import { foldDetails } from './fold.js';
-import { goTo } from './row.js';
+import { goTo, row } from './row.js';
 import { page } from './settings-pages.js';
 import { FOOD_SOURCES } from '../rules/foods.js';
 
@@ -100,7 +100,9 @@ const questions = (actions) => [
 
 export function createHelp({ actions }) {
   return {
-    element: page(['help', 'morning'], '사용 방법', actions, h('div', { class: 'sheet help' }, questions(actions).map(([question, answer, label, onclick]) => foldDetails(question,
+    element: page(['help', 'morning'], '사용 방법', actions,
+      h('div', { class: 'sheet' }, row('touch', 'visit', '버튼 모양의 뜻', '버튼과 색이 무엇을 뜻하는지 그림으로 봅니다', actions.guide)),
+      h('div', { class: 'sheet help' }, questions(actions).map(([question, answer, label, onclick]) => foldDetails(question,
       [answer].flat().map((part) => h('p', {}, part)),
       goTo(label, onclick))))),
   };

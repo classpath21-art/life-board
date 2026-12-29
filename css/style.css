@@ -230,6 +230,18 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .none { color: var(--muted); }
 .none + .group { margin-top: 1.25rem; }
 .welcome { display: grid; gap: 1rem; margin-bottom: 1.5rem; }
+/* 버튼 모양의 뜻. 왼쪽에 보기, 오른쪽에 설명. */
+.guide-note { margin-bottom: 0.75rem; color: var(--muted); }
+.guide-line { display: grid; grid-template-columns: 8.25rem minmax(0, 1fr); gap: 0.875rem; align-items: center; padding-block: 0.75rem; }
+.guide-line:has(.icon-badge) { grid-template-columns: 2.5rem minmax(0, 1fr); }
+.guide-line + .guide-line { border-top: 1px solid var(--line); }
+.guide-line strong, .guide-line > div > span { display: block; }
+.guide-line > div > span { color: var(--muted); }
+.guide-sample { display: grid; }
+.guide-sample button { padding-inline: 0.5rem; }
+.sheet .guide-sample > * { margin: 0; }
+.guide-sample > :is(.back-to, .row-edit, .tag) { justify-self: start; }
+
 .help { padding-block: 0; }
 .help summary { padding-block: 0.875rem; }
 .help details[open] summary { color: var(--accent); }

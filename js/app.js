@@ -32,6 +32,7 @@ import {
 import { createDoseTimesScreen } from './ui/dose-times.js';
 import { createDoseHistory } from './ui/doses.js';
 import { downloadText } from './ui/download.js';
+import { createGuide } from './ui/guide.js';
 import { createHelp } from './ui/help.js';
 import { createFlow } from './ui/flow.js';
 import { createForm } from './ui/form.js';
@@ -353,6 +354,7 @@ const actions = {
     openAdd();
   },
   help: () => navigate('help'),
+  guide: () => navigate('guide'),
   calories: () => navigate('calories'),
   board: () => navigate('board'),
   settings: () => navigate('settings'),
@@ -458,7 +460,7 @@ const actions = {
 const context = { load: store.load, loadLastBackup: store.loadLastBackup, getKeepState: keeper.state, getBackupFolder: () => backupFolder, loadTheme: store.loadTheme, loadDirectVoice: store.loadDirectVoice, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
-  theme: createThemePage(context), voice: createVoicePage(context), backup: createBackupPage(context), about: createAboutPage(context), story: createStoryPage(context), lock: createLockPage(context), help: createHelp(context),
+  theme: createThemePage(context), voice: createVoicePage(context), backup: createBackupPage(context), about: createAboutPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
   clinics: createClinicList(context), medicines: createMedicineList(context),
   payees: createPayeeList(context), payKinds: createPayKindList(context), payments: createPayments(context),
   pensions: createPensions(context), pensionList: createPensionList(context),
@@ -696,7 +698,7 @@ const ADD_BUTTON = {
 
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
-  theme: 'settings', voice: 'settings', backup: 'settings', about: 'settings', story: 'settings', lock: 'settings', help: 'settings', calories: 'settings',
+  theme: 'settings', voice: 'settings', backup: 'settings', about: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };
