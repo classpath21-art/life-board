@@ -36,6 +36,7 @@ node screen-check/run.js
 - `js/rules/holidays.js` 주말, 공휴일, 대체공휴일 계산
 - `js/rules/bill.js` 고지서 글자에서 금액과 납부기한 찾기
 - `js/rules/speech.js` 말한 글자에서 종류, 병원, 납부 대상, 날짜, 시간, 금액, 반복 찾기
+- `js/rules/reading.js` 소리로 읽을 글을 문장으로 나누기, 단위를 말로 바꾸기
 - `js/rules/paystats.js` 연별 합계, 종류·분류별 금액이 큰 순서와 달마다의 몫, 종류 하나와 분류 하나의 12개월, 해마다의 합계, 달과 해의 비교
 - `js/rules/words.js` 낱말 뒤의 조사
 - `js/rules/names.js` 일정에 보일 이름과 이름 숨기기
@@ -49,7 +50,7 @@ node screen-check/run.js
 - `js/rules/backup.js` 백업 파일 검사, 백업 안내 기준
 - `js/storage/store.js` 저장, 읽기, 복구. 저장 방식을 아는 유일한 파일
 - `js/app.js` 화면 전환, 동작 연결, 오른쪽 아래의 등록 버튼
-- `js/ui/` 화면. `board` 현황판, `totals` 현황판의 지출과 연금 현황, `flow` 일정의 흐름(SVG 그래프), `list` 일정의 목록, `schedule-tabs` 두 화면의 제목과 바꾸는 버튼, `icon` 모든 아이콘, `heading` 화면의 제목과 그 앞의 그림, 메뉴 다섯 화면의 오늘 날짜, 앱 아이콘, 앞 화면으로 나가기, `kind` 종류별 색과 아이콘, 했는지 묻는 버튼과 상태 글자, `fold` 누르면 펼치고 접는 묶음, `theme` 화면 밝기 적용과 고르기, `form` 등록·수정, `backup-folder` 고른 폴더에 백업 저장, `bill-paste` 고지서 글자로 채우기, `voice-entry` 말로 등록, `listen` 말로 등록의 구글 음성 인식(목소리를 밖으로 보내는 유일한 파일), `voice-setting` 음성 인식 방법 고르기, `lock` 잠긴 화면과 숫자를 잊었을 때, `lock-setting` 앱 잠금 설정, `lock-keys` 숫자·복구 번호·지문 만들기와 확인, `pin-pad` 숫자 누르는 칸, `secret` 숫자를 되돌릴 수 없는 값으로 바꾸기, `fingerprint` 지문 확인(패스키를 다루는 유일한 파일), `calories` 칼로리·당 찾기, `unsaved` 저장하지 않은 내용이 있는지 알아보기, `row` 그림과 제목이 있는 한 줄 버튼, 다른 화면으로 가는 버튼, 줄 안의 `수정 ›`, `guide` 버튼 모양의 뜻(버튼의 모양이나 색의 뜻을 바꾸면 설명도 고친다), `help` 사용 방법(기능을 바꾸면 답도 고친다), `settings` 전체 화면(도구, 관리, 설정의 목록), `settings-pages` 화면 밝기·말로 등록·백업과 복원·알아 두세요 화면, `story` 하루챙김 이야기(아이콘을 바꾸면 글도 고친다), `dialogs` 창의 틀과 확인 창, 납부 창, `finish` 방문 완료와 복용 완료 창, `period` 약 처방 기간 입력, `catalog`·`entry-form` 병원·약·납부 대상 관리의 공통 틀, `payees`·`payee-form` 납부 대상과 종류 관리, `past-payments` 지난 납부 넣기와 지난 입금 넣기, `payments` 월별·연별 지출, `paystats` 지출 그래프와 금액이 큰 순서, `pay-category` 분류 하나의 12개월, `pay-compare` 달과 해의 비교, `pay-trend` 종류 하나의 12개월, `pensions` 연금 화면과 연금 관리, `pension-form` 연금 기본 정보 입력, `deposit` 입금 확인 창, 연금 고르는 창과 현황판의 입금 카드, `clinics`·`clinic-form` 병원 관리, `medicines`·`medicine-form` 약 관리, `doses` 오늘 복용과 복용 기록, `look` 약 모양과 색의 그림과 고르기, `photo` 약 사진 줄이기·그리기·고르기, `dose-times` 복용 시간과 먹는 때 고르기, `schedule` 먹는 간격 고르기
+- `js/ui/` 화면. `board` 현황판, `totals` 현황판의 지출과 연금 현황, `flow` 일정의 흐름(SVG 그래프), `list` 일정의 목록, `schedule-tabs` 두 화면의 제목과 바꾸는 버튼, `icon` 모든 아이콘, `heading` 화면의 제목과 그 앞의 그림, 메뉴 다섯 화면의 오늘 날짜, 앱 아이콘, 앞 화면으로 나가기, `kind` 종류별 색과 아이콘, 했는지 묻는 버튼과 상태 글자, `fold` 누르면 펼치고 접는 묶음, `theme` 화면 밝기 적용과 고르기, `form` 등록·수정, `backup-folder` 고른 폴더에 백업 저장, `bill-paste` 고지서 글자로 채우기, `voice-entry` 말로 등록, `listen` 말로 등록의 구글 음성 인식(목소리를 밖으로 보내는 유일한 파일), `voice-setting` 음성 인식 방법 고르기, `read-aloud` 약 설명 읽어 주기의 버튼과 설정, `speak` 글을 소리로 읽기(음성 기능에 글을 넘기는 유일한 파일), `lock` 잠긴 화면과 숫자를 잊었을 때, `lock-setting` 앱 잠금 설정, `lock-keys` 숫자·복구 번호·지문 만들기와 확인, `pin-pad` 숫자 누르는 칸, `secret` 숫자를 되돌릴 수 없는 값으로 바꾸기, `fingerprint` 지문 확인(패스키를 다루는 유일한 파일), `calories` 칼로리·당 찾기, `unsaved` 저장하지 않은 내용이 있는지 알아보기, `row` 그림과 제목이 있는 한 줄 버튼, 다른 화면으로 가는 버튼, 줄 안의 `수정 ›`, `guide` 버튼 모양의 뜻(버튼의 모양이나 색의 뜻을 바꾸면 설명도 고친다), `help` 사용 방법(기능을 바꾸면 답도 고친다), `settings` 전체 화면(도구, 관리, 설정의 목록), `settings-pages` 화면 밝기·말로 등록·읽어 주기·백업과 복원·알아 두세요 화면, `story` 하루챙김 이야기(아이콘을 바꾸면 글도 고친다), `dialogs` 창의 틀과 확인 창, 납부 창, `finish` 방문 완료와 복용 완료 창, `period` 약 처방 기간 입력, `catalog`·`entry-form` 병원·약·납부 대상 관리의 공통 틀, `payees`·`payee-form` 납부 대상과 종류 관리, `past-payments` 지난 납부 넣기와 지난 입금 넣기, `payments` 월별·연별 지출, `paystats` 지출 그래프와 금액이 큰 순서, `pay-category` 분류 하나의 12개월, `pay-compare` 달과 해의 비교, `pay-trend` 종류 하나의 12개월, `pensions` 연금 화면과 연금 관리, `pension-form` 연금 기본 정보 입력, `deposit` 입금 확인 창, 연금 고르는 창과 현황판의 입금 카드, `clinics`·`clinic-form` 병원 관리, `medicines`·`medicine-form` 약 관리, `doses` 오늘 복용과 복용 기록, `look` 약 모양과 색의 그림과 고르기, `photo` 약 사진 줄이기·그리기·고르기, `dose-times` 복용 시간과 먹는 때 고르기, `schedule` 먹는 간격 고르기
 - `index.html`, `css/style.css`
 - `manifest.webmanifest`, `icons/` 홈 화면 추가. PNG는 `icon.svg`를 그대로 옮긴 것이다. 그림을 바꾸면 PNG의 파일 이름도 바꾼다. 크롬은 주소가 같으면 이미 설치한 앱의 아이콘을 바꾸지 않는다.
 - `sw.js` 오프라인 실행. 앱 파일을 더하거나 지우면 `FILES` 목록도 고친다(시험이 확인한다).
@@ -59,7 +60,7 @@ node screen-check/run.js
 ## 원칙
 
 - GitHub Pages가 저장소 루트를 그대로 배포한다. 빌드 과정과 외부 라이브러리를 넣지 않고, 경로는 상대 경로로 쓴다.
-- 서버, 로그인, 외부 전송, 분석 도구를 넣지 않는다. 예외는 사용자가 동의하고 고른 `js/ui/listen.js`의 음성 인식과, 열쇠(패스키)가 휴대폰의 계정에 맞춰질 수 있는 `js/ui/fingerprint.js`의 지문으로 열기뿐이다. 다른 외부 기능은 무엇이, 어디로, 언제 나가는지와 끄는 방법을 먼저 설명하고 승인받는다.
+- 서버, 로그인, 외부 전송, 분석 도구를 넣지 않는다. 예외는 사용자가 동의하고 고른 `js/ui/listen.js`의 음성 인식, 휴대폰의 음성에 따라 글이 서버로 갈 수 있는 `js/ui/speak.js`의 읽어 주기, 열쇠(패스키)가 휴대폰의 계정에 맞춰질 수 있는 `js/ui/fingerprint.js`의 지문으로 열기뿐이다. 다른 외부 기능은 무엇이, 어디로, 언제 나가는지와 끄는 방법을 먼저 설명하고 승인받는다.
 - 화면, 규칙, 저장소 코드를 파일로 분리한다. 규칙 코드는 화면과 저장소를 참조하지 않는다.
 - 날짜는 `YYYY-MM-DD` 문자열로 다루고 `js/rules/dates.js`로만 계산한다. `toISOString`을 쓰지 않는다.
 - `index.html`의 콘텐츠 보안 정책을 풀지 않는다. 서비스 워커는 이 앱의 경로와 `lifeboard-app-` 캐시만 다룬다.

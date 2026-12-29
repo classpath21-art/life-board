@@ -1,10 +1,11 @@
-// 전체 화면에서 들어가는 화면: 화면 밝기, 말로 등록, 백업과 복원, 알아 두세요.
+// 전체 화면에서 들어가는 화면: 화면 밝기, 말로 등록, 읽어 주기, 백업과 복원, 알아 두세요.
 
 import { canPickFolder } from './backup-folder.js';
 import { h } from './dom.js';
 import { formatFullDate } from './format.js';
 import { backTo, pageHead } from './heading.js';
 import { storageProblem } from './problem.js';
+import { createReadSetting } from './read-aloud.js';
 import { row } from './row.js';
 import { createThemePicker } from './theme.js';
 import { createVoiceSetting } from './voice-setting.js';
@@ -27,6 +28,14 @@ export function createVoicePage({ loadDirectVoice, actions }) {
   return {
     element: page(['mic', 'evening'], '말로 등록', actions, h('section', {}, h('h2', { class: 'section-title' }, '음성 인식 방법'), sheet(voice.element))),
     refresh: voice.refresh,
+  };
+}
+
+export function createReadPage({ loadReadAloud, actions }) {
+  const reading = createReadSetting({ loadReadAloud, onChange: actions.changeReadAloud });
+  return {
+    element: page(['speaker', 'noon'], '읽어 주기', actions, h('section', {}, h('h2', { class: 'section-title' }, '약 설명 읽어 주기'), sheet(reading.element))),
+    refresh: reading.refresh,
   };
 }
 

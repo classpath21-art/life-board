@@ -696,6 +696,13 @@ summary > .fold-mark { flex: none; }
 .changes li { overflow-wrap: anywhere; }
 
 /* 말로 등록. */
+/* 약 설명 읽어 주기 */
+.read-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.75rem; }
+.read-head > .group-label { margin: 0; }
+.read-toggle { display: inline-flex; flex: none; align-items: center; gap: 0.5rem; }
+.read-toggle.is-reading { border-color: var(--accent); background: var(--soft); color: var(--accent); font-weight: 700; }
+.card-memo .is-reading { background: var(--soft); color: var(--text); }
+
 .voice { margin-bottom: 1.25rem; }
 .voice-toggle { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; border-color: var(--accent); color: var(--accent); }
 .voice .field { margin-block: 0.75rem 0.5rem; }

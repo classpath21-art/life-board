@@ -232,6 +232,15 @@ export function confirmDirectVoice() {
   ], '동의하고 사용', { danger: false });
 }
 
+/** 글이 음성 회사의 서버로 갈 수 있으므로 처음 읽기 전에 동의를 받는다. */
+export function confirmReadAloud() {
+  return confirm('약 설명을 소리로 읽을까요?', [
+    '읽을 글을 휴대폰의 음성 기능에 넘깁니다. 보통 휴대폰 안에서 처리하지만, 고른 음성에 따라 글이 구글이나 삼성 같은 회사의 서버로 갈 수 있습니다. 어느 쪽인지 이 앱은 알 수 없습니다.',
+    '읽어 주기를 누른 칸의 글만 넘깁니다. 다른 기록은 넘기지 않습니다.',
+    '소리가 나므로 주위 사람이 들을 수 있습니다. 언제든 전체의 읽어 주기에서 끌 수 있습니다.',
+  ], '동의하고 사용', { danger: false });
+}
+
 /** 앱 잠금을 켜기 전에 한계를 알리고 백업을 권한다. */
 export function confirmLock({ lastBackup, onBackup }) {
   const last = h('p');

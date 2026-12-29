@@ -5,23 +5,30 @@ import { button, h, labeled } from './dom.js';
 import { COLOR_LABEL, SHAPE_LABEL, SLOT_LABEL, formatSchedule } from './format.js';
 import { foldDetails } from './fold.js';
 import { medicineBadge } from './look.js';
+import { readableText } from './read-aloud.js';
 
 const DETAILS = [['effects', '효능·효과'], ['dosage', '용법·용량'], ['manufacturer', '제조사'], ['memo', '메모']];
 
+// 길게 적는 칸만 읽어 준다. 용법·용량은 처방과 헷갈리지 않게 먼저 알린다.
+const READABLE = ['effects', 'dosage', 'memo'];
+const INTRO = { dosage: '안내문의 일반적인 설명입니다. 처방과 다르면 의사나 약사의 안내를 따르세요.' };
+
 const slotText = ({ schedule, slots }) => (slots.length > 0 ? `${formatSchedule(schedule)} ${slots.map((slot) => SLOT_LABEL[slot]).join(', ')}` : null);
 
-/** 짧은 내용은 바로 보여주고, 긴 설명은 자세히 보기로 접어 둔다. */
-export function medicineInfo(medicine) {
+/** 짧은 내용은 바로 보여주고, 긴 설명은 자세히 보기로 접어 둔다. allowReading을 주면 긴 설명에 읽어 주기 버튼을 둔다. */
+export function medicineInfo(medicine, allowReading = null) {
   const details = DETAILS.filter(([key]) => medicine[key]);
   return [
     h('p', {}, labeled('복용 방법', medicine.directions ?? '없음')),
     h('p', {}, labeled('먹는 때', slotText(medicine) ?? '고르지 않음')),
     h('p', {}, labeled('관련 병명', medicine.condition ?? '없음')),
     medicine.look ? h('p', {}, labeled('모양과 색', `${SHAPE_LABEL[medicine.look.shape]} · ${COLOR_LABEL[medicine.look.color]}`)) : null,
-    details.length > 0 ? foldDetails('자세히 보기', details.map(([key, label]) => [
+    details.length > 0 ? foldDetails('자세히 보기', details.map(([key, label]) => (allowReading && READABLE.includes(key) ? readableText({
+      name: medicine.name, label, text: medicine[key], intro: INTRO[key], allow: allowReading,
+    }) : [
       h('p', { class: 'group-label' }, label),
       h('p', { class: 'card-memo' }, medicine[key]),
-    ])) : null,
+    ]))) : null,
   ];
 }
 
@@ -29,7 +36,7 @@ function medicineCard(medicine, { items }, today, actions) {
   return { badge: medicineBadge(medicine), line: slotText(medicine) ?? medicine.directions ?? '먹는 때를 고르지 않음', body: [
     // 접힌 줄은 통째로 버튼이라 사진을 크게 보는 버튼은 펼친 곳에 둔다.
     medicine.photo ? button('사진 크게 보기', () => actions.showPhoto(medicine), { 'aria-label': `${medicine.name} 사진 크게 보기` }) : null,
-    ...medicineInfo(medicine),
+    ...medicineInfo(medicine, actions.allowReading),
     h('p', {}, labeled('일정', `${items.filter((item) => item.medicineId === medicine.id).length}건`)),
     h('div', { class: 'entry-actions' },
       button('수정', () => actions.editMedicine(medicine.id), { 'aria-label': `${medicine.name} 수정` })),
