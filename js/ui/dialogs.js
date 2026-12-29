@@ -52,9 +52,10 @@ export async function open(title, build, { hasClose = false } = {}) {
 
 /**
  * 확인하면 true. messages는 글자나 요소이다.
+ * stay는 그만두는 버튼의 말이다.
  * word가 있으면 그 말을 적어야 확인 버튼을 누를 수 있다. 되돌릴 수 없는 일에만 쓴다.
  */
-async function confirm(title, messages, label, { danger = true, word = null } = {}) {
+async function confirm(title, messages, label, { danger = true, word = null, stay = '취소' } = {}) {
   return (await open(title, (close) => {
     const accept = button(label, () => close(true), { class: danger ? 'danger' : 'primary', disabled: word !== null });
     const field = word && createField('confirm-word', `계속하려면 아래 칸에 "${word}"라고 적어 주세요`, textInput());
@@ -62,7 +63,7 @@ async function confirm(title, messages, label, { danger = true, word = null } = 
     return h('div', {},
       messages.map((message) => (typeof message === 'string' ? h('p', {}, message) : message)),
       field ? field.element : null,
-      h('div', { class: 'form-actions' }, button('취소', () => close(false), { autofocus: true }), accept));
+      h('div', { class: 'form-actions' }, button(stay, () => close(false), { autofocus: true }), accept));
   })) === true;
 }
 
@@ -83,6 +84,16 @@ export function confirmDelete(item, name) {
     item.repeat && item.completedAt === null ? '반복 일정입니다. 삭제하면 다음 일정도 더 만들어지지 않습니다.' : null,
     UNDO_HINT,
   ].filter(Boolean), '삭제');
+}
+
+/** 고치던 화면에서 저장하지 않고 나가기 전에 묻는다. */
+export function confirmLeave() {
+  return confirm('저장하지 않고 나갈까요?', ['바꾼 내용이 아직 저장되지 않았습니다. 나가면 사라집니다.'], '나가기', { stay: '계속 쓰기' });
+}
+
+/** 등록 화면에 쓰던 내용이 있는데 약 등록을 새로 열 때 묻는다. */
+export function confirmNewDraft() {
+  return confirm('쓰던 내용을 지울까요?', ['등록 화면에 쓰던 내용이 있습니다. 처방받은 약을 지금 등록하면 그 내용은 사라집니다.'], '지우고 약 등록', { stay: '그대로 두기' });
 }
 
 export function confirmDeleteEntry(label, name) {
