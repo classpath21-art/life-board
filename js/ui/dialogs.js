@@ -248,7 +248,7 @@ export function confirmLock({ lastBackup, onBackup }) {
   showLast(lastBackup);
   return confirm('앱 잠금을 켤까요?', [
     '숫자 6자리를 정하고, 숫자를 잊었을 때 쓸 복구 번호를 받습니다. 종이와 펜을 준비해 주세요.',
-    '화면을 가리는 잠금입니다. 기록과 백업 파일을 암호로 바꾸지는 않습니다.',
+    '화면을 가리는 잠금입니다. 기록을 암호로 바꾸지는 않습니다. 백업 파일은 백업과 복원의 백업 파일 잠금에서 따로 잠급니다.',
     '숫자, 지문, 복구 번호를 모두 쓸 수 없으면 기록을 지우고 백업 파일로 되살려야 합니다. 먼저 백업해 두면 안전합니다.',
     last,
     backupFirst(onBackup, () => showLast(todayLocal())),
@@ -273,10 +273,12 @@ export function confirmUnlock(hasFinger) {
 }
 
 /** folderName은 고른 백업 폴더의 이름이고, 고르지 않았으면 null이다. 브라우저가 알려 주지 않아 전체 경로는 보여줄 수 없다. */
-export function confirmBackup({ folderName, fileName }) {
+export function confirmBackup({ folderName, fileName, isLocked }) {
   return confirm('백업 파일을 저장할까요?', [
     h('p', {}, labeled('저장할 곳', folderName ? `${folderName} 폴더` : '다운로드 폴더'), h('br'), labeled('파일 이름', fileName)),
-    '이 파일은 암호화되지 않습니다. 파일을 여는 사람은 숨긴 이름과 메모, 약 사진까지 모두 볼 수 있습니다.',
+    ...(isLocked
+      ? ['정해 둔 비밀번호로 잠가서 저장합니다. 복원할 때 그 비밀번호가 필요합니다.', '비밀번호를 잊었으면 취소하고 백업 파일 잠금에서 먼저 바꾸세요.']
+      : ['이 파일은 잠그지 않습니다. 파일을 여는 사람은 숨긴 이름과 메모, 약 사진까지 모두 볼 수 있습니다.']),
   ], '파일 저장', { danger: false });
 }
 
@@ -324,6 +326,12 @@ function backupFirst(onBackup, onDone = () => {}) {
     }),
     note);
 }
+
+/** 백업 파일 잠금을 끈다. */
+export const confirmBackupUnlock = () => confirm('백업 파일 잠금을 끌까요?', [
+  '다음에 저장하는 파일부터 잠그지 않습니다. 파일을 여는 사람은 내용을 모두 볼 수 있습니다.',
+  '전에 잠근 파일은 그대로 잠겨 있어 그 비밀번호가 필요합니다. 적어 둔 종이를 버리지 마세요.',
+], '잠금 끄기');
 
 /** 지금 데이터를 읽을 수 없으면 current는 null, 파일을 저장한 날을 모르면 fileDate는 null이다. */
 export function confirmRestore({ current, file, fileDate, onBackup }) {

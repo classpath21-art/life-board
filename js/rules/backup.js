@@ -6,12 +6,44 @@ import { SCHEMA_VERSION, upgradeData, validateData, validateItem } from './items
 // localStorage에 들어가는 양보다 넉넉하다. 이보다 크면 이 앱의 백업이 아니다.
 export const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 export const BACKUP_REMIND_DAYS = 14;
+export const LOCKED_FORMAT = 'life-board-locked';
+export const MIN_PASSWORD = 10; // 파일을 가진 사람은 몇 번이고 맞혀 볼 수 있어 앱 잠금보다 길게 한다.
 
 const invalid = (message) => ({ ok: false, error: { code: 'invalid-file', message } });
 
-/** 같은 날의 파일도 구분되게 시각을 넣는다. time은 HH:MM이고, 파일 이름에 쓸 수 없는 쌍점은 뺀다. */
-export function backupFileName(today, time) {
-  return `life-board-backup-${today}-${time.replace(':', '')}.json`;
+/** 같은 날의 파일도 구분되게 시각을 넣는다. time은 HH:MM이고, 파일 이름에 쓸 수 없는 쌍점은 뺀다. 잠근 파일에만 끝에 표시한다. */
+export function backupFileName(today, time, isLocked = false) {
+  return `life-board-backup-${today}-${time.replace(':', '')}${isLocked ? '-잠금' : ''}.json`;
+}
+
+/** 앞뒤의 빈칸은 빼고, 기기마다 다를 수 있는 한글의 저장 방식을 하나로 맞춘다. */
+export const cleanPassword = (text) => text.normalize('NFC').trim();
+
+/** 새 비밀번호의 문제. 없으면 null. */
+export function passwordProblem(text) {
+  const letters = [...cleanPassword(text)];
+  if (letters.length < MIN_PASSWORD) return `${MIN_PASSWORD}자 이상 적어 주세요.`;
+  if (new Set(letters).size < 4) return '같은 글자가 많아 맞히기 쉽습니다. 다르게 정해 주세요.';
+  if ('01234567890123456789'.includes(letters.join('')) || '98765432109876543210'.includes(letters.join(''))) return '이어지는 숫자는 맞히기 쉽습니다. 다르게 정해 주세요.';
+  return null;
+}
+
+const isBase64 = (text, length = null) => typeof text === 'string' && /^[A-Za-z0-9+/]+={0,2}$/.test(text) && text.length % 4 === 0 && (length === null || text.length === length);
+
+/** 잠긴 파일이면 { ok: true, file }, 잠긴 파일인데 잘못되었으면 오류, 잠긴 파일이 아니면 null. 이름이 아니라 내용으로 안다. */
+export function readLocked(text) {
+  let file;
+  try {
+    file = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (file?.format !== LOCKED_FORMAT) return null;
+  if (Number.isInteger(file.version) && file.version > 1) return invalid('더 새로운 버전에서 만든 백업입니다. 앱을 새로 고친 뒤 다시 해 주세요.');
+  // 횟수가 지나치게 크면 앱이 멈추므로 범위를 정한다.
+  const isRight = file.version === 1 && Number.isInteger(file.rounds) && file.rounds >= 100000 && file.rounds <= 5000000
+    && isBase64(file.salt, 24) && isBase64(file.iv, 16) && isBase64(file.data);
+  return isRight ? { ok: true, file } : invalid('잠긴 백업 파일이 손상되었습니다.');
 }
 
 /** 백업 파일 이름에 든 날짜. 시각이 없는 예전 이름도 읽는다. 이름이 바뀌어 알 수 없으면 null. */
@@ -32,9 +64,9 @@ export function countLost(current, file) {
   return Object.fromEntries(COUNTED.map((name) => [name, current[name].length - file[name].length]).filter(([, lost]) => lost > 0));
 }
 
-/** 저장 데이터를 그대로 담는다. */
-export function serializeBackup(data) {
-  return JSON.stringify(data, null, 2);
+/** 저장 데이터를 그대로 담는다. 잠글 내용은 사람이 읽지 않으므로 줄을 나누지 않아 크기를 줄인다. */
+export function serializeBackup(data, isLocked = false) {
+  return JSON.stringify(data, null, isLocked ? 0 : 2);
 }
 
 /** 읽기 전에 크기부터 본다. 문제가 없으면 null. */

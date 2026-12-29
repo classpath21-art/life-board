@@ -387,6 +387,7 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .recent-items button { max-width: 100%; text-align: left; }
 .hint { color: var(--muted); }
 .field button { margin-top: 0.25rem; }
+.concealed { -webkit-text-security: disc; }
 /* 고르는 칸과 새로 추가. 글자를 크게 해 좁아지면 버튼이 아래로 내려간다. */
 .pick-line { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .field .pick-line select { flex: 1 1 9rem; width: auto; min-width: 0; }

@@ -1,6 +1,6 @@
 // 화면 전환과 동작 연결. 규칙과 저장소를 화면에 이어 준다.
 
-import { backupFileDate, backupFileName, checkBackupSize, parseBackup, serializeBackup } from './rules/backup.js';
+import { backupFileDate, backupFileName, checkBackupSize, parseBackup, readLocked, serializeBackup } from './rules/backup.js';
 import { addItem, buildItem, findPending, finishItem, mergeFields, removeItem, restoreItem, undoCompleteAndAdded, updateItem } from './rules/changes.js';
 import { findEntry } from './rules/catalog.js';
 import { clinicCatalog, visitDate } from './rules/clinics.js';
@@ -20,6 +20,8 @@ import { themeAt } from './rules/theme.js';
 import { particle } from './rules/words.js';
 import { createFolderStore, createKeeper, createStore } from './storage/store.js';
 import { pickFolder, saveToFolder } from './ui/backup-folder.js';
+import { isBackupPassword, lockText, makeBackupKey, unlockText } from './ui/backup-lock.js';
+import { askFilePassword, askNewPassword, createBackupLockPage } from './ui/backup-lock-setting.js';
 import { createBoard } from './ui/board.js';
 import { createCalories } from './ui/calories.js';
 import { createCatalogScreen } from './ui/catalog.js';
@@ -27,7 +29,7 @@ import { createClinicForm } from './ui/clinic-form.js';
 import { createClinicList } from './ui/clinics.js';
 import { askDeposit, askPension } from './ui/deposit.js';
 import {
-  askBackupFolder, askExisting, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisited, confirmBackup, confirmClear, confirmDelete,
+  askBackupFolder, askExisting, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisited, confirmBackup, confirmBackupUnlock, confirmClear, confirmDelete,
   confirmDeleteEntry, confirmDirectVoice, confirmLeave, confirmNewDraft, confirmReadAloud, confirmRestore, showPhoto,
 } from './ui/dialogs.js';
 import { createDoseTimesScreen } from './ui/dose-times.js';
@@ -55,6 +57,7 @@ import { createPayments } from './ui/payments.js';
 import { createPensionForm } from './ui/pension-form.js';
 import { createPensionList, createPensions } from './ui/pensions.js';
 import { cancelListening } from './ui/listen.js';
+import { canHash } from './ui/secret.js';
 import { createSettings } from './ui/settings.js';
 import { createStoryPage } from './ui/story.js';
 import { createAboutPage, createBackupPage, createReadPage, createThemePage, createLettersPage, createVoicePage } from './ui/settings-pages.js';
@@ -151,17 +154,31 @@ async function setBackupFolder(folder, onUndo = null) {
   afterChange(`이제 백업을 ${folder ? `${folder.name} 폴더` : '다운로드 폴더'}에 저장합니다.`, onUndo);
 }
 
+// 백업 파일을 잠그는지와 잠그는 열쇠. 켜져 있는데 열쇠가 없으면 잠그지 않은 파일을 몰래 만들지 않고 알린다.
+let backupKey = null;
+const backupKeyReady = folderStore.loadKey().then((key) => {
+  backupKey = key;
+  if (key) refresh();
+});
+const getBackupLock = () => ({ isOn: store.loadBackupLock(), key: backupKey });
+
 // 확인을 받고 고른 폴더나 다운로드 폴더에 백업 파일을 저장한다. 성공하면 message에 저장한 곳을 담고, 그만두면 null.
 async function saveBackupFile() {
-  await folderReady;
+  await Promise.all([folderReady, backupKeyReady]);
   const folder = backupFolder;
+  const { isOn: isLocked, key } = getBackupLock();
+  if (isLocked && !key) return { ok: false, error: { code: 'no-key', message: '백업을 잠그는 열쇠를 찾지 못해 저장하지 않았습니다. 백업 파일 잠금에서 비밀번호를 다시 정해 주세요.' } };
   const now = new Date();
   const today = todayLocal(now);
-  const name = backupFileName(today, timeLocal(now));
-  if (!await confirmBackup({ folderName: folder?.name ?? null, fileName: name })) return null;
+  const name = backupFileName(today, timeLocal(now), isLocked);
+  if (!await confirmBackup({ folderName: folder?.name ?? null, fileName: name, isLocked })) return null;
   const loaded = store.load();
   if (!loaded.ok) return loaded;
-  const text = serializeBackup(loaded.data);
+  let text = serializeBackup(loaded.data, isLocked);
+  if (isLocked) {
+    text = await lockText(text, key).catch(() => null);
+    if (text === null) return { ok: false, error: { code: 'lock-failed', message: '백업 파일을 잠그지 못해 저장하지 않았습니다. 다시 시도해 주세요.' } };
+  }
   let message = '백업 파일을 다운로드 폴더에 내려받습니다.';
   if (folder && await saveToFolder(folder, name, text)) {
     message = `${folder.name} 폴더에 저장하고 내용을 확인했습니다.`;
@@ -297,7 +314,9 @@ async function eraseAll() {
   const result = store.clearAll();
   if (!result.ok) return result;
   await folderStore.save(null);
+  await folderStore.saveKey(null);
   backupFolder = null;
+  backupKey = null;
   addForm = null;
   pastForm = null;
   return result;
@@ -416,6 +435,36 @@ const actions = {
   voice: () => navigate('voice'),
   reading: () => navigate('reading'),
   backup: () => navigate('backup'),
+  /** 꺼져 있으면 바로 비밀번호를 정하고, 켜져 있으면 관리하는 화면을 연다. */
+  async backupLock() {
+    await backupKeyReady;
+    if (store.loadBackupLock() || !canHash()) navigate('backupLock');
+    else await actions.setBackupPassword();
+  },
+  async setBackupPassword() {
+    const isChange = store.loadBackupLock();
+    const isSaved = await askNewPassword(isChange, async (password) => {
+      const key = await makeBackupKey(password).catch(() => null);
+      if (!key) return { ok: false, error: { message: '이 브라우저에서는 백업 파일을 잠글 수 없습니다.' } };
+      const saved = await folderStore.saveKey(key);
+      if (!saved.ok) return saved;
+      backupKey = key;
+      return store.saveBackupLock(true);
+    });
+    if (isSaved) afterChange(isChange ? '비밀번호를 바꿨습니다. 새 비밀번호로 잠근 백업 파일을 저장해 두세요.' : '백업 파일 잠금을 켰습니다. 이제 백업 파일 저장을 눌러 잠근 파일을 만들어 두세요.');
+  },
+  checkBackupPassword: (password) => isBackupPassword(password, backupKey),
+  async turnOffBackupLock() {
+    if (!await confirmBackupUnlock()) return;
+    const saved = store.saveBackupLock(false);
+    if (!saved.ok) {
+      reportFailure(saved);
+      return;
+    }
+    backupKey = null;
+    await folderStore.saveKey(null);
+    afterChange('백업 파일 잠금을 껐습니다.');
+  },
   about: () => navigate('about'),
   version: () => navigate('version'),
   checkUpdate: () => updates.check(),
@@ -492,6 +541,13 @@ const actions = {
     } catch {
       return { ok: false, error: { code: 'read-failed', message: '파일을 읽지 못했습니다. 다시 골라 주세요.' } };
     }
+    const locked = readLocked(text);
+    if (locked) {
+      if (!locked.ok) return locked;
+      if (!canHash()) return { ok: false, error: { code: 'no-crypto', message: '이 브라우저에서는 잠긴 백업 파일을 열 수 없습니다.' } };
+      text = await askFilePassword(backupFileDate(file.name), (password) => unlockText(locked.file, password));
+      if (text === null) return { ok: true };
+    }
     const parsed = parseBackup(text);
     if (!parsed.ok) return parsed;
 
@@ -518,10 +574,10 @@ const actions = {
 
 let updates = null; // 새 버전 알림. 화면을 모두 만든 뒤에 시작한다.
 const foldMemory = createFoldMemory(store);
-const context = { load: store.load, loadFolds: store.loadFolds, foldMemory, loadLastBackup: store.loadLastBackup, getKeepState: keeper.state, getBackupFolder: () => backupFolder, loadTheme: store.loadTheme, loadLetters: store.loadLetters, loadDirectVoice: store.loadDirectVoice, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
+const context = { load: store.load, loadFolds: store.loadFolds, foldMemory, loadLastBackup: store.loadLastBackup, getKeepState: keeper.state, getBackupFolder: () => backupFolder, getBackupLock, loadTheme: store.loadTheme, loadLetters: store.loadLetters, loadDirectVoice: store.loadDirectVoice, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
-  theme: createThemePage(context), letters: createLettersPage(context), folds: createFoldsPage(context), voice: createVoicePage(context), reading: createReadPage(context), backup: createBackupPage(context), about: createAboutPage(context), version: createVersionPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
+  theme: createThemePage(context), letters: createLettersPage(context), folds: createFoldsPage(context), voice: createVoicePage(context), reading: createReadPage(context), backup: createBackupPage(context), backupLock: createBackupLockPage(context), about: createAboutPage(context), version: createVersionPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
   clinics: createClinicList(context), medicines: createMedicineList(context),
   payees: createPayeeList(context), payKinds: createPayKindList(context), payments: createPayments(context),
   pensions: createPensions(context), pensionList: createPensionList(context),
@@ -762,7 +818,7 @@ const ADD_BUTTON = {
 
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
-  theme: 'settings', letters: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
+  theme: 'settings', letters: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', backupLock: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };

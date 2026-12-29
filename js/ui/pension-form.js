@@ -33,7 +33,7 @@ export function createPensionForm({ loadData, previous = null, ...options }) {
   };
   const hint = (name, text) => fields[name].element.append(h('p', { class: 'hint' }, text));
   hint('name', '예: 가입한 상품 이름, 내 국민연금');
-  hint('company', '계좌번호나 증권번호는 적지 마세요. 백업 파일은 암호화되지 않습니다.');
+  hint('company', '계좌번호나 증권번호는 적지 마세요. 잠그지 않은 백업 파일은 누구나 열 수 있습니다.');
   hint('startDate', '연금을 받기 시작한 날입니다. 증권이나 지급 안내에서 확인하세요.');
   hint('holidayRule', '상품마다 다릅니다. 모르면 그대로 두고, 통장에 들어온 날을 본 뒤 고치세요.');
   hint('guaranteeYears', '일찍 사망해도 가족이 이어 받는 기간입니다. 10을 적으면 개시일부터 10년을 셉니다.');
