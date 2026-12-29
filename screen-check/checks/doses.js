@@ -9,6 +9,9 @@ export default async function check(open) {
   const isOpen = async () => (await top.getAttribute('aria-expanded')) === 'true' && await button(/^복용 기록 보기/).isVisible();
   const doses = async () => (await app.stored()).doses.map(({ slot, status, time }) => [slot, status, time]);
   await app.has('오늘 먹을 약 2개 남았어요');
+  // 둥근 그림은 약 하나에 한 칸이고, 모두 기록하면 이어진 원이다.
+  const ring = async () => [await page.locator('.ring-done').count(), await page.locator('.ring-left').count(), await page.locator('.ring').getAttribute('aria-label')];
+  assert.deepEqual(await ring(), [0, 2, '2개 중 0개 기록함']);
   // 기록할 시간이면 펼쳐져 있고, 직접 접었다 펼 수 있다.
   assert.ok(await isOpen());
   await top.click();
@@ -17,6 +20,7 @@ export default async function check(open) {
   await button('예시약 가 먹었어요?').first().click();
   assert.deepEqual(await doses(), [['morning', 'taken', '11:30']]);
   await app.has('오늘 먹을 약 1개 남았어요');
+  assert.deepEqual(await ring(), [1, 1, '2개 중 1개 기록함']);
   assert.ok(!(await isOpen()), '기록을 마치면 접힌다');
   await app.look('1-taken');
   await app.undo();
@@ -35,6 +39,8 @@ export default async function check(open) {
   await button('예시약 가 먹었어요?').click();
   await app.has('오늘 약을 모두 기록했어요');
   assert.ok(!(await isOpen()));
+  assert.equal(await page.locator('.ring-done').count(), 1);
+  assert.equal(await page.locator('.ring-done').getAttribute('stroke-dasharray'), null);
   // 연 곳으로 돌아간다.
   await top.click();
   await button(/^복용 기록 보기/).click();
