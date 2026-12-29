@@ -58,11 +58,40 @@ export default async function check(open) {
   });
   await reopen('셋째 현황판');
 
+  // 버전 화면에서 눌러 확인한다. 최신, 새 버전, 확인하지 못함을 알리고 맨 위의 알림과 겹치지 않는다.
+  const openVersion = async () => {
+    await app.menu('전체');
+    await app.button(/^버전/).click();
+  };
+  const status = page.locator('.version-status');
+  await openVersion();
+  assert.equal(await status.isVisible(), false);
+  await app.look('2-version');
+  await app.button('새 버전 확인').click();
+  await status.getByText('✓ 최신 버전입니다').waitFor();
+  await app.look('2-version-latest');
+  server.patch.set('js/ui/board.js', (text) => text.replace("'현황판'", "'넷째 현황판'"));
+  await app.button('새 버전 확인').click();
+  await status.getByText('새 버전이 있습니다').waitFor();
+  assert.equal(await notice.isVisible(), false);
+  assert.equal(await app.button('새 버전 확인').count(), 0);
+  await app.look('2-version-ready');
+  await app.button('새로 열기').click();
+  await notice.waitFor({ state: 'hidden' });
+  await app.menu('현황판');
+  await page.locator('h1', { hasText: '넷째 현황판' }).waitFor();
+
+  await openVersion();
+  const errorsBefore = app.errors.length;
   await server.close();
+  await app.button('새 버전 확인').click();
+  await status.getByText('확인하지 못했습니다').waitFor();
+  await app.look('2-version-failed');
+  app.errors.splice(errorsBefore); // 끊긴 인터넷으로 브라우저가 남긴 오류
   await page.close();
   const later = await context.newPage();
   await later.goto(server.url);
-  assert.equal(await later.locator('h1').innerText(), '셋째 현황판');
+  assert.equal(await later.locator('h1').innerText(), '넷째 현황판');
   await later.locator('.nav').getByRole('button', { name: '지출' }).click();
   assert.equal(await later.locator('h1').innerText(), '지출');
   // 음식 자료도 인터넷 없이 읽는다.

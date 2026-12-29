@@ -18,6 +18,7 @@ const FILES = [
   './icons/hills-512.png',
   './js/app.js',
   './js/data/foods.js',
+  './js/data/versions.js',
   './js/rules/backup.js',
   './js/rules/bill.js',
   './js/rules/catalog.js',
@@ -88,7 +89,7 @@ const FILES = [
   './js/ui/story.js',
   './js/ui/theme.js',
   './js/ui/toast.js', './js/ui/unsaved.js',
-  './js/ui/update.js', './js/ui/totals.js',
+  './js/ui/update.js', './js/ui/version.js', './js/ui/totals.js',
   './js/ui/voice-entry.js',
   './js/ui/voice-setting.js',
 ];
@@ -154,7 +155,13 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data === 'is-update-ready') event.waitUntil(tellIfReady());
-  if (event.data === 'check-update') event.waitUntil(download().then(tellIfReady, () => {}));
+  // 물은 화면에는 결과를 답하고, 새 버전이면 열려 있는 모든 화면에 알린다.
+  if (event.data === 'check-update') {
+    event.waitUntil(download().then(async () => {
+      event.ports[0]?.postMessage(await isReady() ? 'ready' : 'latest');
+      await tellIfReady();
+    }).catch(() => event.ports[0]?.postMessage('failed')));
+  }
 });
 
 async function fromCache(url, request) {

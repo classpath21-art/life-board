@@ -128,3 +128,12 @@ export function formatTime(time) {
 export function formatRepeat(repeat) {
   return repeat.kind === 'everyNMonths' ? `${repeat.months}개월마다` : REPEAT_LABEL[repeat.kind];
 }
+
+/** "12월 30일". 요일과 해가 필요 없는 버전 기록에 쓴다. */
+export function formatDay(date) {
+  const [, month, day] = date.split('-').map(Number);
+  return `${month}월 ${day}일`;
+}
+
+/** "2026년 12월 30일" */
+export const formatLongDay = (date) => `${Number(date.slice(0, 4))}년 ${formatDay(date)}`;

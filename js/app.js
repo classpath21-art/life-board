@@ -61,6 +61,7 @@ import { applyTheme } from './ui/theme.js';
 import { stopSpeaking } from './ui/speak.js';
 import { showToast } from './ui/toast.js';
 import { startUpdates } from './ui/update.js';
+import { createVersionPage } from './ui/version.js';
 import { formState, isChanged } from './ui/unsaved.js';
 
 const DAY_CHECK_MS = 15000;
@@ -396,6 +397,10 @@ const actions = {
   reading: () => navigate('reading'),
   backup: () => navigate('backup'),
   about: () => navigate('about'),
+  version: () => navigate('version'),
+  checkUpdate: () => updates.check(),
+  openUpdate: () => updates.open(),
+  isUpdateReady: () => Boolean(updates?.isReady()),
   story: () => navigate('story'),
   lock: () => navigate('lock'),
   saveBackup: saveBackupFile,
@@ -491,10 +496,11 @@ const actions = {
   },
 };
 
+let updates = null; // 새 버전 알림. 화면을 모두 만든 뒤에 시작한다.
 const context = { load: store.load, loadLastBackup: store.loadLastBackup, getKeepState: keeper.state, getBackupFolder: () => backupFolder, loadTheme: store.loadTheme, loadDirectVoice: store.loadDirectVoice, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
-  theme: createThemePage(context), voice: createVoicePage(context), reading: createReadPage(context), backup: createBackupPage(context), about: createAboutPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
+  theme: createThemePage(context), voice: createVoicePage(context), reading: createReadPage(context), backup: createBackupPage(context), about: createAboutPage(context), version: createVersionPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
   clinics: createClinicList(context), medicines: createMedicineList(context),
   payees: createPayeeList(context), payKinds: createPayKindList(context), payments: createPayments(context),
   pensions: createPensions(context), pensionList: createPensionList(context),
@@ -735,7 +741,7 @@ const ADD_BUTTON = {
 
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
-  theme: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', about: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
+  theme: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };
@@ -871,4 +877,4 @@ navigate('board', null, true);
 
 // 오프라인 실행과 새 버전 알림. 등록하지 못해도 앱은 그대로 쓸 수 있다.
 navigator.serviceWorker?.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
-startUpdates(container, async () => !hasUnsaved() || confirmLeave());
+updates = startUpdates(container, { canReload: async () => !hasUnsaved() || confirmLeave(), onReady: () => views.version.refresh() });
