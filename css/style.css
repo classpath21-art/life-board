@@ -227,6 +227,7 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 /* 접는 묶음. 접혀 있어도 가장 급한 날짜는 보인다. */
 .fold-title { font-size: 1.125rem; font-weight: 700; }
 [aria-expanded="true"] > .fold-mark, details[open] > summary > .fold-mark { transform: rotate(180deg); }
+.fold-count { color: var(--muted); font-size: 1rem; font-weight: 500; white-space: nowrap; }
 .fold-line { color: var(--muted); font-size: 1rem; }
 /* 날짜와 시각은 줄 중간에서 끊지 않는다. */
 .keep { display: inline-block; }
@@ -275,8 +276,10 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .help { padding-block: 0; }
 .help summary { padding-block: 0.875rem; }
 .help details[open] summary { color: var(--accent); }
+.help summary .row-note { display: block; font-weight: 400; }
 .help details > p { margin-bottom: 0.75rem; }
 .help p > strong, .help p > span { display: block; }
+.about-list strong { display: block; }
 .help .address { color: var(--muted); overflow-wrap: anywhere; user-select: all; }
 .help details > .go-to { margin-block: 0 1rem; }
 
@@ -862,6 +865,7 @@ dialog.lock { width: 100%; max-width: none; height: 100dvh; max-height: none; ma
     main { padding-inline: 0.625rem; }
     .fold-box { margin-inline: -0.375rem; padding-inline: 0.625rem; }
     .card { grid-template-columns: minmax(0, 1fr); }
+    .guide-line { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
     .tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .tools button { padding-inline: 0.25rem; }
     .choices button:has(.icon) { flex-direction: column; gap: 0; }

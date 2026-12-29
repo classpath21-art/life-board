@@ -89,7 +89,7 @@ export function createBoard({ load, loadLastBackup, foldMemory, actions }) {
       else summary = line(none, next ? [' · ', h('span', { class: 'keep' }, `다음 ${formatShortDate(next, today)}`)] : null);
       const lines = [summary, left > 0 ? line('이번 달 ', h('span', { class: 'keep' }, formatMoney(left))) : null];
       // 건수가 0이면 제목에 쓰지 않는다.
-      return createFold(fold.group, [kindBadge(fold.type), foldText(shown.length > 0 ? `${fold.title} ${shown.length}건` : fold.title, lines)], [
+      return createFold(fold.group, [kindBadge(fold.type), foldText(fold.title, lines, shown.length > 0 ? `${shown.length}건` : null)], [
         ...notes.map((note) => h('p', { class: 'hint' }, note)),
         ...(shown.length > 0 ? monthLists(shown, isMedicine ? ' 소진' : '') : []),
         shown.length === 0 && hidden === 0 ? h('p', { class: 'none' }, '일정이 없습니다.') : null,

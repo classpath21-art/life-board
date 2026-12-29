@@ -22,7 +22,7 @@ export default async function check(open) {
   // 처음에는 세 묶음이 접혀 있어 도구와 함께 한 화면에 들어온다.
   await app.menu('전체');
   const groups = page.locator('.settings .fold-button');
-  assert.deepEqual(await page.locator('.settings .fold-title').allInnerTexts(), ['하루챙김 관리', '환경 설정', '앱 정보']);
+  assert.deepEqual(await page.locator('.settings .fold-title').allInnerTexts(), ['하루챙김 관리 5개', '환경 설정 6개', '앱 정보 3개']);
   assert.deepEqual(await groups.evaluateAll((all) => all.map((group) => group.getAttribute('aria-expanded'))), ['false', 'false', 'false']);
   const [last, nav] = [await groups.last().boundingBox(), await page.locator('.nav').boundingBox()];
   if (page.viewportSize().width < 600) assert.ok(last.y + last.height <= nav.y, '한 화면에 들어오지 않습니다');
@@ -109,7 +109,7 @@ export default async function check(open) {
   await app.look('4-guide');
   for (const index of [1, 2, 3]) await folds.nth(index).click();
   // 보기는 누를 수 없다.
-  assert.equal(await page.getByRole('img', { name: /^보기: / }).count(), 20);
+  assert.equal(await page.getByRole('img', { name: /^보기: / }).count(), 22);
   assert.deepEqual(await page.locator('.guide-sample :is(button, input)').evaluateAll((all) => all.filter((sample) => {
     sample.focus();
     const { left, top, width, height } = sample.getBoundingClientRect();
@@ -121,6 +121,8 @@ export default async function check(open) {
   await app.look('4-guide-colors');
   await button('사용 방법 화면으로 돌아가기').click();
   await app.look('4-help');
+  assert.deepEqual(await page.locator('main .fold-title').allInnerTexts(), ['일정과 약 10개', '지출과 연금 12개', '화면과 설정 5개', '백업과 보안 7개']);
+  for (const group of await page.locator('main .fold-button').all()) await group.click();
   const questions = page.locator('.help details');
   for (let index = 0; index < await questions.count(); index += 1) {
     await questions.nth(index).locator('summary').click();

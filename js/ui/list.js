@@ -70,7 +70,7 @@ export function createList({ load, foldMemory, actions }) {
       items.length > 0
         ? h('div', { class: 'sheet' }, KIND_ORDER.map((type) => [type, items.filter((item) => item.type === type)])
           .filter(([, members]) => members.length > 0)
-          .map(([type, members]) => (isMain() ? mainFolds : foundFolds).fold(type, [kindBadge(type), foldText(`${KIND_TITLE[type]} ${members.length}건`)],
+          .map(([type, members]) => (isMain() ? mainFolds : foundFolds).fold(type, [kindBadge(type), foldText(KIND_TITLE[type], null, `${members.length}건`)],
             h('ul', { class: 'cards fold-box' }, members.map((item) => listCard(item, result.data, today, actions))), { level: 'h2', className: `kind-${type}` })))
         : h('p', { class: 'none' }, filter.query.trim() ? '찾는 일정이 없습니다.' : '일정이 없습니다.'),
     ].flat());

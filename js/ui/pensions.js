@@ -42,7 +42,7 @@ const rowChange = ({ change }, before) => ({
 
 /** 연금마다: 색, 이름, 받은 금액, 비율. noteOf는 줄마다 덧붙일 글이다. */
 function pensionRows(folds, key, rows, paid, noteOf) {
-  return foldGroup(folds, key, { picture: 'list', tone: 'pension', title: '연금마다', line: `${rows.length}개 · ${paid > 0 ? formatMoney(paid) : `입금 예정 ${formatMoney(rows.reduce((sum, { left }) => sum + left, 0))}`}` },
+  return foldGroup(folds, key, { picture: 'list', tone: 'pension', title: '연금마다', count: `${rows.length}개`, line: paid > 0 ? formatMoney(paid) : `입금 예정 ${formatMoney(rows.reduce((sum, { left }) => sum + left, 0))}` },
     h('div', { class: 'fold-box' }, rows.map((row) => {
       const percent = paid > 0 ? (row.paid / paid) * 100 : 0;
       const share = percent > 0 && percent < 1 ? '1% 미만' : `${Math.round(percent)}%`;
@@ -101,7 +101,7 @@ export function createPensions({ load, foldMemory, actions }) {
       byPension.length > 1 ? pensionRows(folds, 'month-pensions', byPension, paid, (row) => rowChange(row, `${Number(before.slice(5))}월`)) : null,
       // 확인할 것이 있으면 펼쳐 둔다. 다 확인한 달에 접은 것이 확인할 달까지 이어지지 않게 이름을 나눈다.
       entries.length > 0 ? foldGroup(folds, waiting > 0 ? 'deposits-waiting' : 'deposits', {
-        picture: waiting > 0 ? 'clock' : 'check', tone: 'pension', title: `입금 ${entries.length}건`, startsOpen: waiting > 0, remembers: waiting === 0,
+        picture: waiting > 0 ? 'clock' : 'check', tone: 'pension', title: '입금', count: `${entries.length}건`, startsOpen: waiting > 0, remembers: waiting === 0,
         line: waiting > 0 ? `아직 확인하지 않은 입금 ${waiting}건` : `✓ 모두 ${allPaid ? '입금 완료' : '확인함'}`,
       }, h('div', { class: 'fold-box' }, entries.map((entry) => depositRow(entry, today, actions)))) : h('p', { class: 'none' }, '이 달에 받는 연금이 없습니다.'),
       h('p', { class: 'hint' }, MONTH_HINT),

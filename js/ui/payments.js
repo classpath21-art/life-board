@@ -94,7 +94,7 @@ export function createPayments({ load, foldMemory, actions }) {
   // 예정, 완료, 건너뜀으로 묶는다. 이번 달과 지난달의 예정은 챙길 것이라 처음부터 펼쳐 둔다.
   const paymentFolds = (groups, data, today, { prefix, titles = {}, notes = {}, open = null }) => FOLDS.filter(([key]) => groups[key].length > 0)
     .map(([key, title, picture]) => foldGroup(folds, `${prefix}-${key}`, {
-      picture, tone: 'payment', title: `${titles[key] ?? title} ${groups[key].length}건`, startsOpen: key === open,
+      picture, tone: 'payment', title: titles[key] ?? title, count: `${groups[key].length}건`, startsOpen: key === open,
       line: key === 'skipped' ? '내지 않고 넘긴 납부' : amountLine(groups[key].map(({ amount }) => amount)),
     }, notes[key] ? h('p', { class: 'hint' }, notes[key]) : null, h('div', { class: 'fold-box' }, groups[key].map((item) => paymentRow(item, data, today, actions)))));
 
@@ -116,7 +116,7 @@ export function createPayments({ load, foldMemory, actions }) {
         h('p', {}, count > 0 ? `납부 ${count}건 · 병원비는 넣지 않음` : '다음 달에 낼 납부가 없습니다.'),
         paid > 0 ? h('p', {}, `미리 낸 금액 ${formatMoney(paid)}`) : null,
         missingNote(missing))),
-      kinds.length > 0 ? foldGroup(folds, 'next-kinds', { picture: 'list', tone: 'payment', title: '종류별 예정', line: `${kinds.length}개 · 약 ${formatMoney(total)}`, startsOpen: true },
+      kinds.length > 0 ? foldGroup(folds, 'next-kinds', { picture: 'list', tone: 'payment', title: '종류별 예정', count: `${kinds.length}개`, line: `약 ${formatMoney(total)}`, startsOpen: true },
         h('div', { class: 'fold-box' }, kinds.map(kindRow)),
         h('p', { class: 'hint' }, '아직 등록되지 않은 다음 납부도 내는 주기에 맞춰 넣었습니다. 실제 금액과 다를 수 있습니다.')) : null,
       ...paymentFolds(groups, data, today, { prefix: 'next', titles: { planned: '이미 등록된 납부' }, notes: { planned: differs ? '앞에 낸 금액을 옮겨 적은 것이라 위의 예정과 다를 수 있습니다.' : null } }),
@@ -149,7 +149,7 @@ export function createPayments({ load, foldMemory, actions }) {
         h('h2', { class: 'section-title overdue' }, `확인 필요 ${groups.check.length}건`), rows(groups.check)) : null,
       rankSection(folds, data, month, today, rankView, { onOpen: (rank) => openRank(month, rank), onFill: actions.payees, onMode: drawBar }),
       ...sections,
-      visits.length > 0 ? foldGroup(folds, 'month-visits', { picture: 'hospital', tone: 'visit', title: `다녀온 병원 ${visits.length}건`, line: amountLine(visits.map((visit) => (hasCost(visit) ? visitCost(visit) : null))) },
+      visits.length > 0 ? foldGroup(folds, 'month-visits', { picture: 'hospital', tone: 'visit', title: '다녀온 병원', count: `${visits.length}건`, line: amountLine(visits.map((visit) => (hasCost(visit) ? visitCost(visit) : null))) },
         h('div', { class: 'fold-box' }, visits.map((visit) => visitRow(visit, data, today, actions)))) : null,
       groups.check.length + sections.length + visits.length === 0 ? h('p', { class: 'none' }, '이 달의 지출이 없습니다.') : null,
       month > current ? h('p', { class: 'hint' }, '계속 내는 납부는 앞의 납부를 완료하거나 건너뛰면 다음 것이 나옵니다.') : null,

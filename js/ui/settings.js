@@ -22,7 +22,7 @@ const tool = (iconName, tone, title, note, onclick) => button([iconBadge(iconNam
 export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, loadFolds, loadDirectVoice, loadReadAloud, loadLock, foldMemory, actions }) {
   const status = h('div');
   const folds = foldMemory.state('settings');
-  const group = (key, [picture, tone], title, line, ...rows) => foldGroup(folds, key, { picture, tone, title, line }, h('div', { class: 'fold-box' }, rows));
+  const group = (key, [picture, tone], title, line, ...rows) => foldGroup(folds, key, { picture, tone, title, line, count: `${rows.length}개` }, h('div', { class: 'fold-box' }, rows));
   const [clinicNote, medicineNote, payeeNote, pensionNote, themeNote, lettersNote, foldsNote, voiceNote, readNote, backupNote, lockNote] = Array.from({ length: 11 }, () => h('span'));
 
   const element = h('div', { class: 'narrow' },

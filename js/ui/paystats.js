@@ -214,6 +214,7 @@ export function rankRow(rank, index, all, { series, leftName, change = null, onO
 export function rankSection(folds, data, period, today, view, { onOpen, onFill, onMode = () => {} }) {
   const element = h('div');
   const line = h('span');
+  const count = h('span');
   const isYear = period.length === 4;
   const leftName = !isYear && period < today.slice(0, 7) ? '미납' : (isYear ? '납부할 금액' : '납부 예정');
 
@@ -232,6 +233,7 @@ export function rankSection(folds, data, period, today, view, { onOpen, onFill, 
       element.querySelector('.rank-modes [aria-pressed="true"]').focus();
     }, { 'aria-pressed': String(view.by === by) });
 
+    count.textContent = `${ranks.length}개`;
     if (ranks.length > 0) line.textContent = `1위 ${partName(ranks[0])} ${rankAmount(ranks[0], all)}`;
     element.replaceChildren(
       h('div', { class: 'choices rank-modes', role: 'group', 'aria-label': '묶는 방법' }, pick('kind', '종류별'), pick('category', '분류별')),
@@ -248,7 +250,7 @@ export function rankSection(folds, data, period, today, view, { onOpen, onFill, 
     return ranks.length > 0;
   }
 
-  return draw() ? foldGroup(folds, isYear ? 'year-rank' : 'month-rank', { picture: 'list', tone: 'payment', title: '금액이 큰 순서', line }, element) : null;
+  return draw() ? foldGroup(folds, isYear ? 'year-rank' : 'month-rank', { picture: 'list', tone: 'payment', title: '금액이 큰 순서', count, line }, element) : null;
 }
 
 /**
@@ -280,7 +282,7 @@ export function yearSection(folds, tone, entries, year, view, rowOf) {
   const list = h('div');
   const at = entries.findIndex((entry) => entry.year === year);
   const line = entries.slice(at, at + 2).flatMap((entry) => [h('span', { class: 'keep fold-year' }, `${Number(entry.year)}년 ${entry.paid > 0 ? formatMoney(entry.paid) : '기록 없음'}`), ' ']);
-  const element = foldGroup(folds, 'years', { picture: 'calendar', tone, title: '해마다', line }, list);
+  const element = foldGroup(folds, 'years', { picture: 'calendar', tone, title: '해마다', count: `${entries.length}년`, line }, list);
   function draw() {
     const start = Math.max(0, Math.min(at, entries.length - YEARS_SHORT));
     const shown = view.all ? entries : entries.slice(start, start + YEARS_SHORT);
@@ -312,7 +314,7 @@ export function monthList(state, months, { tone, leftName, rowsOf, onOpen }) {
   const filled = months.filter(({ paid, left }) => paid + left > 0).reverse();
   if (filled.length === 0) return null;
   const most = Math.max(...filled.map(({ paid, left }) => paid + left));
-  return foldGroup(state, 'months', { picture: 'calendar', tone, title: '달마다', line: `기록이 있는 ${filled.length}개월의 금액` },
+  return foldGroup(state, 'months', { picture: 'calendar', tone, title: '달마다', count: `${filled.length}개월`, line: '기록이 있는 달의 금액' },
     h('div', { class: 'fold-box' }, filled.map((month) => button([
       h('span', { class: 'row-text' },
         h('span', { class: 'pay-line' }, h('strong', {}, `${Number(month.month.slice(5))}월`), h('strong', { class: 'pay-amount' }, formatMoney(month.paid))),
