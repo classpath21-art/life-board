@@ -7,9 +7,9 @@ import { isHidden, itemTitle } from '../rules/names.js';
 import { payKindOf } from '../rules/payees.js';
 import { button, h, labeled } from './dom.js';
 import {
-  CATEGORY_LABEL, DONE_LABEL, DUE_LABEL, METHOD_LABEL, TYPE_LABEL, formatAmount, formatDate, formatRelative, formatRepeat, formatStatus, formatTime, formatVisitCost,
+  CATEGORY_LABEL, DUE_LABEL, METHOD_LABEL, TYPE_LABEL, formatAmount, formatDate, formatRelative, formatRepeat, formatStatus, formatTime, formatVisitCost,
 } from './format.js';
-import { completeButton, kindBadge } from './kind.js';
+import { ASK_LABEL, completeButton, kindBadge, statusText } from './kind.js';
 import { medicineBadge } from './look.js';
 import { rowAction } from './row.js';
 
@@ -39,8 +39,8 @@ function badgeOf(item, data, hidden = false) {
 }
 
 function doneButton(item, name, actions) {
-  const label = DONE_LABEL[item.type];
-  return completeButton(label, item.type, () => actions.complete(item), { 'aria-label': `${name} ${label}` });
+  const label = ASK_LABEL[item.type];
+  return completeButton(label, () => actions.complete(item), { 'aria-label': `${name} ${label}` });
 }
 
 function doneDateLabel(item) {
@@ -51,7 +51,7 @@ function doneDateLabel(item) {
 export function statusTag(item, data, today) {
   const status = itemStatus(item, today);
   const isAuto = findEntry(data.payees, item.payeeId)?.method === 'auto';
-  return h('span', { class: `tag tag-${status}${status === 'planned' ? ` tag-${item.type}` : ''}` }, formatStatus(item.type, status, isAuto));
+  return statusText(status, item.type, formatStatus(item.type, status, isAuto));
 }
 
 // 상태가 이미 오늘이라고 말하면 날수를 되풀이하지 않는다.

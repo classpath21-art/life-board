@@ -23,9 +23,12 @@ export default async function check(open) {
   await app.has('▲ 7,000원', ranks);
   await app.hasNot('가스비', ranks);
   await app.look('1-month');
-  // 아직 안 낸 줄은 현황판과 같은 말과 체크를 쓰고, 낸 줄은 수정이라고 쓴다.
+  // 아직 안 낸 줄은 현황판과 같은 묻는 말을 쓰고, 낸 줄은 수정이라고 쓴다.
   const mark = page.locator('.complete-mark').first();
-  assert.deepEqual([await mark.innerText(), await mark.locator('svg').count()], ['납부 완료', 1]);
+  assert.deepEqual([await mark.innerText(), await mark.locator('svg').count()], ['납부했어요?', 0]);
+  // 끝난 것에는 체크가 있고 버튼과 말이 다르다.
+  const paid = page.locator('.tag-done').first();
+  assert.deepEqual([await paid.innerText(), await paid.locator('svg').count()], ['납부 완료', 1]);
   assert.equal(await page.locator('.row-edit').first().innerText(), '수정');
   // 월별과 연별, 해마다에서 같은 종류는 같은 색이다.
   const colorsIn = async (area) => [...(await area.locator('.pay-bar-paid').evaluateAll((parts) => parts.map((part) => getComputedStyle(part).fill)))];

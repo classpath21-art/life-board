@@ -148,7 +148,7 @@ export function askPayment({ item, name, last, isLast }, onSave) {
   nextText ? h('p', { class: 'hint' }, nextText) : null,
   formError,
   h('div', { class: 'form-actions' },
-    h('button', { type: 'submit', class: 'primary wide with-icon' }, icon('check'), '납부 완료'),
+    h('button', { type: 'submit', class: 'primary wide' }, '납부 완료로 기록'),
     button('건너뛰기', () => close('skip')),
     button('납부 수정', () => close('edit')))), { hasClose: true });
 }
@@ -186,8 +186,8 @@ export function askExisting(existing, fields, name) {
     isMoved ? h('p', { class: 'hint' }, `그다음 ${noun}도 바꾼 날짜를 기준으로 만듭니다.`) : null,
     existing.dueDate <= today
       ? h('p', { class: 'hint' }, isVisit
-        ? '이미 다녀왔으면 닫고 그 일정에서 방문 완료를 먼저 누르세요.'
-        : `이미 냈으면 닫고 그 납부에서 납부 완료를 먼저 누르세요.${existing.repeat ? ' 다음 납부는 저절로 생깁니다.' : ''}`)
+        ? '이미 다녀왔으면 닫고 그 일정에서 다녀왔어요?를 먼저 누르세요.'
+        : `이미 냈으면 닫고 그 납부에서 납부했어요?를 먼저 누르세요.${existing.repeat ? ' 다음 납부는 저절로 생깁니다.' : ''}`)
       : null,
     h('div', { class: 'form-actions' },
       changes.length > 0 ? button(`그 ${noun} 고치기`, () => close('fix'), { class: 'primary wide' }) : null,

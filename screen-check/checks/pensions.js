@@ -57,7 +57,7 @@ export default async function check(open) {
   await app.hasNot('비밀 연금');
   await app.look('3-board');
 
-  await button('늦은 연금 입금 확인').click();
+  await button('늦은 연금 입금됐어요?').click();
   await app.has('지난번(11월분) 190,000원보다 ▲ 10,000원', dialog);
   await page.locator('#deposit-amount').fill('');
   await page.locator('#deposit-amount').pressSequentially('205000');
@@ -100,7 +100,7 @@ export default async function check(open) {
   await app.settle();
   await button(/^늦은 연금/).click();
   await dialog.locator('button[type=submit]').click();
-  await app.toasted('입금을 확인했습니다');
+  await app.toasted('입금 완료로 기록했습니다');
   await button('연별').click();
   await app.has('올해 받은 연금');
   await app.has('2,290,000원');

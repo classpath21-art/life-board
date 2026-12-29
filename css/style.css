@@ -76,8 +76,7 @@
 /* 줄 전체를 누르는 곳의 오른쪽 글자. 누르면 하는 일을 알린다. */
 .row-edit { display: inline-flex; align-items: center; gap: 0.125rem; color: var(--accent); font-weight: 600; }
 .row-edit > .icon { width: 1rem; height: 1rem; stroke-width: 2.6; }
-.complete-mark { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.25rem 0.625rem; border-radius: 0.625rem; background: var(--tone-soft); color: var(--tone); font-weight: 600; }
-.complete-mark > .icon { width: 1rem; height: 1rem; stroke-width: 3; }
+.complete-mark { padding: 0.25rem 0.625rem; border-radius: 0.625rem; background: var(--soft); color: var(--accent); font-weight: 600; }
 /* 다른 화면으로 가는 짧은 버튼. 카드 안에서는 바탕색을 바꿔 구별한다. */
 .go-to { display: flex; align-items: center; gap: 0.5rem; width: 100%; margin-bottom: 0.75rem; border-color: transparent; background: var(--surface); text-align: left; }
 .sheet .go-to { margin-block: 0.75rem 0; background: var(--bg); }
@@ -119,10 +118,9 @@ button {
   cursor: pointer;
   touch-action: manipulation;
 }
-/* 버튼의 모양은 docs/DESIGN.md를 따른다. 진한 색은 그 화면에서 가장 중요한 버튼에만, 체크와 종류 색(tone-*)은 완료와 확인에만 쓴다. */
+/* 버튼의 모양은 docs/DESIGN.md를 따른다. 진한 색은 그 화면에서 가장 중요한 버튼에만, 체크는 끝난 것에만 쓴다. */
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-button.complete { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; padding-inline: 0.75rem; background: var(--tone-soft); border-color: transparent; color: var(--tone); }
-button.complete > .icon { width: 1.125rem; height: 1.125rem; stroke-width: 3; }
+button.complete { padding-inline: 0.75rem; background: var(--soft); border-color: transparent; color: var(--accent); }
 button:disabled { opacity: 0.55; cursor: default; }
 button.danger { border-color: var(--danger); color: var(--danger); }
 :focus-visible { outline: 3px solid var(--visit); outline-offset: 2px; }
@@ -268,7 +266,8 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .tag-visit { color: var(--visit); }
 .tag-payment { color: var(--payment); }
 .tag-pension { color: var(--pension); }
-.tag-done { color: var(--accent); }
+.tag-done { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--accent); }
+.tag-done > .icon { width: 1.125rem; height: 1.125rem; stroke-width: 3; }
 .tag-taking { color: var(--accent); }
 .card-title { display: flex; align-items: center; gap: 0.625rem; margin-block: 0.25rem; font-size: 1.1875rem; font-weight: 700; line-height: 1.4; }
 .card-detail { font-weight: 600; }

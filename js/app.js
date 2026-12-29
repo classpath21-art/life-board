@@ -232,7 +232,7 @@ function afterDeposit(result, pensionId, message) {
   const more = next === null ? ' 받을 입금을 모두 확인했습니다.' : ` 다음 예정일: ${formatDate(payDate(pension, next).date, todayLocal())}`;
   afterChange(`${message}${more}`, () => {
     const undone = change((data) => undoSaveDeposit(data, result));
-    if (undone.ok) afterChange('입금 확인을 되돌렸습니다.');
+    if (undone.ok) afterChange('입금 완료를 되돌렸습니다.');
     else reportFailure(undone);
   });
 }
@@ -244,7 +244,7 @@ function cancelDeposit(record) {
     return;
   }
   const more = result.returns ? '확인할 입금에 다시 나옵니다.' : '챙기기 시작하기 전이거나 받는 기간에 없는 달이라 확인할 입금에는 나오지 않습니다. 다시 넣으려면 지난 입금 넣기를 쓰세요.';
-  afterChange(`${record.skipped ? '건너뛰기를' : '입금 확인을'} 취소했습니다. ${more}`, () => {
+  afterChange(`${record.skipped ? '건너뛰기를' : '입금 완료를'} 취소했습니다. ${more}`, () => {
     const restored = change((data) => restoreDeposit(data, result.removed));
     if (restored.ok) afterChange('기록을 다시 넣었습니다.');
     else reportFailure(restored);
@@ -279,7 +279,7 @@ const actions = {
     if (answer === 'skip') result = change((latest) => saveDeposit(latest, pensionId, month, { receivedDate: null, amount: null, bank: null, memo: '', skipped: true }));
     if (answer !== 'saved' && answer !== 'skip') return;
     if (!result.ok) reportFailure(result);
-    else afterDeposit(result, pensionId, answer === 'skip' ? '이번 입금을 건너뛰었습니다.' : entry.record ? '입금 기록을 고쳤습니다.' : '입금을 확인했습니다.');
+    else afterDeposit(result, pensionId, answer === 'skip' ? '이번 입금을 건너뛰었습니다.' : entry.record ? '입금 기록을 고쳤습니다.' : '입금 완료로 기록했습니다.');
   },
   /** 연금을 고르게 하고 그 연금의 다음 입금을 확인한다. 연금이 없으면 먼저 추가한다. */
   async addDeposit() {
