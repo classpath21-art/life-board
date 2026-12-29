@@ -169,7 +169,7 @@ export default async function check(open) {
   await dialog.getByRole('button', { name: '닫기' }).click();
 
   // 연금 관리에서 고치고 지운다. 입금 기록이 있으면 지우지 않는다.
-  await app.menu('전체');
+  await app.openAll();
   await button(/^연금 관리/).click();
   await app.look('8-list');
   assert.equal(await button('늦은 연금 수정').count(), 0, '처음에는 접혀 있다');
@@ -226,6 +226,6 @@ export default async function check(open) {
   await dialog.getByRole('button', { name: '새 연금 추가' }).click();
   await page.locator('#pension-kind').waitFor();
   assert.equal(await app.title(), '새 연금 추가');
-  await app.menu('전체');
+  await app.openAll();
   assert.equal(await page.locator('#add').isVisible(), false);
 }

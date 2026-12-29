@@ -25,7 +25,7 @@ export default async function check(open) {
   const marked = () => page.locator('.card-memo .is-reading').allInnerTexts();
   const name = '예시약 가';
   const openMedicine = async () => {
-    await app.menu('전체');
+    await app.openAll();
     await button(/^약 관리/).click();
     if (!await page.locator('details').isVisible()) await page.locator('main .fold-button').first().click();
     await page.locator('details summary').click();
@@ -116,7 +116,7 @@ export default async function check(open) {
   await app.look('3-no-voice');
 
   // 설정에서 끄면 다시 묻는다.
-  await app.menu('전체');
+  await app.openAll();
   await button(/^읽어 주기/).click();
   await app.look('4-setting');
   await button('쓰지 않음').click();

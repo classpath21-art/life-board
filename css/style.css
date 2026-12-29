@@ -246,6 +246,7 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .entry-box > * + * { margin-top: 0.5rem; }
 :is(.form-actions, .go-links) + div > .sheet { margin-top: 1rem; }
 .fold-group { margin-bottom: 0.75rem; }
+.settings .fold-group:last-child { margin-bottom: 0; }
 .fold-year { margin-right: 0.75rem; }
 .fold-group .fold-box > * + * { border-top: 1px solid var(--line); }
 .fold-group .fold-box + .hint { padding-top: 0.5rem; }

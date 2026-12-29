@@ -60,7 +60,7 @@ export default async function check(open) {
 
   // 버전 화면에서 눌러 확인한다. 최신, 새 버전, 확인하지 못함을 알리고 맨 위의 알림과 겹치지 않는다.
   const openVersion = async () => {
-    await app.menu('전체');
+    await app.openAll();
     await app.button(/^버전/).click();
   };
   const status = page.locator('.version-status');

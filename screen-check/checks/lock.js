@@ -43,7 +43,7 @@ export default async function check(open) {
   const lockKey = () => page.evaluate(() => localStorage.getItem('lifeboard:lock'));
 
   // 켜기. 쉬운 숫자와 서로 다른 숫자는 다시 묻는다.
-  await app.menu('전체');
+  await app.openAll();
   await button(/^앱 잠금/).click();
   await app.look('1-off');
   await button('앱 잠금 켜기').click();
@@ -152,7 +152,7 @@ export default async function check(open) {
   assert.equal((await app.stored()).items.length, sampleData().items.length);
 
   // 바로 잠그게 하면 파일을 고르고 와도 잠기고, 확인 창은 열린 뒤에 뜬다.
-  await app.menu('전체');
+  await app.openAll();
   await button(/^앱 잠금/).click();
   await button('바로').click();
   await button('백업과 복원').click();
@@ -169,7 +169,7 @@ export default async function check(open) {
 
   // 숫자 위치를 섞으면 자판을 열 때마다 달라지고, 틀렸을 때와 새 숫자를 정할 때는 섞지 않는다.
   const order = (area) => area.locator('.pin-keys button').filter({ hasText: /^\d$/ }).allInnerTexts().then((texts) => texts.join(''));
-  await app.menu('전체');
+  await app.openAll();
   await button(/^앱 잠금/).click();
   await button('섞기').click();
   assert.equal(await button('섞기').getAttribute('aria-pressed'), 'true');
@@ -188,7 +188,7 @@ export default async function check(open) {
   assert.equal(await order(lock), before);
   await press(NEXT, lock);
   await opened();
-  await app.menu('전체');
+  await app.openAll();
   await button(/^앱 잠금/).click();
   await app.look('5-setting');
   await button(/^숫자 바꾸기/).click();
@@ -226,7 +226,7 @@ export default async function check(open) {
   const fingerLock = finger.page.locator('dialog.lock');
   const window = finger.page.locator('dialog').last();
   await finger.page.reload();
-  await finger.menu('전체');
+  await finger.openAll();
   await finger.button(/^앱 잠금/).click();
   await finger.button('앱 잠금 켜기').click();
   await window.getByRole('button', { name: '숫자 정하기' }).click();

@@ -37,7 +37,7 @@ export default async function check(open) {
   assert.equal(await listens(), 0);
 
   // 동의하기 전에는 듣지 않는다.
-  await app.menu('전체');
+  await app.openAll();
   await button(/^말로 등록/).click();
   await button('구글 음성 인식').click();
   await app.has('구글 서버로 전송됩니다', dialog);

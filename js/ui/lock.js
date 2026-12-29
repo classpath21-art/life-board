@@ -91,7 +91,7 @@ export function createLock({ loadLock, keys, backupInfo, onReset, onOpen }) {
       h('p', {}, '기록은 그대로 있습니다. 여러 번 틀려도 지워지지 않으니 천천히 떠올려 보세요.'),
       error,
       hasFinger ? button([icon('finger'), '지문으로 열기'], () => askFinger((text) => { error.textContent = text; }), { class: 'primary' }) : null,
-      hasFinger ? h('p', { class: 'hint' }, '지문으로 연 뒤 전체 → 앱 잠금에서 숫자를 새로 정할 수 있습니다.') : null,
+      hasFinger ? h('p', { class: 'hint' }, '지문으로 연 뒤 전체 → 환경 설정 → 앱 잠금에서 숫자를 새로 정할 수 있습니다.') : null,
       button('복구 번호로 열기', showCode, { class: hasFinger ? '' : 'primary' }),
       h('p', { class: 'hint' }, '잠금을 켤 때 종이에 적어 둔 8자리 번호입니다. 기록은 지워지지 않습니다.'),
       button('모두 지우고 초기화', showReset, { class: 'danger' }),
