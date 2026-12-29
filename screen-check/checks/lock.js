@@ -16,6 +16,16 @@ async function goAway(page, ms) {
   await setHidden(page, false);
 }
 
+// 앱 아이콘은 제목 위의 가운데에 크게 있고, 마지막 버튼까지 한 화면에 들어간다.
+async function iconAbove(page) {
+  const box = (selector) => page.locator(`dialog.lock ${selector}`).boundingBox();
+  const [image, title, last] = [await box('h1 .app-icon'), await box('h1 span'), await box('.lock-body > button:last-child')];
+  assert.equal(Math.round(image.width), 72);
+  assert.ok(title.y - image.y - image.height >= 16);
+  assert.ok(Math.abs(image.x + image.width / 2 - page.viewportSize().width / 2) <= 1);
+  assert.ok(last.y + last.height <= page.viewportSize().height);
+}
+
 export default async function check(open) {
   const app = await open({ data: sampleData() });
   const { page, button } = app;
@@ -71,6 +81,7 @@ export default async function check(open) {
   await lock.waitFor(); // 브라우저가 닫아도 바로 다시 열린다.
   assert.equal(await page.locator('main').isVisible(), false);
   assert.ok(await app.page.locator('dialog.lock h1 .app-icon').evaluate((image) => image.decode().then(() => image.naturalWidth > 0)));
+  await iconAbove(app.page);
   await app.look('2-locked');
   await page.keyboard.type(PIN);
   await opened();
@@ -212,8 +223,10 @@ export default async function check(open) {
   await device.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: false });
   await goAway(finger.page, 61000);
   await fingerLock.waitFor();
+  await iconAbove(finger.page);
   await finger.look('7-finger');
   await fingerLock.getByRole('button', { name: '숫자로 열기' }).click();
+  await iconAbove(finger.page);
   await finger.look('7-pad');
   await press(PIN, fingerLock);
   await fingerLock.waitFor({ state: 'detached' });
