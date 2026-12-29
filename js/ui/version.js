@@ -43,7 +43,7 @@ export function createVersionPage({ actions }) {
         status, check, reopen)),
       h('section', {}, h('h2', { class: 'section-title' }, '바뀐 내용'),
         h('div', { class: 'sheet help' }, VERSIONS.map(({ number, date, text }) => foldDetails(`버전 ${number} · ${formatDay(date)}`, h('p', {}, text))))),
-      h('p', { class: 'hint copyright' }, '© 2026 하루챙김')),
+      h('p', { class: 'hint copyright' }, '© 2026 하루챙김 ', h('span', { lang: 'en' }, 'Life Board'))),
     // 앞서 확인한 결과는 오래된 것일 수 있어 다시 들어오면 지운다. 확인하는 중이면 그대로 둔다.
     refresh() {
       if (actions.isUpdateReady()) show('ready');

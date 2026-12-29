@@ -120,4 +120,4 @@ node screen-check/run.js
 
 두 번째는 브라우저로 화면을 확인하는 시험이며, 준비는 [screen-check/README.md](screen-check/README.md)에 있습니다.
 
-© 2026 하루챙김
+© 2026 하루챙김 Life Board

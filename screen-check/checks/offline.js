@@ -66,6 +66,7 @@ export default async function check(open) {
   const status = page.locator('.version-status');
   await openVersion();
   assert.equal(await status.isVisible(), false);
+  await app.has('© 2026 하루챙김 Life Board');
   await app.look('2-version');
   await app.button('새 버전 확인').click();
   await status.getByText('✓ 최신 버전입니다').waitFor();
