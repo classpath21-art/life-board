@@ -50,4 +50,12 @@ export default async function check(open) {
   await button('흐름').click();
   await app.has('예시약 가');
   await app.look('4-flow');
+  // 이름이 길어도 수정은 줄의 오른쪽 위에 있다.
+  const heads = await page.locator('.flow-row').evaluateAll((rows) => rows.map((row) => {
+    row.querySelector('.flow-title').textContent = '아주 긴 예시 이름을 가진 약 (이름이 긴 둘째 예시 의원)';
+    const [box, edit, title] = [row, row.querySelector('.row-edit'), row.querySelector('.flow-title')].map((element) => element.getBoundingClientRect());
+    return Math.abs(edit.right - box.right) < 2 && Math.abs(edit.top - title.top) < 8;
+  }));
+  assert.ok(heads.length > 0 && heads.every(Boolean), '수정이 오른쪽 위에 없습니다');
+  await app.look('5-flow-long');
 }

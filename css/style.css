@@ -22,7 +22,7 @@
   --danger: light-dark(#a4261d, #ff9d92);
   --change-more: light-dark(#a4261d, #ff9d92);
   --change-less: light-dark(#1f5987, #93c6f0);
-  /* 오늘 복용의 원. 기록한 칸과 남은 칸. */
+  /* 약을 지나온 만큼과 남은 만큼. 오늘 복용의 원과 흐름의 막대. */
   --dose-done: light-dark(#14936c, #45d19c);
   --dose-left: light-dark(#b9cfc4, #41574c);
   /* 그래프의 몫. 이 차례로 놓아야 색각이 달라도 붙은 색이 구별된다. 마지막은 그 밖이다. */
@@ -313,9 +313,15 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 }
 .flow-title { color: var(--text); font-size: 1.125rem; font-weight: 700; }
 .flow-text { display: block; }
+/* 이름이 길어 줄이 바뀌어도 수정은 오른쪽 위에 둔다. */
+.flow-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
+.flow-head > .card-meta { min-width: 0; }
+.flow-head > .row-edit { flex: none; line-height: 1.6875rem; }
 .flow-chart { height: 1.25rem; margin-block: 0.25rem; }
-.flow-bar { fill: var(--kind); fill-opacity: 0.25; stroke: var(--kind); stroke-width: 1.5; }
-.flow-bar-past, .flow-done { fill: var(--kind); }
+.flow-clip { overflow: hidden; }
+.flow-bar { fill: var(--dose-left); }
+.flow-bar-past { fill: var(--dose-done); }
+.flow-done { fill: var(--kind); }
 .flow-link { stroke: var(--control-line); stroke-width: 2; }
 .flow-pending { fill: var(--bg); stroke: var(--kind); stroke-width: 3; }
 .flow-late { stroke: var(--overdue); }
