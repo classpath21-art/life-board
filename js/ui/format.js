@@ -96,6 +96,16 @@ export function formatRelative(date, today) {
   return days < 0 ? `${-days}일 지남` : `${days}일 뒤`;
 }
 
+/** 이번 달보다 뒤인 날짜의 달. 다음 달이면 '다음 달(1월)', 그 뒤면 '2월'이고, 이번 달이거나 지났으면 null이다. */
+export function formatLaterMonth(date, today) {
+  const [year, month] = date.split('-').map(Number);
+  const [thisYear, thisMonth] = today.split('-').map(Number);
+  const months = (year - thisYear) * 12 + month - thisMonth;
+  if (months <= 0) return null;
+  if (months === 1) return `다음 달(${month}월)`;
+  return daysBetween(today, date) > 300 ? `${year}년 ${month}월` : `${month}월`;
+}
+
 /** isAuto는 자동이체인 납부인지이다. 앱이 통장을 볼 수 없어 직접 확인해야 한다고 알린다. */
 export function formatStatus(type, status, isAuto = false) {
   if (status === 'skipped') return '건너뜀';

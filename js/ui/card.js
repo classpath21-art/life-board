@@ -7,9 +7,9 @@ import { isHidden, itemTitle } from '../rules/names.js';
 import { payKindOf } from '../rules/payees.js';
 import { button, h, labeled } from './dom.js';
 import {
-  CATEGORY_LABEL, DUE_LABEL, METHOD_LABEL, TYPE_LABEL, formatAmount, formatDate, formatRelative, formatRepeat, formatStatus, formatTime, formatVisitCost,
+  CATEGORY_LABEL, DUE_LABEL, METHOD_LABEL, TYPE_LABEL, formatAmount, formatDate, formatRepeat, formatStatus, formatTime, formatVisitCost,
 } from './format.js';
-import { ASK_LABEL, completeButton, kindBadge, statusText } from './kind.js';
+import { ASK_LABEL, completeButton, dueBadges, kindBadge, statusText } from './kind.js';
 import { medicineBadge } from './look.js';
 import { rowAction } from './row.js';
 
@@ -55,7 +55,7 @@ export function statusTag(item, data, today) {
 }
 
 // 상태가 이미 오늘이라고 말하면 날수를 되풀이하지 않는다.
-const relativeText = (item, today) => (itemStatus(item, today) === 'today' ? null : h('span', { class: 'badge' }, formatRelative(item.dueDate, today)));
+const relativeText = (item, today) => (itemStatus(item, today) === 'today' ? null : dueBadges(item.dueDate, today));
 
 /**
  * 현황판 카드. 일정이나 그 병원, 납부 대상이 이름 숨기기이면 종류와 숨김 표시만 보여준다.
@@ -71,7 +71,7 @@ export function boardCard(item, data, today, actions, { inFold = false } = {}) {
   return h('li', { class: `card kind-${item.type} ${classifyDueDate(item.dueDate, today)}` },
     h('div', { class: 'card-main' },
       h('p', { class: 'card-meta' },
-        showsStatus ? relativeText(item, today) : h('span', { class: 'badge' }, formatRelative(item.dueDate, today)),
+        showsStatus ? relativeText(item, today) : dueBadges(item.dueDate, today),
         showsStatus ? statusTag(item, data, today) : null),
       h('h3', { class: 'card-title' }, inFold && !isMedicine ? null : badgeOf(item, data, hidden), h('span', {}, name)),
       extras.map((text) => h('p', {}, text)),
