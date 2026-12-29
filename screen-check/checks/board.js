@@ -61,7 +61,7 @@ export default async function check(open) {
   await app.has('12월 28일');
   await app.has('지남 2건');
 
-  // 지출과 연금은 처음에 접혀 있고 이번 달만 쓴다. 펼치면 올해까지 나오고 지출과 연금 화면의 합계와 같다.
+  // 지출과 연금 현황은 처음에 접혀 있고 이번 달에 끝난 것만 쓴다. 펼치면 기간마다의 상자가 나오고 지출과 연금 화면의 합계와 같다.
   const totalsApp = await open({ data: sampleData((data) => {
     const [pension] = data.pensions;
     pension.startMonth = '2026-11';
@@ -69,25 +69,47 @@ export default async function check(open) {
       id: `deposit-${month}`, pensionId: pension.id, month, dueDate: `${month}-25`, receivedDate: `${month}-25`, amount: 111000 + index * 1000, bank: '예시은행', memo: '', skipped: false,
     }));
   }) });
-  const totals = totalsApp.button(/^지출과 연금/);
+  const totals = totalsApp.button(/^지출과 연금 현황/);
   assert.equal(await totals.getAttribute('aria-expanded'), 'false');
-  assert.match(await totals.innerText(), /이번 달 지출 [\d,]+원\s+이번 달 받은 연금 [\d,]+원/);
+  assert.match(await totals.innerText(), /이번 달 지출 47,000원\s+이번 달 받은 연금 112,000원/);
   await totals.click();
+  assert.deepEqual(await totalsApp.page.locator('.totals-title').allInnerTexts(), ['이번 달', '다음 달', '올해']);
+  await totalsApp.page.locator('.totals').last().scrollIntoViewIfNeeded();
   await totalsApp.look('5-totals');
-  for (const [name, title, mode] of [['이번 달 지출', '지출', '월별'], ['올해 지출', '지출', '연별'], ['이번 달 받은 연금', '연금', '월별'], ['올해 받은 연금', '연금', '연별']]) {
+  for (const [name, amount, title, mode, shown] of [
+    ['이번 달 지출 완료', '47,000원', '지출', '월별', '지출 금액 47,000원'], ['이번 달 지출 예정', '264,000원', '지출', '월별', '이번 달 납부 예정 금액 264,000원'],
+    ['이번 달 지출 합계', '311,000원', '지출', '월별', '합계 311,000원'], ['다음 달 지출 예정', '187,000원', '지출', '월별', '다음 달 납부 예정 금액 약 187,000원'],
+    ['올해 지출 완료', '4,292,000원', '지출', '연별', '올해 지출 금액 4,292,000원'], ['이번 달 연금 완료', '112,000원', '연금', '월별', '이번 달 받은 연금 112,000원'],
+    ['다음 달 연금 예정', '111,000원', '연금', '월별', '입금 예정 111,000원'], ['올해 연금 완료', '223,000원', '연금', '연별', '올해 받은 연금 223,000원'],
+  ]) {
     const cell = totalsApp.button(new RegExp(`^${name} .*자세히 보기`));
-    const amount = await cell.innerText();
+    assert.equal(await cell.innerText(), amount, name);
     await cell.click();
     assert.equal(await totalsApp.title(), title);
     assert.equal(await totalsApp.button(mode).getAttribute('aria-pressed'), 'true', name);
-    await totalsApp.has(name === '이번 달 지출' ? `지출 금액 ${amount}` : amount, name === '이번 달 지출' ? totalsApp.main : totalsApp.page.locator('main .pay-total:visible').first());
+    await totalsApp.has(shown);
     await totalsApp.page.goBack();
     assert.equal(await totals.getAttribute('aria-expanded'), 'true');
   }
 
+  // 기한이 지난 것, 앞선 달의 것, 금액이 없는 것은 있을 때만 알린다.
+  const late = await open({ data: sampleData((data) => {
+    data.pensions[0].startMonth = '2026-11';
+    data.pensions[0].amount = null;
+    data.pensions[0].holidayRule = 'same';
+    const open = { completedAt: null };
+    Object.assign(data.items.find(({ id }) => id === 'mobile-12'), open);
+    Object.assign(data.items.find(({ id }) => id === 'gas-11'), open);
+  }) });
+  await late.button(/^지출과 연금 현황/).click();
+  for (const text of ['예정 가운데 1건은 납부기한이 지났습니다.', '예정 가운데 연금 1건은 입금일이', '앞선 달에 내지 않은 납부 1건(29,500원)은', '앞선 달에 확인하지 않은 연금 1건은', '금액을 적지 않은 1건은']) await late.has(text);
+  await late.page.locator('.totals').first().scrollIntoViewIfNeeded();
+  await late.look('5-totals-late');
+
   // 연금이 없으면 지출만 보여준다.
   const alone = await open({ data: sampleData((data) => { data.pensions = []; }) });
-  await alone.button(/^지출 이번 달/).click();
+  await alone.button(/^지출 현황/).click();
   await alone.hasNot('받은 연금');
+  await alone.hasNot('안 들어온 연금');
   await alone.look('6-no-pension');
 }

@@ -24,7 +24,7 @@ const FILES = [
   './js/rules/completion.js',
   './js/rules/dates.js',
   './js/rules/doses.js',
-  './js/rules/flow.js', './js/rules/foods.js',
+  './js/rules/flow.js', './js/rules/foods.js', './js/rules/forecast.js',
   './js/rules/form.js',
   './js/rules/holidays.js',
   './js/rules/items.js',

@@ -3,6 +3,7 @@
 import { findEntry } from '../rules/catalog.js';
 import { visitDate } from '../rules/clinics.js';
 import { addMonths, todayLocal } from '../rules/dates.js';
+import { forecastMonth, nextMonthOf } from '../rules/forecast.js';
 import { hasCost, visitCost } from '../rules/medical.js';
 import { isHidden, itemTitle } from '../rules/names.js';
 import { monthOf, monthPayments } from '../rules/payments.js';
@@ -15,7 +16,7 @@ import { menuHead } from './heading.js';
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
 import { changeLine, monthBelow, pairBars } from './pay-compare.js';
-import { amountText, formatPeriod, monthList, rankSection, stackBar, yearChart, yearRow, yearSection, withYear } from './paystats.js';
+import { amountText, formatPeriod, monthList, partName, rankSection, stackBar, yearChart, yearRow, yearSection, withYear } from './paystats.js';
 import { storageProblem } from './problem.js';
 
 const GROUPS = [['check', '확인 필요'], ['planned', '납부 예정'], ['done', '납부 완료'], ['skipped', '건너뜀']];
@@ -55,6 +56,12 @@ function leftTitle(month, current) {
   return month === current ? '이번 달 납부 예정 금액' : '납부 예정 금액';
 }
 
+// 예정 금액을 무엇을 보고 정했는지. 숨긴 납부는 건수만 쓴다.
+function basisText({ hidden, count, bases }, month) {
+  const words = { entered: '등록한 금액', lastYear: `지난해 ${Number(month.slice(5))}월에 낸 금액`, last: '지난번에 낸 금액', none: '금액 미입력' };
+  return [count > 1 || hidden ? `${count}건` : null, ...(hidden ? [] : bases.map((basis) => words[basis]))].filter(Boolean).join(' · ');
+}
+
 export function createPayments({ load, actions }) {
   let shown = null; // 보고 있는 달. null이면 이번 달이고, 달이 바뀌면 따라간다. 연별은 이 달의 해를 보여준다.
   let byYear = false;
@@ -76,8 +83,38 @@ export function createPayments({ load, actions }) {
     element.querySelector('.pay-modes [aria-pressed="true"]').focus();
   }
 
+  // 다음 달. 아직 등록되지 않은 납부까지 짐작한 예정과, 이미 등록된 납부를 보여준다. 첫 번째는 합계다.
+  function nextContent(data, month, today) {
+    const { total, count, missing, differs, kinds } = forecastMonth(data, month);
+    const { groups, paid } = monthPayments(data.items, month, today);
+    // 누르면 이번 달까지의 12개월을 연다. 지난해의 같은 달이 들어 있어 근거를 볼 수 있다.
+    const kindRow = (entry) => {
+      const content = [h('span', { class: 'row-text' },
+        h('span', { class: 'pay-line' }, h('strong', {}, partName(entry)), h('strong', { class: 'pay-amount' }, formatMoney(entry.total))),
+        h('span', { class: 'row-note' }, basisText(entry, month)))];
+      return entry.kind ? button([...content, icon('next', 'row-mark')], () => actions.payTrend(monthOf(today), entry.kind.id), { class: 'row' }) : h('div', { class: 'row' }, content);
+    };
+    return [
+      h('section', { class: 'hero pay-hero', 'aria-label': '합계' }, h('div', {},
+        h('p', {}, '다음 달 납부 예정 금액'),
+        h('p', { class: 'pay-total' }, count > 0 ? `약 ${formatMoney(total)}` : formatMoney(0)),
+        h('p', {}, count > 0 ? `납부 ${count}건 · 병원비는 넣지 않음` : '다음 달에 낼 납부가 없습니다.'),
+        paid > 0 ? h('p', {}, `미리 낸 금액 ${formatMoney(paid)}`) : null,
+        missingNote(missing))),
+      kinds.length > 0 ? h('section', { class: 'group', 'aria-label': '종류별 예정' },
+        h('h2', { class: 'section-title' }, '종류별 예정'),
+        h('div', { class: 'sheet' }, kinds.map(kindRow)),
+        h('p', { class: 'hint' }, '아직 등록되지 않은 다음 납부도 내는 주기에 맞춰 넣었습니다. 실제 금액과 다를 수 있습니다.')) : null,
+      ...GROUPS.filter(([key]) => groups[key].length > 0).map(([key, title]) => h('section', { class: 'group' },
+        h('h2', { class: 'section-title' }, `${key === 'planned' ? '이미 등록된 납부' : title} ${groups[key].length}건`),
+        key === 'planned' && differs ? h('p', { class: 'hint group-note' }, '앞에 낸 금액을 옮겨 적은 것이라 위의 예정과 다를 수 있습니다.') : null,
+        h('div', { class: 'sheet' }, groups[key].map((item) => paymentRow(item, data, today, actions))))),
+    ];
+  }
+
   // 첫 번째는 합계이고 나머지는 납부 대상 관리 버튼 아래에 보여줄 것이다. 연별은 두 번째인 해마다까지 버튼 위에 둔다.
   function monthContent(data, month, today) {
+    if (month === nextMonthOf(today)) return nextContent(data, month, today);
     const current = monthOf(today);
     const { groups, visits, paid, left, missing, earlier, earlierTotal } = monthPayments(data.items, month, today);
     const rows = (items) => h('div', { class: 'sheet' }, items.map((item) => paymentRow(item, data, today, actions)));
@@ -240,5 +277,5 @@ export function createPayments({ load, actions }) {
       ].filter(Boolean));
   }
 
-  return { element, refresh, reset(isYear = false) { shown = null; byYear = isYear; monthFold.reset(); rankView = { by: 'kind', all: false }; compareView = { mode: 'none' }; yearOpen = false; yearView = { all: false }; } };
+  return { element, refresh, reset({ isYear = false, month = null } = {}) { shown = month; byYear = isYear; monthFold.reset(); rankView = { by: 'kind', all: false }; compareView = { mode: 'none' }; yearOpen = false; yearView = { all: false }; } };
 }

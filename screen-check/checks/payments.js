@@ -108,4 +108,32 @@ export default async function check(open) {
   // 숨긴 납부의 이름은 분류 화면에도 나오지 않는다.
   await app.hasNot('비밀 납부');
   await app.look('6-category');
+
+  // 다음 달은 아직 등록되지 않은 납부까지 예정으로 보여주고, 무엇을 보고 정했는지 쓴다. 누르면 그 종류의 12개월이 열린다.
+  const next = await open({ data: sampleData((data) => {
+    const repeat = (anchorDate) => ({ kind: 'monthly', anchorDate });
+    const of = (id) => data.items.find((item) => item.id === id);
+    of('care-1').amount = 191000;
+    Object.assign(of('gas-11'), { repeat: repeat('2026-11-10'), nextId: 'gas-next' });
+    data.items.push({ ...of('gas-11'), id: 'gas-next', dueDate: '2027-01-10', completedAt: null, nextId: null });
+    of('gas-11').repeat = null;
+    data.items.push({ ...of('mobile-12'), id: 'mobile-open', dueDate: '2027-01-25', amount: 48000, completedAt: null });
+    data.items.push({ ...of('secret-1'), id: 'secret-open', dueDate: '2027-01-30', completedAt: null });
+  }) });
+  await next.menu('지출');
+  await next.button('다음 달').click();
+  const plan = next.page.locator('section[aria-label="종류별 예정"]');
+  await next.has('다음 달 납부 예정 금액 약 333,500원 납부 4건');
+  await next.has('관리비 191,000원 지난해 1월에 낸 금액', plan);
+  await next.has('휴대폰 48,000원 등록한 금액', plan);
+  await next.has('이미 등록된 납부 3건');
+  await next.has('앞에 낸 금액을 옮겨 적은 것이라');
+  await next.hasNot('비밀 납부');
+  await next.look('7-next');
+  await plan.locator('.row').filter({ hasText: '관리비' }).click();
+  assert.equal(await next.title(), '관리비');
+  await next.button('돌아가기').click();
+  await next.has('다음 달 납부 예정 금액');
+  await next.button('다음 달').click();
+  await next.has('계속 내는 납부는');
 }
