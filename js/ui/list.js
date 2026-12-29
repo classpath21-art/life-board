@@ -8,6 +8,7 @@ import { createFoldState, foldText } from './fold.js';
 import { TYPE_LABEL } from './format.js';
 import { KIND_ORDER, kindBadge, kindIcon } from './kind.js';
 import { storageProblem } from './problem.js';
+import { refreshToday } from './heading.js';
 import { scheduleHeader } from './schedule-tabs.js';
 
 const KIND_TITLE = { visit: '병원 방문', medicine: '약', payment: '납부' };
@@ -49,6 +50,7 @@ export function createList({ load, actions }) {
     results);
 
   function refresh() {
+    refreshToday(element);
     const result = load();
     if (!result.ok) {
       results.replaceChildren(storageProblem(result, actions));

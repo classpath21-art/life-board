@@ -12,7 +12,7 @@ import { statusTag } from './card.js';
 import { button, h } from './dom.js';
 import { createFoldState } from './fold.js';
 import { METHOD_LABEL, formatAmount, formatDate, formatMoney, formatRelative, formatVisitCost } from './format.js';
-import { pageHead } from './heading.js';
+import { menuHead } from './heading.js';
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
 import { changeLine, monthBelow, pairBars } from './pay-compare.js';
@@ -247,7 +247,7 @@ export function createPayments({ load, actions }) {
     const month = shown ?? current;
     const year = month.slice(0, 4);
     const header = [
-      pageHead('wallet', '지출'),
+      menuHead('wallet', '지출'),
       h('div', { class: 'choices pay-modes', role: 'group', 'aria-label': '기간' },
         button('월별', () => setMode(false), { 'aria-pressed': String(!byYear) }), button('연별', () => setMode(true), { 'aria-pressed': String(byYear) })),
     ];

@@ -57,14 +57,27 @@ export default async function check(open) {
   await app.look('2-story');
   await page.goBack();
 
-  // 메뉴의 화면은 아래 메뉴와 같은 그림이고, 앱 이름을 되풀이하지 않는다.
+  // 메뉴의 화면은 아래 메뉴와 같은 그림이고, 앱 이름을 되풀이하지 않는다. 제목과 같은 줄의 오른쪽 같은 높이에 오늘 날짜가 있다.
+  const places = [];
   for (const label of ['일정', '지출', '연금', '현황판', '전체']) {
     const tab = page.locator('.nav').getByRole('button', { name: label });
     await tab.click();
     assert.equal(await drawing(titleIcon), await drawing(tab), label);
     assert.equal(await page.locator('.page-head:visible').innerText().then((text) => /하루챙김|Life Board/.test(text)), false, label);
+    assert.equal(await page.locator('.today-date').innerText(), '오늘 2026년 12월 27일 (일)', label);
+    const [title, date] = [await page.locator('h1').boundingBox(), await page.locator('.today-date').boundingBox()];
+    assert.ok(date.x >= title.x + title.width && date.y < title.y + title.height, label);
+    places.push(Math.round(date.y));
+    assert.equal(await page.locator('.today-date').evaluate((text) => getComputedStyle(text).fontSize), '16px');
     await app.look(`2-menu-${label}`);
   }
+  assert.equal(new Set(places).size, 1);
+  // 글자를 두 배로 키워도 겹치거나 넘치지 않는다.
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  const [bigTitle, bigDate] = [await page.locator('h1').boundingBox(), await page.locator('.today-date').boundingBox()];
+  assert.ok(bigDate.y >= bigTitle.y + bigTitle.height || bigDate.x >= bigTitle.x + bigTitle.width);
+  assert.ok(bigDate.x >= 0 && bigDate.x + bigDate.width <= page.viewportSize().width);
+  await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
 
   await button(/^화면 밝기/).click();
   await button('어둡게').click();
@@ -111,4 +124,14 @@ export default async function check(open) {
   await empty.button(/^알아 두세요/).click();
   await empty.page.getByText('저장 보호: 아직 꺼짐').waitFor();
   await empty.look('5-not-kept');
+
+  // 자정이 지나면 열어 둔 메뉴 화면의 오늘 날짜도 바뀐다.
+  let day = 28;
+  for (const label of ['일정', '전체']) {
+    await empty.menu(label);
+    await empty.page.clock.setSystemTime(new Date(`2026-12-${day}T00:00:30+09:00`));
+    await empty.page.clock.runFor(16000);
+    assert.ok((await empty.page.locator('.today-date').innerText()).startsWith(`오늘 2026년 12월 ${day}일`), label);
+    day += 1;
+  }
 }
