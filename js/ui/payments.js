@@ -143,7 +143,7 @@ export function createPayments({ load, foldMemory, actions }) {
         missingNote(missing))),
       month === current && earlier.length > 0 ? h('section', { class: 'group' },
         h('h2', { class: 'section-title overdue' }, `앞선 달에 내지 않은 납부 ${earlier.length}건`),
-        h('p', { class: 'hint group-note' }, `모두 ${formatMoney(earlierTotal)}. 위의 합계에는 없고, 현황판의 남은 납부액에는 들어 있습니다.`), rows(earlier)) : null,
+        h('p', { class: 'hint group-note' }, `모두 ${formatMoney(earlierTotal)}. 위의 합계에는 없고, 현황판의 확인할 일에 있습니다.`), rows(earlier)) : null,
       // 기한이 지난 것은 놓치지 않게 접지 않는다.
       groups.check.length > 0 ? h('section', { class: 'group' },
         h('h2', { class: 'section-title overdue' }, `확인 필요 ${groups.check.length}건`), rows(groups.check)) : null,

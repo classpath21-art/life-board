@@ -52,6 +52,31 @@ test('끝낸 것과 이어서 등록할 일정을 한 번에 기록하고, 할 �
   assert.equal(finishItem(empty(), before.items[0], { added }).ok, false);
 });
 
+test('완료 이력에서 취소하고 다시 끝내도 이어서 등록한 일정이 두 개가 되지 않는다', () => {
+  const before = { ...empty(), items: [visit(today)] };
+  const next = (id, fields = {}) => createItem({ type: 'visit', clinicId: 'c', dueDate: '2027-01-26', ...fields }, id);
+  const redo = (first, second) => {
+    const undone = undoComplete(finishItem(before, before.items[0], { added: first, today }).data, 'v').data;
+    const snapshot = JSON.stringify(undone);
+    const again = finishItem(undone, undone.items[0], { added: second, today });
+    assert.equal(JSON.stringify(undone), snapshot);
+    return again;
+  };
+  const same = redo(next('n1'), next('n2', { time: '10:30' }));
+  assert.deepEqual(same.data.items.map(({ id, time }) => [id, time]), [['v', null], ['n1', '10:30']]);
+  assert.equal(same.existing.id, 'n1');
+  // 시간이나 날짜, 병원이 다르면 다른 방문이다.
+  for (const fields of [{ time: '15:00' }, { dueDate: '2027-01-27' }, { clinicId: 'd' }]) {
+    const other = redo(next('n1', { time: '10:30' }), next('n2', { time: '10:30', ...fields }));
+    assert.deepEqual(other.data.items.map(({ id }) => id), ['v', 'n1', 'n2']);
+  }
+  const medicine = (id, startDate) => createItem({ type: 'medicine', medicineId: 'm', startDate, days: 10 }, id);
+  const old = medicine('old', '2026-12-17');
+  const taken = finishItem({ ...empty(), items: [old] }, old, { added: medicine('n1', '2026-12-27'), today }).data;
+  const cancelled = undoComplete(taken, 'old').data;
+  assert.deepEqual(finishItem(cancelled, cancelled.items[0], { added: medicine('n2', '2026-12-27'), today }).data.items.map(({ id }) => id), ['old', 'n1']);
+});
+
 test('다녀온 방문의 등록을 되돌리면 방문도 지우고, 그 사이에 고쳤으면 남긴다', () => {
   const before = empty();
   const item = visit('2026-11-14', { kind: 'monthly' });

@@ -70,6 +70,7 @@ import { stopSpeaking } from './ui/speak.js';
 import { showToast } from './ui/toast.js';
 import { startUpdates } from './ui/update.js';
 import { createVersionPage } from './ui/version.js';
+import { guardDoubleTap, placeChanged } from './ui/double-tap.js';
 import { formState, isChanged } from './ui/unsaved.js';
 
 const DAY_CHECK_MS = 15000;
@@ -133,6 +134,7 @@ function reportFailure(result) {
 // 바꾼 내용을 화면에 반영한다. 누른 버튼이 사라지므로 제목으로 초점을 옮긴다.
 function afterChange(message, onUndo = null, keep = false) {
   refresh();
+  placeChanged();
   focusHeading();
   showToast(message, { onUndo, keep });
 }
@@ -243,16 +245,17 @@ async function settleItem(item, { isNew = false, onSaved = refresh } = {}) {
   onSaved();
   if (!result.changed) return result;
   const completed = result.data.items.find(({ id }) => id === item.id);
-  const next = answer.added ?? result.data.items.find(({ id }) => id === completed.nextId);
+  // 같은 일정이 이미 있으면 새로 만들지 않았으므로, 되돌릴 때 지우지 않는다.
+  const next = result.existing ?? answer.added ?? result.data.items.find(({ id }) => id === completed.nextId);
   if (answer.wantsMedicine && (!addForm?.hasDraft() || await confirmNewDraft())) {
     addForm = createAddForm({ type: 'medicine', clinicId: completed.clinicId, startDate: visitDate(completed) });
     openAdd();
   }
   afterChange([
     isVisit ? '방문 완료로 기록했습니다.' : '복용 완료로 기록했습니다.',
-    next && (isVisit ? `다음 방문은 ${formatDate(next.dueDate, todayLocal())}입니다.` : '새로 받은 약도 등록했습니다.'),
+    next && (isVisit ? `다음 방문은 ${formatDate(next.dueDate, todayLocal())}입니다.` : (result.existing ? '새로 받은 약은 이미 등록되어 있습니다.' : '새로 받은 약도 등록했습니다.')),
     answer.hasCosts && '병원비는 지출에서 볼 수 있습니다.',
-  ].filter(Boolean).join(' '), () => undoCompletion(item.id, answer.added, item, isNew));
+  ].filter(Boolean).join(' '), () => undoCompletion(item.id, result.existing ? null : answer.added, item, isNew));
   return result;
 }
 
@@ -893,6 +896,7 @@ function show(name, id) {
   current = view;
   refresh();
   container.replaceChildren(view.element);
+  placeChanged();
   editing = name === 'edit' || name === 'doseTimes' || EDITORS[name] ? { element: view.element, start: formState(view.element) } : null;
   shownState = { name, id };
   for (const element of navButtons) {
@@ -996,6 +1000,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pageshow', (event) => { if (event.persisted) { lock.back(); refresh(); } });
 setInterval(() => { if (moment() !== shownMoment) refresh(); }, DAY_CHECK_MS);
 
+guardDoubleTap();
 lock.start();
 navigate('board', null, true);
 

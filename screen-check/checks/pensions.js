@@ -116,7 +116,7 @@ export default async function check(open) {
   await app.has('2,290,000원');
   await app.has('2025년 1~11월');
   await app.has('속이 빈 막대는 입금 예정');
-  assert.match(await page.locator('.pay-chart-detail').innerText(), /^12월\s+311,000원\s+늦은 연금\s+200,000원\s+연금 \(이름 숨김\) \(입금 예정\)\s+111,000원$/);
+  assert.match(await page.locator('.pay-chart-detail').innerText(), /^12월 연금\s+311,000원\s+늦은 연금\s+200,000원\s+연금 \(이름 숨김\) \(입금 예정\)\s+111,000원$/);
   // 그래프와 아래 목록에서 같은 연금은 같은 색이다.
   const colorOf = (area) => page.locator(`${area} .series-name`, { hasText: '늦은 연금' }).getAttribute('class');
   assert.equal(await colorOf('.pay-chart-detail'), await colorOf('.pension-line'));

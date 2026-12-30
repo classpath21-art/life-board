@@ -65,7 +65,7 @@ export function stackBar(rows, all) {
  * picked는 처음에 고를 달의 차례, onPick은 달을 고를 때마다 부른다.
  * below는 { element, show(index, detail) }로, 고른 달의 아래에 놓고 달을 고를 때마다 부른다.
  */
-export function yearChart(months, { split = null, picked: start = null, onPick = () => {}, below = null, words = { paid: '지출 금액', left: '납부할 금액' } } = {}) {
+export function yearChart(months, { split = null, picked: start = null, onPick = () => {}, below = null, words = { name: '지출', paid: '지출 금액', left: '납부할 금액' } } = {}) {
   const max = Math.max(...months.map(({ paid, left }) => paid + left), 1);
   const monthNumber = (index) => Number(months[index].month.slice(5));
   const isOneYear = months[0].month.slice(0, 4) === months[11].month.slice(0, 4);
@@ -136,7 +136,7 @@ export function yearChart(months, { split = null, picked: start = null, onPick =
     if (split) {
       const own = split.months[index];
       if (own.paid + own.left === 0) value.textContent = '';
-      detail.replaceChildren(h('p', { class: 'pay-line' }, h('strong', {}, name), h('strong', { class: 'pay-amount' }, amountText(own, '기록 없음'))),
+      detail.replaceChildren(h('p', { class: 'pay-line' }, h('strong', {}, `${name} ${words.name}`), h('strong', { class: 'pay-amount' }, amountText(own, '기록 없음'))),
         ...split.parts.map((part, slot) => partLine(part, own.parts[slot], slot)));
       return;
     }
@@ -250,7 +250,7 @@ export function rankSection(folds, data, period, today, view, { onOpen, onFill, 
     return ranks.length > 0;
   }
 
-  return draw() ? foldGroup(folds, isYear ? 'year-rank' : 'month-rank', { picture: 'list', tone: 'payment', title: '금액이 큰 순서', count, line }, element) : null;
+  return draw() ? foldGroup(folds, isYear ? 'year-rank' : 'month-rank', { picture: 'list', tone: 'payment', title: `${isYear ? `${Number(period)}년` : `${Number(period.slice(5))}월`} 금액이 큰 순서`, count, line }, element) : null;
 }
 
 /**

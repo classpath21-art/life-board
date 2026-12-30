@@ -128,6 +128,59 @@ async function pressing(open) {
   assert.equal(await page.locator('#memo').inputValue(), '');
 }
 
+// 창이 열리거나 닫힌 직후 같은 자리를 다시 누르면 새로 온 버튼이 눌리지 않는다.
+async function repeating(open) {
+  const app = await open({ data: sampleData() });
+  const { page, dialog, button } = app;
+  const stored = () => page.evaluate(() => localStorage.getItem('lifeboard:data'));
+  const before = await stored();
+  const place = (locator) => locator.evaluate((element) => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    return [left + width / 2, top + height / 2];
+  });
+  // 창을 여는 버튼을, 열린 창의 target이 나타날 자리로 옮겨 놓고 누른다.
+  async function pressTwice(opener, target, gap) {
+    await page.clock.runFor(1000);
+    await opener.evaluate((element) => element.click());
+    const [x, y] = await place(target);
+    await dialog.getByRole('button', { name: /^(닫기|취소)$/ }).click();
+    await dialog.waitFor({ state: 'detached' });
+    await page.clock.runFor(1000);
+    await opener.evaluate((element, [left, top]) => {
+      const box = element.getBoundingClientRect();
+      element.style.translate = `${left - box.left - box.width / 2}px ${top - box.top - box.height / 2}px`;
+      element.style.position = 'relative';
+      element.style.zIndex = '9';
+    }, [x, y]);
+    await page.mouse.click(x, y);
+    await target.waitFor();
+    await page.clock.runFor(gap);
+    await page.mouse.click(x, y);
+  }
+  const visit = button('예시 의원 다녀왔어요?').first();
+  const record = dialog.getByRole('button', { name: '방문 완료로 기록' });
+  await pressTwice(visit, record, 150);
+  assert.equal(await dialog.count(), 1);
+  assert.equal(await stored(), before);
+  // 보고 나서 누른 것은 기록하고, 창이 닫힌 직후 뒤에 있는 메뉴를 누른 것은 무시한다.
+  await page.clock.runFor(600);
+  const nav = page.locator('.nav').getByRole('button', { name: '지출' });
+  await nav.evaluate((element, [left, top]) => {
+    const box = element.getBoundingClientRect();
+    element.style.translate = `${left - box.left - box.width / 2}px ${top - box.top - box.height / 2}px`;
+  }, await place(record));
+  const [x, y] = await place(record);
+  await page.mouse.click(x, y);
+  await dialog.waitFor({ state: 'detached' });
+  await page.mouse.click(x, y);
+  await app.toasted('방문 완료로 기록했습니다');
+  assert.equal(await app.title(), '현황판');
+  assert.notEqual(await stored(), before);
+  await page.clock.runFor(600);
+  await page.mouse.click(x, y);
+  assert.equal(await app.title(), '지출');
+}
+
 // 휴대폰의 공간이 모자랄 때처럼 저장하지 못하면 기록을 그대로 두고 알린다.
 async function failing(open) {
   const app = await open({ data: sampleData() });
@@ -150,4 +203,5 @@ async function failing(open) {
 
 export default async function check(open) {
   await Promise.all([leaving(open), pressing(open), failing(open)]);
+  await repeating(open);
 }
