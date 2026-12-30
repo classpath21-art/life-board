@@ -14,6 +14,7 @@ import { foldText } from './fold.js';
 import { formatFullDate, formatMoney, formatMonth, formatRelative, formatShortDate } from './format.js';
 import { appIcon, menuHead } from './heading.js';
 import { icon } from './icon.js';
+import { installCard } from './install.js';
 import { kindBadge } from './kind.js';
 import { mustNotice } from './must.js';
 import { storageProblem } from './problem.js';
@@ -42,7 +43,7 @@ function createWelcome(actions) {
       row('restore', 'visit', '백업 파일에서 가져오기', '다른 휴대폰에서 쓰던 내용이 있을 때', actions.backup)));
 }
 
-export function createBoard({ load, loadLastBackup, loadBackupCycle, loadSunStyle, foldMemory, actions }) {
+export function createBoard({ load, loadLastBackup, loadBackupCycle, loadSunStyle, getInstall, foldMemory, actions }) {
   const element = h('div', { class: 'board' });
   const { fold: createFold } = foldMemory.state('board');
   const todayDoses = createTodayDoses({ loadSunStyle, actions });
@@ -153,7 +154,7 @@ export function createBoard({ load, loadLastBackup, loadBackupCycle, loadSunStyl
 
     const notice = mustNotice(result.data, today, actions);
     if (!isEmpty) drawNext();
-    element.replaceChildren(header,
+    element.replaceChildren(header, ...[installCard(getInstall(), actions)].filter(Boolean),
       h('div', { class: 'board-now' }, [
         check,
         todayDoses(result.data, today),

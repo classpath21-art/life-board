@@ -21,13 +21,20 @@ import { voiceLabel } from './voice-setting.js';
 
 const tool = ([iconName, tone, title], note, onclick) => button([iconBadge(iconName, tone), h('strong', {}, title), h('span', { class: 'row-note' }, note)], onclick, { class: 'tool' });
 
-export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, loadSunStyle, loadFavorites, loadFolds, loadDirectVoice, loadReadAloud, loadLock, foldMemory, actions }) {
+export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, loadSunStyle, loadFavorites, loadFolds, loadDirectVoice, loadReadAloud, loadLock, getInstall, foldMemory, actions }) {
   const status = h('div');
   const tools = h('div', { class: 'tools' });
   const folds = foldMemory.state('settings');
   const group = (key, [picture, tone], title, line, ...rows) => foldGroup(folds, key, { picture, tone, title, line, count: `${rows.length}개` }, h('div', { class: 'fold-box' }, rows));
   const [clinicNote, medicineNote, payeeNote, pensionNote, themeNote, lettersNote, sunNote, foldsNote, voiceNote, readNote, backupNote, lockNote, favoritesNote, measureNote] = Array.from({ length: 14 }, () => h('span'));
 
+  const install = row('install', 'medicine', '휴대폰에 설치', '아이콘으로 바로 열기', actions.install);
+  const about = group('about', ['info', 'visit'], '앱 정보', `사용 방법 · 이야기 · 버전 ${CURRENT.number}`,
+    install,
+    row('help', 'morning', '사용 방법', '묻고 답하기', actions.help),
+    row('info', 'visit', '알아 두세요', '저장되는 곳, 알림', actions.about),
+    row(appBadge(), null, '하루챙김 이야기', '앱 아이콘에 담은 뜻', actions.story),
+    row('info', 'visit', '버전', versionLabel(), actions.version));
   const element = h('div', { class: 'narrow' },
     menuHead('list', '전체'),
     h('div', { class: 'settings' },
@@ -54,14 +61,13 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
           row('mic', 'evening', '말로 등록', voiceNote, actions.voice),
           row('speaker', 'noon', '읽어 주기', readNote, actions.reading),
           row('lock', 'medicine', '앱 잠금', lockNote, actions.lock)),
-        group('about', ['info', 'visit'], '앱 정보', `사용 방법 · 이야기 · 버전 ${CURRENT.number}`,
-          row('help', 'morning', '사용 방법', '묻고 답하기', actions.help),
-          row('info', 'visit', '알아 두세요', '저장되는 곳, 알림', actions.about),
-          row(appBadge(), null, '하루챙김 이야기', '앱 아이콘에 담은 뜻', actions.story),
-          row('info', 'visit', '버전', versionLabel(), actions.version)))));
+        about)));
 
   function refresh() {
     refreshToday(element);
+    // 설치했으면 설치하는 줄을 빼고 개수도 맞춘다.
+    install.hidden = getInstall().way === null;
+    about.querySelector('.fold-count').textContent = `${install.hidden ? 4 : 5}개`;
     const result = load();
     const date = loadLastBackup();
     status.replaceChildren(...(result.ok ? [] : [storageProblem(result, actions)]));
