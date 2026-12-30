@@ -20,6 +20,7 @@ export const LETTERS_KEY = 'lifeboard:letters';
 export const FOLDS_KEY = 'lifeboard:folds';
 export const SUN_KEY = 'lifeboard:sun';
 export const FAVORITES_KEY = 'lifeboard:favorites';
+export const MEASURE_CLINIC_KEY = 'lifeboard:measure-clinic';
 export const MEASURE_PLACE_KEY = 'lifeboard:measure-place';
 export const BACKUP_CYCLE_KEY = 'lifeboard:backup-cycle';
 export const REMINDED_KEY = 'lifeboard:backup-reminded';
@@ -288,6 +289,24 @@ export function createStore(backend = browserBackend) {
     }
   }
 
+  /** 지난 방문과 비교에서 고른 병원의 id. 고르지 않았으면 null이다. 병원이 없어졌는지는 화면이 본다. */
+  function loadMeasureClinic() {
+    try {
+      return backend.getItem(MEASURE_CLINIC_KEY);
+    } catch {
+      return null;
+    }
+  }
+
+  function saveMeasureClinic(id) {
+    try {
+      backend.setItem(MEASURE_CLINIC_KEY, id);
+      return { ok: true };
+    } catch {
+      return failure('write-failed', '기준 병원을 저장하지 못했습니다.');
+    }
+  }
+
   /** 백업 안내 주기의 일수. 없거나 잘못되었으면 2주이다. */
   function loadBackupCycle() {
     try {
@@ -414,7 +433,7 @@ export function createStore(backend = browserBackend) {
     }
   }
 
-  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadLetters, saveLetters, loadFolds, saveFolds, loadSunStyle, saveSunStyle, loadFavorites, saveFavorites, loadMeasurePlace, saveMeasurePlace, loadBackupCycle, saveBackupCycle, loadReminded, saveReminded, loadDirectVoice, saveDirectVoice, loadReadAloud, saveReadAloud, loadLock, saveLock, loadBackupLock, saveBackupLock };
+  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadLetters, saveLetters, loadFolds, saveFolds, loadSunStyle, saveSunStyle, loadFavorites, saveFavorites, loadMeasurePlace, saveMeasurePlace, loadMeasureClinic, saveMeasureClinic, loadBackupCycle, saveBackupCycle, loadReminded, saveReminded, loadDirectVoice, saveDirectVoice, loadReadAloud, saveReadAloud, loadLock, saveLock, loadBackupLock, saveBackupLock };
 }
 
 /**

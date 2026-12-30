@@ -1,7 +1,7 @@
 // 혈압·혈당 화면: 최근에 잰 것, 기간의 평균과 최저·최고, 흐름 그래프, 적은 것. 높거나 낮다는 말과 경고하는 색을 쓰지 않는다.
 
 import { todayLocal, addDays } from '../rules/dates.js';
-import { DEFAULT_PERIOD, MEASURE_PERIODS, measuresIn, measuresOf, plotMeasures, rangeOf, summarize } from '../rules/measures.js';
+import { DEFAULT_PERIOD, MEASURE_PERIODS, measuresIn, measuresOf, plotMeasures, rangeOf, summarize, visitedClinics } from '../rules/measures.js';
 import { button, h, svg } from './dom.js';
 import { foldDetails } from './fold.js';
 import { formatDate, formatTime } from './format.js';
@@ -15,7 +15,7 @@ export const TIMING_LABEL = { before: '먹기 전', after: '먹고 2시간 뒤' 
 export const AVERAGE_LABEL = { home: '집에서 잰 것', clinic: '병원에서 잰 것', all: '모두' };
 
 /** 바로 보여줄 기록의 수. 나머지는 접어 둔다. */
-const SHOWN = 3;
+const SHOWN = 2;
 const PLOT_HEIGHT = 90;
 const PLOT_TOP = 10;
 
@@ -86,6 +86,7 @@ export function createMeasuresPage({ load, loadMeasurePlace, actions }) {
           chart({ ...part, entries, days, today, hasDates: index === parts.length - 1 }))),
         h('p', { class: 'measure-legend' }, h('span', {}, h('span', { class: 'measure-swatch' }), '참고 범위'), h('span', {}, mark('home'), '집'), h('span', {}, mark('clinic'), '병원')),
       ],
+      visitedClinics(data, today).length > 0 ? goTo('지난 방문과 비교', () => actions.compareVisits(kind, timing)) : null,
       goTo('참고 범위 알아보기', () => actions.openRanges(kind)))));
   }
 

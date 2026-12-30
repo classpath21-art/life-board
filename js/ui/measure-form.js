@@ -5,6 +5,7 @@ import { AVERAGE_PLACES, BASE_RANGES, RANGE_SOURCE_LINE, parseMeasure, parseRang
 import { open } from './dialogs.js';
 import { button, h } from './dom.js';
 import { createChoiceField, createField, dateInput, numberInput, showErrors, timeInput } from './field.js';
+import { formatDate } from './format.js';
 import { AVERAGE_LABEL, KIND_LABEL, PLACE_LABEL, TIMING_LABEL, rangeText } from './measures.js';
 import { createMoreFields } from './more-fields.js';
 
@@ -59,6 +60,10 @@ const PLACE_NOTE = { home: '처음에는 이것으로 정해져 있습니다', c
 /** 고른 값. 그만두면 null이다. */
 export const askMeasurePlace = (current) => open('평균 낼 기록', (close) => h('div', { class: 'choices theme-choices letter-faces', role: 'group', 'aria-label': '평균 낼 기록' },
   AVERAGE_PLACES.map((place) => button([h('span', { class: 'letter-choice' }, h('span', {}, AVERAGE_LABEL[place]), h('small', {}, PLACE_NOTE[place]))], () => close(place), { 'aria-pressed': String(place === current) }))), { hasClose: true });
+
+/** 다녀온 병원 가운데 비교할 기준을 고른다. 고른 병원의 id, 그만두면 null이다. */
+export const askVisitClinic = (visited, current, today) => open('어느 병원의 방문인가요?', (close) => h('div', { class: 'choices theme-choices letter-faces', role: 'group', 'aria-label': '기준 병원' },
+  visited.map(({ clinic, date }) => button([h('span', { class: 'letter-choice' }, h('span', {}, clinic.name), h('small', {}, `지난 방문 ${formatDate(date, today)}`))], () => close(clinic.id), { 'aria-pressed': String(clinic.id === current) }))), { hasClose: true });
 
 const RANGE_NAMES = { pressure: [['high', '위 혈압'], ['low', '아래 혈압']], sugar: [['before', '먹기 전'], ['after', '먹고 2시간 뒤']] };
 

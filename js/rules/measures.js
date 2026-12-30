@@ -1,5 +1,6 @@
 // 혈압과 혈당: 입력 검사, 추가·수정·삭제, 기간의 평균과 최저·최고, 참고 범위. 높거나 낮다고 판정하지 않는다.
 
+import { visitDate } from './clinics.js';
 import { addDays, daysBetween, isValidDate } from './dates.js';
 import { MEASURE_LIMITS, isMeasureNumber, newId } from './items.js';
 
@@ -141,6 +142,44 @@ export function homeMeasures(data, today) {
       days: [...new Set(timed.map(({ date }) => date))].map((date) => ({ date, morning: half(date, true), evening: half(date, false) })),
     }];
   });
+}
+
+/** 앞 방문이 없을 때 방문 전으로 볼 날수. */
+const BEFORE_DAYS = 90;
+/** 한쪽이라도 이보다 적게 쟀으면 우연히 달라 보일 수 있다고 알린다. */
+const FEW = 5;
+
+/** 다녀온 병원과 마지막 방문일(date), 그 앞 방문일(previous, 없으면 null). 최근에 다녀온 병원이 앞이다. */
+export function visitedClinics(data, today) {
+  return data.clinics.flatMap((clinic) => {
+    const visits = data.items.filter((item) => item.type === 'visit' && item.clinicId === clinic.id && item.completedAt !== null).map(visitDate).filter((date) => date <= today);
+    const [date, previous = null] = [...new Set(visits)].sort().reverse();
+    return date ? [{ clinic, date, previous }] : [];
+  }).sort((a, b) => (a.date < b.date ? 1 : -1));
+}
+
+/**
+ * 지난 방문 앞뒤로 집에서 잰 것. 방문한 날까지가 전이고, 다음 날부터 오늘까지가 뒤이다. 처방은 진료 뒤에 바뀌기 때문이다.
+ * parts는 항목마다의 { key, before, after, change }이고, 한쪽에 잰 것이 없으면 그쪽과 change가 null이다.
+ */
+export function compareVisit(data, { kind, timing = null }, { date, previous }, today) {
+  const from = previous === null ? addDays(date, 1 - BEFORE_DAYS) : addDays(previous, 1);
+  const entries = measuresOf(data, kind).filter((entry) => entry.place === 'home' && entry.date >= from && entry.date <= today && (kind === 'pressure' || entry.timing === timing));
+  const parts = (kind === 'pressure' ? ['high', 'low'] : ['value']).map((key) => {
+    const before = summarize(entries.filter((entry) => entry.date <= date), key, 'home');
+    const after = summarize(entries.filter((entry) => entry.date > date), key, 'home');
+    return { key, before, after, change: before && after ? after.average - before.average : null };
+  });
+  const [{ before, after, change }] = parts;
+  return { from, parts, isFew: change !== null && Math.min(before.count, after.count) < FEW };
+}
+
+/** 견주는 그림의 가로 자리(0부터 1까지). 잰 것과 참고 범위가 모두 들어온다. band의 min이 null이면 왼쪽 끝까지다. */
+export function plotCompare({ before, after }, range) {
+  const values = [before.min, before.max, after.min, after.max, range.max, range.min ?? range.max * 0.85];
+  const [left, right] = [Math.min(...values), Math.max(...values)];
+  const at = (value) => (value - left) / (right - left || 1);
+  return { rows: [before, after].map(({ min, average, max }) => ({ min: at(min), average: at(average), max: at(max) })), band: { min: range.min === null ? 0 : at(range.min), max: at(range.max) } };
 }
 
 /** 보여줄 참고 범위. 의사가 알려 준 것을 적었으면 그것을 쓴다. min은 null일 수 있다. */
