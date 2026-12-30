@@ -15,6 +15,7 @@ export const FAVORITE_ITEMS = {
   hospital: ['hospital', 'visit', '병원에서 보여 주기'],
   measures: ['heart', 'visit', '혈압·혈당'],
   payees: ['card', 'payment', '납부 대상 관리'],
+  claims: ['card', 'payment', '실손보험 청구'],
   pensionList: ['bank', 'pension', '연금 관리'],
   calories: ['food', 'noon', '칼로리·당 찾기'],
   help: ['help', 'morning', '사용 방법'],
@@ -64,7 +65,7 @@ export function createFavoritesPage({ loadFavorites, actions }) {
       h('p', { class: 'hint' }, '전체 화면의 위쪽에 둘 것을 네 개까지 고릅니다. 고른 차례대로 놓이고, 다시 누르면 빠집니다.'),
       h('div', { class: 'sheet' }, rows.map(({ element }) => element)),
       h('div', {}, reset, state),
-      h('p', { class: 'hint' }, '빼도 기능은 없어지지 않습니다. 병원에서 보여 주기는 약 관리에, 나머지는 전체의 아래 묶음에 있습니다. 이 휴대폰에만 저장되고 백업 파일에는 들어가지 않습니다.')),
+      h('p', { class: 'hint' }, '빼도 기능은 없어지지 않습니다. 병원에서 보여 주기는 약 관리에, 실손보험 청구는 지출의 의료비에, 나머지는 전체의 아래 묶음에 있습니다. 이 휴대폰에만 저장되고 백업 파일에는 들어가지 않습니다.')),
     refresh,
   };
 }

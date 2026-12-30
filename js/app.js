@@ -574,7 +574,8 @@ const actions = {
   saveBackup: saveBackupFile,
   notify: (message) => afterChange(message),
   payCategory: (period, category) => navigate('payCategory', { period, category }),
-  claims: () => navigate('claims'),
+  /** 실손보험 청구. 의료비나 자주 쓰는 것에서 열고, 연 화면으로 돌아간다. */
+  claims: () => navigate('claims', current === views.settings ? 'settings' : null),
   medicalYear: (year) => navigate('medicalYear', year),
   /** 보는 해를 바꾸면 돌아올 때도 그 해가 나오게 한다. */
   keepMedicalYear(year) {
@@ -1097,7 +1098,7 @@ function show(name, id) {
   if (PAST_FORMS[name]) view = openPastForm(name, id);
   if (name === 'calories') view = createCalories(context); // 나갔다 오면 새로 시작한다.
   if (name === 'payCategory') view = createPayCategory(context, id);
-  if (name === 'claims') view = createClaims(context);
+  if (name === 'claims') view = createClaims(context, id);
   if (name === 'medicalYear') view = createMedicalYear(context, id);
   if (name === 'payTrend') view = createPayTrend(context, id);
   if (name === 'doses') view = createDoseHistory(context, id === 'board');
@@ -1117,7 +1118,7 @@ function show(name, id) {
   editing = name === 'edit' || name === 'doseTimes' || name === 'questions' || EDITORS[name] ? { element: view.element, start: formState(view.element) } : null;
   shownState = { name, id };
   for (const element of navButtons) {
-    const shown = { add: addFrom, edit: editFrom, doses: id ?? 'doses', hospital: id ?? 'hospital', questions: id?.from }[name] ?? name;
+    const shown = { add: addFrom, edit: editFrom, doses: id ?? 'doses', hospital: id ?? 'hospital', questions: id?.from, claims: id ?? 'claims' }[name] ?? name;
     const active = element.dataset.view === (PARENT_VIEW[shown] ?? shown);
     if (active) element.setAttribute('aria-current', 'page');
     else element.removeAttribute('aria-current');

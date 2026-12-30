@@ -27,7 +27,8 @@ const costText = ({ parts, handled = [] }) => [
 ].join(' · ');
 const note = (text) => h('span', { class: 'row-note' }, text);
 
-export function createClaims({ load, actions }) {
+/** from은 연 화면이 의료비가 아닐 때 그 화면의 이름이다. */
+export function createClaims({ load, actions }, from = null) {
   const element = h('div', { class: 'narrow claims' });
   const folds = createFoldState();
   const picked = new Set(); // 고른 것의 keyOf. 일부만 청구하면 남은 것은 다른 것이 되어 고르지 않은 모습으로 나온다.
@@ -98,7 +99,7 @@ export function createClaims({ load, actions }) {
 
   function refresh() {
     const today = todayLocal();
-    const head = [backTo('의료비', () => history.back()), pageHead(['card', 'payment'], '실손보험 청구')];
+    const head = [backTo(from === 'settings' ? '전체' : '의료비', () => history.back()), pageHead(['card', 'payment'], '실손보험 청구')];
     const result = load();
     if (!result.ok) {
       element.replaceChildren(...head, storageProblem(result, actions));
