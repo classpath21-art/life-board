@@ -39,8 +39,10 @@ export default async function check(open) {
   await button('예시약 가 먹었어요?').click();
   await app.has('오늘 약을 모두 기록했어요');
   assert.ok(!(await isOpen()));
-  assert.equal(await page.locator('.ring-done').count(), 1);
-  assert.equal(await page.locator('.ring-done').getAttribute('stroke-dasharray'), null);
+  // 모두 기록해도 칸은 나뉘어 있다.
+  assert.deepEqual(await ring(), [2, 0, '2개 중 2개 기록함']);
+  assert.ok(await page.locator('.ring-done').first().getAttribute('stroke-dasharray'));
+  await app.look('1-all-done');
   // 연 곳으로 돌아간다.
   await top.click();
   await button(/^복용 기록 보기/).click();
