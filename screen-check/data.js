@@ -28,6 +28,32 @@ const visit = (id, clinicId, dueDate, extra = {}) => ({
   ...base, id, type: 'visit', clinicId, dueDate, time: null, repeat: null, treatmentCost: null, medicineCost: null, advice: '', ...extra,
 });
 
+/** 일 년쯤 쓴 모습. 기록이 쌓여도 화면이 길어지지 않는지 볼 때 쓴다. */
+export const yearData = () => sampleData((data) => {
+  const find = (id) => data.items.find((item) => item.id === id);
+  const month = (number) => `2026-${String(number).padStart(2, '0')}`;
+  for (let index = 1; index <= 2; index += 1) data.clinics.push(clinic(`clinic-${index}`, `예시 병원 ${index}`));
+  for (let index = 1; index <= 6; index += 1) {
+    data.medicines.push(medicine(`medicine-${index}`, `예시약 ${index}`, [index % 2 ? 'morning' : 'evening']));
+    data.items.push({ ...find('medicine-now'), id: `taking-${index}`, medicineId: `medicine-${index}` });
+    data.payees.push(payee(`payee-${index}`, `예시 납부 ${index}`, ['mobile', 'gas', 'car-tax'][index % 3], { organization: '예시관리사무소' }));
+    for (let number = 1; number <= 12; number += 1) {
+      const isLeft = number === 12 && index < 3;
+      data.items.push(payment(`paid-${index}-${number}`, `payee-${index}`, `${month(number)}-${isLeft ? 30 : 15}`, 20000 * index, isLeft ? { completedAt: null } : {}));
+    }
+  }
+  for (let number = 1; number <= 11; number += 1) {
+    for (const [id, day] of [['a', '03'], ['b', '07']]) {
+      const date = `${month(number)}-${day}`;
+      data.items.push(visit(`visit-${id}-${number}`, id, date, { completedAt: date, treatmentCost: 8000 + number * 100, medicineCost: number % 2 ? 6000 : null }));
+    }
+  }
+  for (let index = 0; index < 40; index += 1) {
+    data.measures.push({ id: `measure-${index}`, kind: 'pressure', date: `${month(index < 20 ? 11 : 12)}-${String(1 + index % 20).padStart(2, '0')}`, time: index % 2 ? '07:40' : '21:00', place: 'home', high: 125 + index % 9, low: 80, pulse: null, memo: '' });
+  }
+  data.questions.push({ id: 'question', clinicId: 'a', text: '예시 질문', asked: false });
+});
+
 /** 여러 상태의 일정이 고루 있는 데이터. change로 일부를 바꾼다. */
 export function sampleData(change = () => {}) {
   const items = [

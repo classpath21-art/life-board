@@ -89,7 +89,7 @@ export default async function check(open) {
   await dialog.locator('button[type=submit]').click();
   await app.toasted('청구하지 않은 것은 청구할 것에 남아 있습니다');
   await app.has('청구할 것 1건 · 12,000원');
-  await app.has('약값 12,000원 · 진료비는 청구함');
+  await app.has('10월 17일 (토) · 약값 · 진료비는 청구함');
   await app.has('병원 (이름 숨김) 10월 17일 (토) · 진료비');
   assert.equal(await checkbox(/^병원 \(이름 숨김\)/).isChecked(), false);
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -108,7 +108,7 @@ export default async function check(open) {
   // 가장 큰 글자에서도 겹치거나 넘치지 않는다. 모두 고르기는 둘 이상일 때 나온다.
   await page.evaluate(() => {
     const data = JSON.parse(localStorage.getItem('lifeboard:data'));
-    localStorage.setItem('lifeboard:data', JSON.stringify({ ...data, claims: [] }));
+    localStorage.setItem('lifeboard:data', JSON.stringify({ ...data, items: [...data.items, ...[1, 2, 3, 4].map((day) => ({ ...data.items.find(({ id }) => id === 'v2'), id: `more-${day}`, dueDate: `2026-08-0${day}`, completedAt: `2026-08-0${day}` }))], claims: [] }));
     localStorage.setItem('lifeboard:letters', JSON.stringify({ face: 'system', size: 'largest' }));
   });
   await page.reload();
@@ -117,12 +117,17 @@ export default async function check(open) {
   await button('분류별').click();
   await main.getByRole('button', { name: /의료비/ }).last().click();
   await button(/^실손보험 청구/).click();
-  await checkbox('모두 고르기').check();
+  // 다섯 건이 넘으면 앞의 것은 접고, 모두 고르기는 접힌 것까지 고른다.
+  await app.has('그 앞의 방문 2건');
+  assert.equal(await main.getByRole('checkbox').filter({ visible: true }).count(), 6);
+  await checkbox('모두 고르기 (7건)').check();
   assert.equal(await page.evaluate(() => document.documentElement.dataset.size), 'largest');
   await app.look('7-largest');
-  await button('고른 3건 청구했어요?').click();
+  await main.locator('summary').click();
+  assert.equal(await main.getByRole('checkbox', { checked: true }).count(), 8);
+  await button('고른 7건 청구했어요?').click();
   await app.look('8-largest-claim');
   await dialog.locator('button[type=submit]').click();
   await app.toasted('청구 완료로 기록했습니다');
-  assert.equal((await claims())[0].visits.length, 3);
+  assert.equal((await claims())[0].visits.length, 7);
 }

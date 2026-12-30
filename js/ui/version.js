@@ -8,7 +8,7 @@ import { appIcon } from './heading.js';
 import { page } from './settings-pages.js';
 
 /** 전체의 버전 줄에 보일 글자. */
-export const versionLabel = () => `버전 ${CURRENT.number} · ${formatLongDay(CURRENT.date)}`;
+export const versionLabel = () => `버전 ${CURRENT.number} · ${formatDay(CURRENT.date)}`;
 
 const RESULT = {
   checking: '확인하고 있습니다…',

@@ -4,13 +4,14 @@ import { todayLocal } from '../rules/dates.js';
 import { filterItems } from '../rules/lists.js';
 import { listCard } from './card.js';
 import { button, h } from './dom.js';
-import { createFoldState, foldText } from './fold.js';
+import { createFoldState, foldDetails, foldText } from './fold.js';
 import { TYPE_LABEL } from './format.js';
 import { KIND_ORDER, kindBadge, kindIcon } from './kind.js';
 import { storageProblem } from './problem.js';
 import { refreshToday } from './heading.js';
 import { scheduleHeader } from './schedule-tabs.js';
 
+const SHOWN = 5; // 완료 이력은 쌓이기만 하므로 종류마다 최근 것만 먼저 보여준다.
 const KIND_TITLE = { visit: '병원 방문', medicine: '약', payment: '납부' };
 
 export function createList({ load, foldMemory, actions }) {
@@ -65,14 +66,21 @@ export function createList({ load, foldMemory, actions }) {
       stateChoices.buttons[index].textContent = state === 'done' ? text : `${text} ${find(state).length}`;
     });
     const items = find(filter.state);
+    const isFound = filter.query.trim() !== '';
+    const cards = (members) => h('ul', { class: 'cards fold-box' }, members.map((item) => listCard(item, result.data, today, actions, { isFound })));
+    // 찾은 결과는 숨지 않게 모두 보여준다.
+    const content = (members) => {
+      if (filter.state !== 'done' || isFound || members.length <= SHOWN) return cards(members);
+      return [cards(members.slice(0, SHOWN)), h('div', { class: 'older-list' }, foldDetails(`그 앞의 ${members.length - SHOWN}건`, cards(members.slice(SHOWN))))];
+    };
     results.replaceChildren(...[
       h('p', { class: 'result-count', role: 'status' }, `${items.length}건`),
       items.length > 0
         ? h('div', { class: 'sheet' }, KIND_ORDER.map((type) => [type, items.filter((item) => item.type === type)])
           .filter(([, members]) => members.length > 0)
           .map(([type, members]) => (isMain() ? mainFolds : foundFolds).fold(type, [kindBadge(type), foldText(KIND_TITLE[type], null, `${members.length}건`)],
-            h('ul', { class: 'cards fold-box' }, members.map((item) => listCard(item, result.data, today, actions))), { level: 'h2', className: `kind-${type}` })))
-        : h('p', { class: 'none' }, filter.query.trim() ? '찾는 일정이 없습니다.' : '일정이 없습니다.'),
+            content(members), { level: 'h2', className: `kind-${type}` })))
+        : h('p', { class: 'none' }, isFound ? '찾는 일정이 없습니다.' : '일정이 없습니다.'),
     ].flat());
   }
 

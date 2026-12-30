@@ -355,5 +355,5 @@ export function createFolds() {
     });
   }
 
-  return { entryFold, payeeFold };
+  return { payeeFold };
 }

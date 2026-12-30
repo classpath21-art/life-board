@@ -1,6 +1,7 @@
 // 전체 화면: 고른 자주 쓰는 것과 종류별로 접어 둔 줄. 줄마다 지금 상태를 보여주고, 누르면 그 화면으로 들어간다. 새 기능은 맞는 묶음에 줄을 하나 더한다.
 
 import { CURRENT } from '../data/versions.js';
+import { unclaimedVisits } from '../rules/claims.js';
 import { todayLocal } from '../rules/dates.js';
 import { button, h } from './dom.js';
 import { FAVORITE_ITEMS, favoritesLabel } from './favorites.js';
@@ -75,8 +76,8 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
     clinicNote.textContent = result.ok ? `${result.data.clinics.length}곳 · 전화번호, 주소` : '전화번호, 주소';
     medicineNote.textContent = result.ok ? `${result.data.medicines.length}종 · 복용 방법, 먹는 때` : '복용 방법, 먹는 때';
     measureNote.textContent = result.ok ? `${result.data.measures.length}건 · 평균, 흐름` : '평균, 흐름';
-    payeeNote.textContent = result.ok ? `${result.data.payees.length}개 · 종류, 기관, 납입 만기` : '종류, 기관, 납입 만기';
-    pensionNote.textContent = result.ok ? `${result.data.pensions.length}개 · 회사, 개시일, 보증 기간` : '회사, 개시일, 보증 기간';
+    payeeNote.textContent = result.ok ? `${result.data.payees.length}개 · 기관, 납입 만기` : '기관, 납입 만기';
+    pensionNote.textContent = result.ok ? `${result.data.pensions.length}개 · 회사, 보증 기간` : '회사, 보증 기간';
     themeNote.textContent = themeLabel(loadTheme().mode);
     lettersNote.textContent = lettersLabel(loadLetters());
     sunNote.textContent = sunLabel(loadSunStyle());
@@ -89,7 +90,9 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
     const favorites = loadFavorites();
     favoritesNote.textContent = favoritesLabel(favorites);
     const count = (list, unit) => (result.ok ? `${result.data[list].length}${unit}` : '보기');
+    const unclaimed = result.ok ? unclaimedVisits(result.data, todayLocal()).length : null;
     const notes = {
+      claims: unclaimed === null ? '보기' : unclaimed > 0 ? `청구할 것 ${unclaimed}건` : '청구할 것 없음',
       medicines: count('medicines', '종'), clinics: count('clinics', '곳'), payees: count('payees', '개'), pensionList: count('pensions', '개'),
       doses: '최근 7일', calories: '음식 이름으로', help: '묻고 답하기', hospital: '큰 글자로', measures: count('measures', '건'), backup: backedUp,
     };

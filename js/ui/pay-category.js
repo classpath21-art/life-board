@@ -1,11 +1,10 @@
-// 분류 하나의 12개월 화면: 종류마다 색을 나눈 막대그래프와 종류마다의 합계. 의료비는 진료비와 약값으로 나누고 병원별 합계를 보여준다.
+// 분류 하나의 12개월 화면: 종류마다 색을 나눈 막대그래프와 종류마다의 합계. 의료비는 진료비와 약값으로 나누고, 병원별 금액은 한 해 의료비 정리에서 본다.
 
 import { unclaimedVisits } from '../rules/claims.js';
-import { visitDate } from '../rules/clinics.js';
 import { todayLocal } from '../rules/dates.js';
 import { categoryTrend } from '../rules/paystats.js';
 import { h } from './dom.js';
-import { formatDate, formatMoney, formatVisitCost } from './format.js';
+import { formatMoney } from './format.js';
 import { backTo, pageHead } from './heading.js';
 import { monthBelow } from './pay-compare.js';
 import { categoryName, createFolds, formatRange, rankRow, yearChart } from './paystats.js';
@@ -15,28 +14,19 @@ import { goTo } from './row.js';
 /** category가 null이면 종류를 고르지 않은 납부이고, 'medical'이면 의료비다. */
 export function createPayCategory({ load, actions }, { period, category }) {
   const element = h('div', { class: 'narrow' });
-  const { entryFold, payeeFold } = createFolds();
+  const { payeeFold } = createFolds();
   const compareView = { mode: 'none' };
-
-  const clinicFold = ({ clinic, total, visits }, today) => entryFold(clinic?.id ?? 'hidden', {
-    name: clinic?.name ?? '병원 (이름 숨김)',
-    total,
-    note: `${visits.length}번`,
-    entries: visits.map((visit) => [formatDate(visitDate(visit), today), formatVisitCost(visit)]),
-  });
 
   const group = (title, rows) => h('section', { class: 'group' }, h('h2', { class: 'section-title' }, title), h('div', { class: 'sheet' }, rows));
   const hint = (text) => h('p', { class: 'hint' }, text);
 
-  function medicalContent({ treatment, medicine, clinics }, year, data, today) {
+  function medicalContent({ treatment, medicine }, year, data, today) {
     const count = unclaimedVisits(data, today).length;
     const line = (label, amount) => h('p', { class: 'pay-line' }, h('span', {}, label), h('strong', { class: 'pay-amount' }, formatMoney(amount)));
     return [
       h('section', { class: 'sheet pay-split', 'aria-label': '진료비와 약값' }, line('진료비', treatment), line('약값', medicine)),
       goTo(count > 0 ? `실손보험 청구 (청구할 것 ${count}건)` : '실손보험 청구', actions.claims),
       goTo('한 해 의료비 정리', () => actions.medicalYear(year)),
-      group('병원별', clinics.map((entry) => clinicFold(entry, today))),
-      hint('병원을 누르면 다녀온 날마다의 금액이 나옵니다. 약값은 그 병원에서 처방받은 약의 값입니다.'),
     ];
   }
 

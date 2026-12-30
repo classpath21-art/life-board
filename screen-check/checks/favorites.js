@@ -55,8 +55,22 @@ export default async function check(open) {
   await app.undo();
   assert.deepEqual(await picked(), ['1 복용 기록', '2 백업과 복원', '3 약 관리', '4 병원에서 보여 주기']);
 
+  // 실손보험 청구를 두면 전체에서 바로 열고 전체로 나간다.
+  await box('병원에서 보여 주기').click();
+  await box('실손보험 청구').click();
+  await button('전체 화면으로 돌아가기').click();
+  await app.has('실손보험 청구 청구할 것 1건', page.locator('.tools'));
+  await app.look('5-claims');
+  await page.locator('.tool').nth(3).click();
+  assert.equal(await app.title(), '실손보험 청구');
+  assert.equal(await page.locator('.nav [aria-current]').innerText(), '전체');
+  await button('전체 화면으로 돌아가기').click();
+  assert.equal(await app.title(), '전체');
+  await app.openAll();
+  await button(/^자주 쓰는 것/).click();
+
   // 모두 빼면 위쪽을 비운다.
-  for (const name of ['복용 기록', '백업과 복원', '약 관리', '병원에서 보여 주기']) await box(name).click();
+  for (const name of ['복용 기록', '백업과 복원', '약 관리', '실손보험 청구']) await box(name).click();
   await button('전체 화면으로 돌아가기').click();
   assert.equal(await page.locator('.tools').isVisible(), false);
 }
