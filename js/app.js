@@ -5,8 +5,8 @@ import { addItem, buildItem, findPending, finishItem, mergeFields, removeItem, r
 import { findEntry } from './rules/catalog.js';
 import { clinicCatalog, visitDate } from './rules/clinics.js';
 import { completeItem, isLastPayment, redoComplete, undoComplete } from './rules/completion.js';
-import { classifyDueDate, timeLocal, todayLocal } from './rules/dates.js';
-import { dueSlots, recordDoses, restoreDoses } from './rules/doses.js';
+import { addDays, classifyDueDate, timeLocal, todayLocal } from './rules/dates.js';
+import { dueSlots, hiddenIn, recordDoses, restoreDoses, unplannedMedicines } from './rules/doses.js';
 import { withRemember } from './rules/folds.js';
 import { emptyData } from './rules/items.js';
 import { medicineCatalog } from './rules/medicines.js';
@@ -29,7 +29,7 @@ import { createClinicForm } from './ui/clinic-form.js';
 import { createClinicList } from './ui/clinics.js';
 import { askDeposit, askPension } from './ui/deposit.js';
 import {
-  askBackupFolder, askExisting, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisited, confirmBackup, confirmBackupUnlock, confirmClear, confirmDelete,
+  askBackupFolder, askExisting, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisited, confirmBackup, confirmBackupUnlock, confirmClear, confirmDelete, confirmPlan, confirmSkipMust,
   confirmDeleteEntry, confirmDirectVoice, confirmLeave, confirmNewDraft, confirmReadAloud, confirmRestore, showPhoto,
 } from './ui/dialogs.js';
 import { createDoseTimesScreen } from './ui/dose-times.js';
@@ -356,8 +356,13 @@ const actions = {
     await (item.type === 'payment' ? settlePayment(item) : settleItem(item));
   },
   /** target은 { date, slot, medicineIds }. status가 null이면 기록을 지운다. */
-  recordDoses(target, status) {
+  async recordDoses(target, status) {
     if (isDoubleTap()) return;
+    if (status === 'skipped') {
+      const data = loadData();
+      const must = target.medicineIds.map((id) => findEntry(data.medicines, id)).filter((medicine) => medicine?.must);
+      if (must.length > 0 && !await confirmSkipMust(must.map((medicine) => (hiddenIn(data, medicine) ? '약 (이름 숨김)' : medicine.name)))) return;
+    }
     // 지난 날의 기록은 실제로 먹은 시각을 알 수 없어 비워 둔다.
     const time = target.date === todayLocal() ? timeLocal() : null;
     const result = change((data) => recordDoses(data, target, status, time));
@@ -369,6 +374,35 @@ const actions = {
     afterChange(`${SLOT_LABEL[target.slot]} ${done}`, () => {
       const undone = change((data) => restoreDoses(data, target, result.previous));
       if (undone.ok) afterChange('기록을 되돌렸습니다.');
+      else reportFailure(undone);
+    });
+  },
+  /** 꼭 챙길 약에 빠진 것을 채우는 곳을 연다. 끝난 약은 앞의 처방을 이어받는다. */
+  async planMedicine(id) {
+    if (isDoubleTap()) return;
+    const today = todayLocal();
+    const plan = unplannedMedicines(loadData(), today).find(({ medicine }) => medicine.id === id);
+    if (!plan) refresh();
+    else if (plan.reason === 'slots') actions.editMedicine(id);
+    // 아직 복용 완료로 기록하지 않았으면 그 창에서 새로 받은 약도 함께 받는다.
+    else if (plan.last?.completedAt === null) await settleItem(plan.last);
+    else if (!addForm?.hasDraft() || await confirmNewDraft()) {
+      const next = plan.last && addDays(plan.endDate, 1);
+      addForm = createAddForm({ type: 'medicine', medicineId: id, clinicId: plan.last?.clinicId, startDate: next && (next > today ? next : today), from: plan.last });
+      openAdd();
+    }
+  },
+  /** 꼭 챙길 약 표시만 끈다. 약과 기록은 그대로 둔다. */
+  unmarkMust(id) {
+    if (isDoubleTap()) return;
+    const result = change((data) => medicineCatalog.setMust(data, id, false));
+    if (!result.ok) {
+      reportFailure(result);
+      return;
+    }
+    afterChange('꼭 챙길 약 표시를 껐습니다. 약과 기록은 그대로 있습니다.', () => {
+      const undone = change((data) => medicineCatalog.setMust(data, id, true));
+      if (undone.ok) afterChange('꼭 챙길 약으로 되돌렸습니다.');
       else reportFailure(undone);
     });
   },
@@ -704,7 +738,7 @@ function createEditForm(id) {
 }
 
 // 병원, 약, 납부 대상, 납부 종류, 연금의 추가·수정 화면. list는 저장 데이터의 목록 이름, view는 돌아갈 화면이다.
-function createEntryEditor({ list, view = list, label, catalog, createEntry }, id) {
+function createEntryEditor({ list, view = list, label, catalog, createEntry, onSaved = null }, id) {
   const loaded = store.load();
   const previous = id && loaded.ok ? findEntry(loaded.data[list], id) : null;
   if (id && !previous) return null;
@@ -718,6 +752,7 @@ function createEntryEditor({ list, view = list, label, catalog, createEntry }, i
       if (result.ok) {
         leaveSaved();
         showToast(previous ? `${label} 정보를 수정했습니다.` : `${particle(label, '을', '를')} 추가했습니다.`);
+        onSaved?.(result.entry?.id ?? id, previous);
       }
       return result;
     },
@@ -746,9 +781,18 @@ function createEntryEditor({ list, view = list, label, catalog, createEntry }, i
   });
 }
 
+// 꼭 챙길 약으로 새로 표시했는데 복용 기간이 없으면 이어서 등록할지 묻는다.
+async function askToPlan(id, previous) {
+  const plan = unplannedMedicines(loadData(), todayLocal()).find(({ medicine }) => medicine.id === id);
+  if (!plan || plan.reason === 'slots' || previous?.must) return;
+  if (!await confirmPlan(plan.medicine.name)) return;
+  lastTap = -Infinity; // 창에서 고른 것은 연달아 누른 것이 아니다.
+  await actions.planMedicine(id);
+}
+
 const EDITORS = {
   clinic: { list: 'clinics', label: '병원', catalog: clinicCatalog, createEntry: createClinicForm },
-  medicine: { list: 'medicines', label: '약', catalog: medicineCatalog, createEntry: (options) => createMedicineForm({ ...options, data: loadData(), allowReading: actions.allowReading }) },
+  medicine: { list: 'medicines', label: '약', catalog: medicineCatalog, createEntry: (options) => createMedicineForm({ ...options, data: loadData(), allowReading: actions.allowReading }), onSaved: askToPlan },
   payee: { list: 'payees', label: '납부 대상', catalog: payeeCatalog, createEntry: (options) => createPayeeForm({ ...options, loadData, onAddKind }) },
   payKind: { list: 'payKinds', label: '납부 종류', catalog: payKindCatalog, createEntry: createPayKindForm },
   pension: { list: 'pensions', view: 'pensionList', label: '연금', catalog: pensionCatalog, createEntry: (options) => createPensionForm({ ...options, loadData }) },

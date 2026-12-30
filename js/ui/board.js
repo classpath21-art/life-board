@@ -13,6 +13,7 @@ import { formatFullDate, formatMoney, formatMonth, formatRelative, formatShortDa
 import { appIcon, menuHead } from './heading.js';
 import { icon } from './icon.js';
 import { kindBadge } from './kind.js';
+import { mustNotice } from './must.js';
 import { storageProblem } from './problem.js';
 import { row } from './row.js';
 import { totalsFold } from './totals.js';
@@ -145,12 +146,14 @@ export function createBoard({ load, loadLastBackup, foldMemory, actions }) {
         h('ul', { class: 'cards' }, cards(groups[group]), received.map((entry) => depositCard(entry, today, actions))));
     }).filter(Boolean);
 
+    const notice = mustNotice(result.data, today, actions);
     if (!isEmpty) drawNext();
     element.replaceChildren(header,
       h('div', { class: 'board-now' }, [
         check,
         todayDoses(result.data, today),
-        check.length === 0 && !isEmpty ? h('p', { class: 'all-clear' }, icon('check'), h('span', {}, '오늘 확인할 일이 없습니다.')) : null,
+        notice,
+        check.length === 0 && !notice && !isEmpty ? h('p', { class: 'all-clear' }, icon('check'), h('span', {}, '오늘 확인할 일이 없습니다.')) : null,
         isEmpty ? createWelcome(actions) : null,
         reminder,
       ]),

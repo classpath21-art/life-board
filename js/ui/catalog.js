@@ -13,7 +13,7 @@ const BADGES = { clinics: ['hospital', 'visit'], medicines: ['pill', 'medicine']
 
 /**
  * list는 저장 데이터의 목록 이름, onAdd는 새로 추가하는 화면 열기다. back은 나가는 곳, links는 추가 버튼 아래에서 여는 다른 화면이며 모두 [이름, 동작]이다.
- * card(entry, data, today, actions)는 접힌 줄의 { badge, line }과 펼쳤을 때의 body를 돌려준다. 접힌 줄에는 가장 자주 보는 것 하나만 쓴다.
+ * card(entry, data, today, actions)는 접힌 줄의 { badge, line, mark(이름 옆의 표시) }와 펼쳤을 때의 body를 돌려준다. 접힌 줄에는 가장 자주 보는 것 하나만 쓴다.
  * 묶어서 보여줄 목록은 render(data, today, sheet)로 전체를 그린다. sheet(entries, level)는 접는 줄을 담은 카드를 만든다.
  */
 export function createCatalogList({ load, actions, list, label, card = null, render = null, onAdd, back = ['전체', actions.settings], links = [] }) {
@@ -40,8 +40,8 @@ export function createCatalogList({ load, actions, list, label, card = null, ren
     const today = todayLocal();
     const sheet = (entries, level = 'h2') => h('div', { class: 'sheet' },
       entries.toSorted((a, b) => a.name.localeCompare(b.name, 'ko')).map((entry) => {
-        const { badge, line, body } = card(entry, result.data, today, actions);
-        return fold(entry.id, [badge, foldText(entry.name, foldLine(line))], h('div', { class: 'fold-box entry-box' }, body), { level });
+        const { badge, line, body, mark = null } = card(entry, result.data, today, actions);
+        return fold(entry.id, [badge, foldText(mark ? [entry.name, ' ', mark] : entry.name, foldLine(line))], h('div', { class: 'fold-box entry-box' }, body), { level });
       }));
     results.replaceChildren(...(render ? render(result.data, today, sheet).filter(Boolean) : [sheet(result.data[list])]));
   }

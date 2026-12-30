@@ -33,7 +33,7 @@ function recentLabel(item, data) {
 
 /**
  * previous가 있으면 수정, 없으면 등록 화면이다.
- * initial은 등록 화면에 미리 채울 { type, clinicId, startDate }다.
+ * initial은 등록 화면에 미리 채울 { type, clinicId, medicineId, startDate, from }이다. from은 이름 숨기기, 메모, 기간까지 이어받을 앞의 일정이다.
  * loadData()는 최근 등록과 목록에 쓸 데이터를, onAddClinic(), onAddMedicine(), onAddPayee()는 새로 추가한 항목이나 null을 돌려준다.
  * onSave(fields)와, 약을 이어서 등록하는 onSaveMore(fields)는 저장 결과를 돌려준다. onSave는 등록을 그만두면 null을 돌려줄 수 있다. 실패해도 입력한 내용은 그대로 남는다.
  */
@@ -317,8 +317,10 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     if (isPaid) fields.paidDate.control.value = previous.completedAt;
     if (isVisited) for (const name of ['treatmentCost', 'medicineCost']) fields[name].control.value = groupDigits(previous[name] ?? '');
   } else {
-    period.fill(null);
+    if (initial?.from) fill(initial.from);
+    else period.fill(null);
     fields.clinicId.control.value = initial?.clinicId ?? '';
+    fields.medicineId.control.value = initial?.medicineId ?? '';
     fields.startDate.control.value = initial?.startDate ?? '';
   }
   update();

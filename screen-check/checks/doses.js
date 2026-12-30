@@ -40,7 +40,7 @@ export default async function check(open) {
   await app.has('오늘 약을 모두 기록했어요');
   assert.ok(!(await isOpen()));
   assert.deepEqual(await sun(), [8, 0, '2개 중 2개 기록함']);
-  assert.equal(await page.locator('.sun-yellow').count(), 8, '색을 고르지 않은 약은 노란색이다');
+  assert.equal(await page.locator('.sun-ray.sun-blue').count(), 8, '약 색을 고르지 않아도 색을 추천한다');
   await app.look('1-all-done');
   // 연 곳으로 돌아간다.
   await top.click();

@@ -57,7 +57,8 @@ function isDoseDay(data, medicine, date, today) {
   return date < today ? date === dueDay : date >= dueDay;
 }
 
-const hiddenIn = (data, medicine) => data.items.some((item) => item.medicineId === medicine.id && isHidden(item, data));
+/** 이름을 숨긴 일정이 하나라도 있는 약인지. */
+export const hiddenIn = (data, medicine) => data.items.some((item) => item.medicineId === medicine.id && isHidden(item, data));
 
 /** 복용 기간이지만 오늘은 먹는 날이 아닌 약과 다음에 먹는 날. 복용 기간 안에 없으면 next가 null이다. */
 export function restingMedicines(data, today) {
@@ -92,7 +93,7 @@ export function upcomingDoseDays(data, medicineId, schedule, today, count = 3) {
 /**
  * 그날 그때의 약. 같은 약을 겹쳐 등록했어도 한 번만 나온다.
  * expected는 먹을 약인지, off는 복용 기간이지만 먹는 날이 아닌지, dose는 기록이나 null이다.
- * 먹을 약이 아니어도 기록이 있으면 넣는다.
+ * 먹을 약이 아니어도 기록이 있으면 넣는다. 꼭 챙길 약이 먼저이다.
  */
 function slotEntries(data, date, slot, today) {
   return data.medicines.map((medicine) => {
@@ -105,7 +106,8 @@ function slotEntries(data, date, slot, today) {
       off: active && !expected,
       dose: data.doses.find((dose) => dose.medicineId === medicine.id && dose.date === date && dose.slot === slot) ?? null,
     };
-  }).filter((entry) => entry.expected || entry.off || entry.dose);
+  }).filter((entry) => entry.expected || entry.off || entry.dose)
+    .sort((a, b) => Number(b.medicine.must) - Number(a.medicine.must));
 }
 
 /** 먹는 날인 약이 없으면 'off'. 기록이 하나라도 없으면 때가 되었는지에 따라 'missing'이나 'later', 다 있으면 'taken'이나 'skipped'(하나라도 건너뜀). */
@@ -173,21 +175,20 @@ export function restoreDoses(data, target, doses) {
   return { ok: true, data: { ...data, doses: [...data.doses.filter((dose) => !matches(dose, target)), ...doses] } };
 }
 
-const SUN_RAYS = 8; // 해로 보이는 가장 적은 햇살 수. 이보다 약이 많으면 약마다 나누지 않는다.
-const MANY_RAYS = 12;
-
 /**
- * 오늘 복용의 해에 그릴 햇살. recorded는 먹을 약의 순서대로 기록했는지이다.
- * 여덟까지는 햇살을 약끼리 똑같이 나누고 index로 몇째 약의 것인지 알린다. 더 많으면 index 없이 기록한 만큼 앞에서부터 켠다.
+ * 꼭 챙길 약인데 오늘 복용에 나올 수 없는 것. 앞으로 시작할 일정이 있거나 오늘이 쉬는 날인 약은 넣지 않는다.
+ * reason은 일정이 없었으면 'none', 끝났으면 'ended', 기간은 있는데 먹는 때가 없으면 'slots'이다.
+ * last는 마지막 일정이나 null, endDate는 끝난 날이나 null이다.
  */
-export function sunRays(recorded) {
-  const count = recorded.length;
-  if (count === 0) return { rays: [], isWide: false };
-  if (count > SUN_RAYS) {
-    const done = recorded.filter(Boolean).length;
-    const on = done > 0 ? Math.max(1, Math.floor((done * MANY_RAYS) / count)) : 0;
-    return { rays: Array.from({ length: MANY_RAYS }, (_, order) => ({ index: null, isOn: order < on })), isWide: true };
-  }
-  const each = Math.ceil(SUN_RAYS / count);
-  return { rays: recorded.flatMap((isOn, index) => Array.from({ length: each }, () => ({ index, isOn }))), isWide: false };
+export function unplannedMedicines(data, today) {
+  return data.medicines.filter((medicine) => medicine.must).flatMap((medicine) => {
+    const items = data.items.filter((item) => item.type === 'medicine' && item.medicineId === medicine.id);
+    const hidden = hiddenIn(data, medicine);
+    if (items.some((item) => item.completedAt === null && item.dueDate >= today)) {
+      return medicine.slots.length > 0 ? [] : [{ medicine, hidden, reason: 'slots', last: null, endDate: null }];
+    }
+    const endOf = ({ completedAt, dueDate }) => (completedAt !== null && completedAt < dueDate ? completedAt : dueDate);
+    const last = items.toSorted((a, b) => (endOf(a) < endOf(b) ? 1 : -1))[0] ?? null;
+    return [{ medicine, hidden, reason: last ? 'ended' : 'none', last, endDate: last && endOf(last) }];
+  });
 }
