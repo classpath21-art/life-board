@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseBackup, serializeBackup } from '../js/rules/backup.js';
 import { timeLocal } from '../js/rules/dates.js';
-import { dueSlots, parseDoseTimes, recordDoses, restingMedicines, restoreDoses, todayDoses, upcomingDoseDays, weekDoses } from '../js/rules/doses.js';
+import { dueSlots, parseDoseTimes, recordDoses, restingMedicines, restoreDoses, sunRays, todayDoses, upcomingDoseDays, weekDoses } from '../js/rules/doses.js';
 import { createItem, emptyData, upgradeData, validateData } from '../js/rules/items.js';
 import { medicineCatalog, parseMedicineForm } from '../js/rules/medicines.js';
 
@@ -219,4 +219,14 @@ test('저장하기 전에 다음 먹는 날을 미리 센다', () => {
   assert.deepEqual(days(weekdays, [], later), ['01-05', '01-07', '01-10']);
   assert.deepEqual(days(everyTwo(), [], [], null), []);
   assert.deepEqual(days(everyTwo(today), [], [], null), ['12-29', '12-31', '01-02']);
+});
+
+test('해의 햇살을 약끼리 나누고 기록한 약의 것만 켠다', () => {
+  const lit = (recorded) => sunRays(recorded).rays.map(({ index, isOn }) => `${index}${isOn ? '+' : '-'}`).join(' ');
+  assert.equal(lit([false, true]), '0- 0- 0- 0- 1+ 1+ 1+ 1+');
+  assert.equal(lit([true, false, true]), '0+ 0+ 0+ 1- 1- 1- 2+ 2+ 2+');
+  for (let count = 1; count <= 8; count += 1) assert.ok(sunRays(Array(count).fill(true)).rays.length >= 8);
+  assert.deepEqual(sunRays([]), { rays: [], isWide: false });
+  const on = (done, count) => sunRays(Array.from({ length: count }, (_, index) => index < done)).rays.filter(({ isOn }) => isOn).length;
+  assert.deepEqual([on(0, 9), on(1, 20), on(19, 20), on(20, 20)], [0, 1, 11, 12]);
 });

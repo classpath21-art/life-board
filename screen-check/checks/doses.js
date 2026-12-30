@@ -9,9 +9,9 @@ export default async function check(open) {
   const isOpen = async () => (await top.getAttribute('aria-expanded')) === 'true' && await button(/^복용 기록 보기/).isVisible();
   const doses = async () => (await app.stored()).doses.map(({ slot, status, time }) => [slot, status, time]);
   await app.has('오늘 먹을 약 2개 남았어요');
-  // 둥근 그림은 약 하나에 한 칸이고, 모두 기록하면 이어진 원이다.
-  const ring = async () => [await page.locator('.ring-done').count(), await page.locator('.ring-left').count(), await page.locator('.ring').getAttribute('aria-label')];
-  assert.deepEqual(await ring(), [0, 2, '2개 중 0개 기록함']);
+  // 해의 햇살 여덟 개를 약 둘이 네 개씩 나누고, 기록한 약의 것만 켠다.
+  const sun = async () => [await page.locator('.sun-ray:not(.sun-off)').count(), await page.locator('.sun-off').count(), await page.locator('.sun').getAttribute('aria-label')];
+  assert.deepEqual(await sun(), [0, 8, '2개 중 0개 기록함']);
   // 기록할 시간이면 펼쳐져 있고, 직접 접었다 펼 수 있다.
   assert.ok(await isOpen());
   await top.click();
@@ -20,7 +20,7 @@ export default async function check(open) {
   await button('예시약 가 먹었어요?').first().click();
   assert.deepEqual(await doses(), [['morning', 'taken', '11:30']]);
   await app.has('오늘 먹을 약 1개 남았어요');
-  assert.deepEqual(await ring(), [1, 1, '2개 중 1개 기록함']);
+  assert.deepEqual(await sun(), [4, 4, '2개 중 1개 기록함']);
   assert.ok(!(await isOpen()), '기록을 마치면 접힌다');
   await app.look('1-taken');
   await app.undo();
@@ -39,9 +39,8 @@ export default async function check(open) {
   await button('예시약 가 먹었어요?').click();
   await app.has('오늘 약을 모두 기록했어요');
   assert.ok(!(await isOpen()));
-  // 모두 기록해도 칸은 나뉘어 있다.
-  assert.deepEqual(await ring(), [2, 0, '2개 중 2개 기록함']);
-  assert.ok(await page.locator('.ring-done').first().getAttribute('stroke-dasharray'));
+  assert.deepEqual(await sun(), [8, 0, '2개 중 2개 기록함']);
+  assert.equal(await page.locator('.sun-yellow').count(), 8, '색을 고르지 않은 약은 노란색이다');
   await app.look('1-all-done');
   // 연 곳으로 돌아간다.
   await top.click();
@@ -51,4 +50,26 @@ export default async function check(open) {
   await app.openAll();
   await button(/^복용 기록/).click();
   await app.look('2-history');
+
+  // 약마다 고른 색으로 켜고, 이름을 숨긴 약의 색은 보여주지 않는다. 나중 약을 먼저 기록하면 그 약의 햇살만 켠다.
+  const colors = ['white', 'yellow', 'orange', 'red', 'pink', 'green', 'blue', 'brown'];
+  const many = async (count, { recorded = count, hidden = null } = {}) => {
+    const data = sampleData();
+    const [entry] = data.medicines;
+    const item = data.items.find(({ type }) => type === 'medicine');
+    const ids = Array.from({ length: count }, (_, index) => `m${index}`);
+    data.items = data.items.filter(({ type }) => type !== 'medicine').concat(ids.map((id, index) => ({ ...item, id: `item-${id}`, medicineId: id, sensitive: index === hidden })));
+    data.medicines = ids.map((id, index) => ({ ...entry, id, name: `예시약 ${index + 1}`, slots: ['morning'], look: { shape: 'tablet', color: colors[index % 8] } }));
+    data.doses = ids.slice(count - recorded).map((medicineId) => ({ medicineId, date: '2026-12-27', slot: 'morning', status: 'taken', time: '08:00' }));
+    const shown = await open({ data });
+    await shown.page.locator('.sun').scrollIntoViewIfNeeded();
+    await shown.look(`3-sun-${count}-${recorded}`);
+    const rays = await shown.page.locator('.sun-ray').evaluateAll((all) => all.map((ray) => ray.getAttribute('class').replace('sun-ray sun-', '')));
+    await shown.close?.();
+    return rays;
+  };
+  assert.deepEqual(await many(8), colors);
+  assert.deepEqual(await many(3, { recorded: 1 }), [...Array(6).fill('off'), ...Array(3).fill('orange')]);
+  assert.deepEqual(await many(4, { hidden: 3 }), ['white', 'white', 'yellow', 'yellow', 'orange', 'orange', 'yellow', 'yellow']);
+  assert.deepEqual(await many(12, { recorded: 10 }), [...Array(10).fill('yellow'), 'off', 'off']);
 }

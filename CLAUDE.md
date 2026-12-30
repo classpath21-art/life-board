@@ -30,7 +30,7 @@ node screen-check/run.js
 - `js/rules/clinics.js` 병원 입력 검사, 최근 방문일
 - `js/rules/medical.js` 의료비(방문의 진료비와 약값) 합계, 병원별 묶음
 - `js/rules/medicines.js` 약 입력 검사, 붙여넣은 글자 나누기
-- `js/rules/doses.js` 복용 시간, 오늘 복용, 복용 기록
+- `js/rules/doses.js` 복용 시간, 오늘 복용, 복용 기록, 오늘 복용의 해에 켤 햇살
 - `js/rules/payees.js` 납부 대상과 종류의 입력 검사, 다음 납부
 - `js/rules/payments.js` 월별 지출 묶음과 합계, 지난번 납부
 - `js/rules/forecast.js` 다음 달의 납부 예정과 금액을 정한 근거

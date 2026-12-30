@@ -550,11 +550,22 @@ dialog .field textarea.short { min-height: 3rem; }
 .hero > .icon-badge { background: var(--surface); }
 .hero p { color: var(--muted); }
 .hero .soon { color: var(--today); font-weight: 700; }
-.ring { flex: none; width: 4.25rem; height: 4.25rem; }
-.ring circle { fill: none; stroke-width: 7; transform: rotate(-90deg); transform-origin: center; }
-.ring-left { stroke: var(--dose-left); }
-.ring-done { stroke: var(--dose-done); }
-.ring text { fill: var(--text); font-size: 1rem; font-weight: 700; text-anchor: middle; }
+/* 앱 아이콘을 닮은 해. 아이콘처럼 밝은 화면과 어두운 화면의 색이 같다. 켜지 않은 햇살은 가늘고 어둡다. */
+.sun { flex: none; width: 5rem; height: 5rem; }
+.sun-sky { fill: #237a5c; }
+.sun-disc { fill: #ffe08a; }
+.sun-ray { fill: none; stroke-width: 6.5; stroke-linecap: round; }
+.sun-off { stroke: #124232; stroke-width: 4; }
+/* 약 색을 초록 바탕에서 보이게 밝힌 것. */
+.sun-white { stroke: #ffffff; }
+.sun-yellow { stroke: #ffe08a; }
+.sun-orange { stroke: #ffb04d; }
+.sun-red { stroke: #ff8a78; }
+.sun-pink { stroke: #fbbdd6; }
+.sun-green { stroke: #b4ee9a; }
+.sun-blue { stroke: #9ccbff; }
+.sun-brown { stroke: #d0a37c; }
+.sun text { fill: #17362b; font-size: 1rem; font-weight: 700; text-anchor: middle; }
 .dose-row { padding-block: 0.75rem; border-bottom: 1px solid var(--line); }
 .dose-row:last-child { border-bottom: 0; }
 .dose-name { font-size: 1.125rem; font-weight: 700; overflow-wrap: anywhere; }

@@ -1,7 +1,7 @@
 // 오늘 복용(현황판)과 복용 기록 화면.
 
 import { timeLocal, todayLocal } from '../rules/dates.js';
-import { restingMedicines, todayDoses, weekDoses } from '../rules/doses.js';
+import { restingMedicines, sunRays, todayDoses, weekDoses } from '../rules/doses.js';
 import { button, h, svg } from './dom.js';
 import { SLOT_LABEL, formatDate, formatTime, formatWeekday } from './format.js';
 import { backTo, pageHead } from './heading.js';
@@ -56,22 +56,25 @@ function summaryLine(state, entries) {
   ]);
 }
 
-const RING_GAP = 3.5; // 원의 둘레를 100으로 본 칸 사이의 틈
-const RING_MAX = 8; // 이보다 많으면 칸이 너무 작아 이어진 원으로 그린다.
-
-// 기록한 수만큼 칠한 원. 약 하나에 한 칸이고, 모두 기록해도 몇 개를 먹었는지 보이게 칸을 나눈다.
-function ring(done, count) {
-  const arc = (name, start, length) => svg('circle', {
-    class: name, cx: '32', cy: '32', r: '27', pathLength: '100',
-    ...(length < 100 ? { 'stroke-dasharray': `${length} 100`, 'stroke-dashoffset': String(-start) } : {}), // 온전한 원은 이은 자리가 보이지 않게 그대로 그린다.
-  });
-  const size = 100 / count;
-  const isSplit = count > 1 && count <= RING_MAX;
-  return svg('svg', { class: 'ring', viewBox: '0 0 64 64', role: 'img', 'aria-label': `${count}개 중 ${done}개 기록함` },
-    isSplit
-      ? Array.from({ length: count }, (_, index) => arc(index < done ? 'ring-done' : 'ring-left', index * size + RING_GAP / 2, size - RING_GAP))
-      : [arc('ring-left', 0, 100), done > 0 ? arc('ring-done', 0, done * size) : null],
-    svg('text', { x: '32', y: '38' }, `${done}/${count}`));
+// 앱 아이콘을 닮은 해. 햇살을 약끼리 똑같이 나누고, 기록한 약의 햇살을 그 약의 색으로 켠다. 색을 모르는 약은 노란색이다.
+function sun(all) {
+  const done = all.filter(({ dose }) => dose).length;
+  const { rays, isWide } = sunRays(all.map(({ dose }) => Boolean(dose)));
+  const each = 360 / rays.length;
+  const isShared = rays.length > all.length;
+  const colorOf = (index) => {
+    const entry = all[index];
+    return (entry && !entry.hidden && entry.medicine.look?.color) || 'yellow';
+  };
+  return svg('svg', { class: 'sun', viewBox: '0 0 80 80', role: 'img', 'aria-label': `${all.length}개 중 ${done}개 기록함` },
+    svg('rect', { class: 'sun-sky', width: '80', height: '80', rx: '22' }),
+    rays.map(({ index, isOn }, order) => svg('path', {
+      class: isOn ? `sun-ray sun-${colorOf(index)}` : 'sun-ray sun-off',
+      d: isWide ? 'M40 5v4' : 'M40 5.5v8',
+      transform: `rotate(${(order + (isShared ? 0.5 : 0)) * each} 40 40)`,
+    })),
+    svg('circle', { class: 'sun-disc', cx: '40', cy: '40', r: isWide ? '24' : '19.5' }),
+    svg('text', { x: '40', y: '45.6' }, `${done}/${all.length}`));
 }
 
 // 오늘 얼마나 기록했는지와 다음에 할 일. 누르면 아래의 때별 기록을 펴거나 접는다. missed는 어제 빠진 기록의 수이다.
@@ -82,7 +85,7 @@ function hero(slots, all, doseTimes, missed, props) {
   if (all.length === 0) title = '오늘 먹을 약이 없어요';
   else if (done === all.length) title = '오늘 약을 모두 기록했어요';
   return h('button', { type: 'button', class: 'hero dose-hero', ...props },
-    all.length > 0 ? ring(done, all.length) : iconBadge('check', 'medicine'),
+    all.length > 0 ? sun(all) : iconBadge('check', 'medicine'),
     h('span', { class: 'fold-text' }, h('span', { class: 'fold-title' }, title), next
       ? h('span', { class: `fold-line${next.state === 'missing' ? ' soon' : ''}` }, `${next.state === 'missing' ? '지금 기록할 시간' : '다음'}: `,
         h('span', { class: 'keep' }, `${SLOT_LABEL[next.slot]} ${formatTime(doseTimes[next.slot])}`))
