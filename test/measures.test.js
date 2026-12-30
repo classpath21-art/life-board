@@ -5,7 +5,7 @@ import { parseBackup, serializeBackup } from '../js/rules/backup.js';
 import { finishItem, undoCompleteAndAdded } from '../js/rules/changes.js';
 import { createItem, emptyData, upgradeData, validateData } from '../js/rules/items.js';
 import {
-  BASE_RANGES, addMeasures, measuresIn, measuresOf, parseMeasure, parseRanges, parseVisitMeasures, plotMeasures, rangeOf, removeMeasure, restoreMeasure, setRanges, summarize, updateMeasure,
+  BASE_RANGES, addMeasures, homeMeasures, measuresIn, measuresOf, parseMeasure, parseRanges, parseVisitMeasures, plotMeasures, rangeOf, removeMeasure, restoreMeasure, setRanges, summarize, updateMeasure,
 } from '../js/rules/measures.js';
 import { MEASURE_PLACE_KEY, createStore } from '../js/storage/store.js';
 
@@ -132,4 +132,18 @@ test('평균 낼 기록은 이 기기에 남고 처음에는 집이다', () => {
   assert.equal(store.saveMeasurePlace('x').error.code, 'invalid');
   saved.set(MEASURE_PLACE_KEY, 'x');
   assert.equal(store.loadMeasurePlace(), 'home');
+});
+
+test('병원에서는 집에서 잰 30일 평균과 7일의 아침, 저녁을 보여준다', () => {
+  assert.deepEqual(homeMeasures(emptyData(), TODAY), []);
+  assert.deepEqual(homeMeasures(dataWith(pressure('c', TODAY, 140, 90, { place: 'clinic' }), pressure('old', '2026-11-27', 150, 95)), TODAY), []);
+  const [shown, ...rest] = homeMeasures(dataWith(
+    pressure('a', TODAY, 128, 82), pressure('b', TODAY, 132, 85, { time: '11:59' }), pressure('noon', TODAY, 126, 80, { time: '12:00' }), pressure('blank', '2026-12-26', 120, 78, { time: null }),
+    pressure('night', '2026-12-21', 134, 87, { time: '21:00' }), pressure('week', '2026-12-20', 140, 90), pressure('c', TODAY, 160, 99, { place: 'clinic' }), sugar('s', '2026-12-10', 146, { timing: 'after' }),
+  ), TODAY);
+  assert.equal(shown.name, 'pressure');
+  assert.deepEqual(shown.totals[0], { count: 6, average: 130, min: 120, max: 140 });
+  assert.equal(shown.last, TODAY);
+  assert.deepEqual(shown.days, [{ date: TODAY, morning: [130, 84], evening: [126, 80] }, { date: '2026-12-21', morning: null, evening: [134, 87] }]);
+  assert.deepEqual(rest.map(({ name, totals, days }) => [name, totals[0].average, days]), [['after', 146, []]]);
 });

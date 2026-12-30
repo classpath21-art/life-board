@@ -31,7 +31,7 @@ node screen-check/run.js
 - `js/rules/medical.js` 의료비(방문의 진료비와 약값) 합계, 병원별 묶음
 - `js/rules/hospital.js` 병원에서 보여 줄 것: 알레르기와 부작용의 목록과 입력 검사, 지금 먹는 약
 - `js/rules/questions.js` 진료 때 물어볼 것의 추가·표시·삭제, 지난번에 들은 말
-- `js/rules/measures.js` 혈압과 혈당의 입력 검사, 추가·수정·삭제, 평균과 최저·최고, 참고 범위와 출처, 그래프 자리
+- `js/rules/measures.js` 혈압과 혈당의 입력 검사, 추가·수정·삭제, 평균과 최저·최고, 참고 범위와 출처, 그래프 자리, 병원에서 보여 줄 평균
 - `js/rules/medicines.js` 약 입력 검사, 붙여넣은 글자 나누기
 - `js/rules/doses.js` 복용 시간, 오늘 복용, 복용 기록, 오늘 복용에 나올 수 없는 꼭 챙길 약
 - `js/rules/rays.js` 오늘 복용의 해에 그릴 햇살과 해 그림의 모양, 약마다의 햇살 색 추천

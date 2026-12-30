@@ -616,6 +616,15 @@ dialog .field textarea.short { min-height: 3rem; }
 .kind-medicine .fold-body > .go-to { margin: 0 0 0.75rem; }
 .allergy-add { padding-block: 0.75rem; }
 .allergy-add button { width: 100%; }
+.to-show .fold-group + .group { margin-top: 1.25rem; }
+.show-days details { width: 100%; }
+.show-table { width: 100%; margin-top: 0.75rem; border-collapse: collapse; }
+.show-table caption { font-size: var(--size-large); text-align: left; }
+.show-table :is(td, thead th) { padding: 0.375rem 0 0.375rem 0.75rem; text-align: right; white-space: nowrap; }
+.show-table tbody th { font-weight: 400; text-align: left; }
+.show-table tbody tr { border-top: 1px solid var(--line); }
+.show-table tbody td { font-weight: 700; }
+.show-table thead th { color: var(--muted); font-weight: 400; }
 /* 혈압·혈당. 참고 범위는 회색 띠로만 보여주고 경고하는 색을 쓰지 않는다. */
 .measures .form-actions { margin-block: 0.75rem 1.25rem; }
 .measures .hint { margin: 0; }
