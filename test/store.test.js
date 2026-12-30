@@ -4,7 +4,7 @@ import { BACKUP_KEY, DATA_KEY, createKeeper, createStore } from '../js/storage/s
 import { createItem, emptyData, validateData } from '../js/rules/items.js';
 
 const payee = { id: 'p', name: '가짜 납부', kindId: null, organization: null, method: null, varies: false, endDate: null, memo: '', sensitive: false };
-const doseDefaults = { doseTimes: { morning: '08:00', noon: '12:30', evening: '19:00', bedtime: '22:00' }, doses: [], questions: [], allergies: [], payees: [payee], payKinds: [], pensions: [], deposits: [] };
+const doseDefaults = { doseTimes: { morning: '08:00', noon: '12:30', evening: '19:00', bedtime: '22:00' }, doses: [], questions: [], measures: [], measureRanges: { high: null, low: null, before: null, after: null }, allergies: [], payees: [payee], payKinds: [], pensions: [], deposits: [] };
 
 const medicineEntry = { id: 'x', name: '가짜 약', condition: null, directions: null, manufacturer: null, effects: null, dosage: null, memo: '', slots: [], schedule: { kind: 'daily' }, look: null, photo: null, ray: null, must: false, prescribed: true };
 
@@ -23,7 +23,7 @@ function fakeBackend(initial = {}) {
 }
 
 function sample(title) {
-  return { schemaVersion: 18, ...doseDefaults, payees: [{ ...payee, name: title }], medicines: [], clinics: [], items: [createItem({ type: 'payment', payeeId: 'p', dueDate: '2027-01-31', amount: 1000 }, 'a')] };
+  return { schemaVersion: 19, ...doseDefaults, payees: [{ ...payee, name: title }], medicines: [], clinics: [], items: [createItem({ type: 'payment', payeeId: 'p', dueDate: '2027-01-31', amount: 1000 }, 'a')] };
 }
 
 const raw = (title) => JSON.stringify(sample(title));
@@ -47,21 +47,21 @@ test('형식이 틀리면 저장하지 않는다', () => {
   const backend = fakeBackend({ [DATA_KEY]: raw('가') });
   const item = sample('나').items[0];
   const bad = [
-    null, {}, { schemaVersion: 18, clinics: [], items: [] }, { schemaVersion: 18, items: [] }, { schemaVersion: 18, ...doseDefaults, medicines: [], clinics: [], items: [item, item] },
+    null, {}, { schemaVersion: 19, clinics: [], items: [] }, { schemaVersion: 19, items: [] }, { schemaVersion: 19, ...doseDefaults, medicines: [], clinics: [], items: [item, item] },
     ...[{ title: '이름' }, { payeeId: null }, { payeeId: '없음' }, { dueDate: '2027-02-29' }, { amount: 1.5 }, { amount: -1 }, { amount: '1000' },
       { type: 'other' }, { type: 'toString' }, { extra: 1 }, { sensitive: 'no' }, { memo: null },
       { completedAt: 'x' }, { nextId: '' }, { repeat: undefined },
       { repeat: { kind: 'daily', anchorDate: '2027-01-31' } },
       { repeat: { kind: 'monthly', anchorDate: '2027-01-30' } },
       { repeat: { kind: 'everyNMonths', anchorDate: '2027-01-31', months: 0 } },
-    ].map((patch) => ({ schemaVersion: 18, ...doseDefaults, medicines: [], clinics: [], items: [{ ...item, ...patch }] })),
+    ].map((patch) => ({ schemaVersion: 19, ...doseDefaults, medicines: [], clinics: [], items: [{ ...item, ...patch }] })),
   ];
   for (const data of bad) assert.equal(createStore(backend).save(data).error?.code, 'invalid', JSON.stringify(data));
   assert.deepEqual([...backend.values], [[DATA_KEY, raw('가')]]);
 });
 
 test('병원 시간과 약 일수, 소진일을 검사한다', () => {
-  const wrap = (item) => validateData({ schemaVersion: 18, ...doseDefaults, medicines: [medicineEntry], clinics: [{ id: 'c', name: '가짜 의원', phone: '02-000-0000', address: '가짜 주소', memo: '', sensitive: false }], items: [item] });
+  const wrap = (item) => validateData({ schemaVersion: 19, ...doseDefaults, medicines: [medicineEntry], clinics: [{ id: 'c', name: '가짜 의원', phone: '02-000-0000', address: '가짜 주소', memo: '', sensitive: false }], items: [item] });
   const visit = (time) => createItem({ type: 'visit', title: '가짜 방문', clinicId: 'c', dueDate: '2027-01-01', time });
   const medicine = (days) => createItem({ type: 'medicine', medicineId: 'x', startDate: '2027-01-01', days });
   assert.equal(wrap(visit('23:59')), null);
@@ -87,7 +87,7 @@ test('저장에 실패하면 오류를 돌려주고 저장본과 직전 저장�
 });
 
 test('손상 데이터는 덮어쓰지 않고 직전 저장본으로 복구한다', () => {
-  for (const broken of ['{"schemaVersion":18,', 'null', '[]', '{"schemaVersion":18,"doseTimes":{"morning":"08:00","noon":"12:30","evening":"19:00","bedtime":"22:00"},"doses":[],"questions":[],"allergies":[],"payees":[],"payKinds":[],"medicines":[],"clinics":[],"items":[{}]}', '']) {
+  for (const broken of ['{"schemaVersion":19,', 'null', '[]', '{"schemaVersion":19,"doseTimes":{"morning":"08:00","noon":"12:30","evening":"19:00","bedtime":"22:00"},"doses":[],"questions":[],"measures":[],"measureRanges":{"high":null,"low":null,"before":null,"after":null},"allergies":[],"payees":[],"payKinds":[],"medicines":[],"clinics":[],"items":[{}]}', '']) {
     const backend = fakeBackend({ [DATA_KEY]: broken, [BACKUP_KEY]: raw('가') });
     const store = createStore(backend);
     const loaded = store.load();
@@ -124,7 +124,7 @@ test('복구할 수 없거나 복구에 실패하면 손상 데이터도 그대�
 test('정상 데이터와 더 새로운 버전은 복구로 덮어쓰지 않는다', () => {
   const normal = createStore(fakeBackend({ [DATA_KEY]: raw('나'), [BACKUP_KEY]: raw('가') }));
   assert.equal(normal.restoreBackup().error.code, 'not-needed');
-  const newer = createStore(fakeBackend({ [DATA_KEY]: '{"schemaVersion":19,"items":[]}', [BACKUP_KEY]: raw('가') }));
+  const newer = createStore(fakeBackend({ [DATA_KEY]: '{"schemaVersion":20,"items":[]}', [BACKUP_KEY]: raw('가') }));
   assert.equal(newer.load().canRestore, false);
   assert.equal(newer.save(sample('다')).error.code, 'newer-version');
   assert.equal(newer.restoreBackup().error.code, 'newer-version');

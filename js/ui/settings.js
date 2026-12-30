@@ -26,7 +26,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
   const tools = h('div', { class: 'tools' });
   const folds = foldMemory.state('settings');
   const group = (key, [picture, tone], title, line, ...rows) => foldGroup(folds, key, { picture, tone, title, line, count: `${rows.length}개` }, h('div', { class: 'fold-box' }, rows));
-  const [clinicNote, medicineNote, payeeNote, pensionNote, themeNote, lettersNote, sunNote, foldsNote, voiceNote, readNote, backupNote, lockNote, favoritesNote] = Array.from({ length: 13 }, () => h('span'));
+  const [clinicNote, medicineNote, payeeNote, pensionNote, themeNote, lettersNote, sunNote, foldsNote, voiceNote, readNote, backupNote, lockNote, favoritesNote, measureNote] = Array.from({ length: 14 }, () => h('span'));
 
   const element = h('div', { class: 'narrow' },
     menuHead('list', '전체'),
@@ -38,6 +38,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
         group('manage', ['list', 'medicine'], '하루챙김 관리', '병원 · 약 · 납부 · 연금 · 백업',
           row('hospital', 'visit', '병원 관리', clinicNote, actions.clinics),
           row('pill', 'medicine', '약 관리', medicineNote, actions.medicines),
+          row('heart', 'visit', '혈압·혈당', measureNote, actions.measures),
           row('clock', 'noon', '복용 시간 정하기', '아침, 점심, 저녁, 자기 전', actions.doseTimes),
           row('card', 'payment', '납부 대상 관리', payeeNote, actions.payees),
           row('bank', 'pension', '연금 관리', pensionNote, actions.pensionList),
@@ -67,6 +68,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
     status.hidden = result.ok;
     clinicNote.textContent = result.ok ? `${result.data.clinics.length}곳 · 전화번호, 주소` : '전화번호, 주소';
     medicineNote.textContent = result.ok ? `${result.data.medicines.length}종 · 복용 방법, 먹는 때` : '복용 방법, 먹는 때';
+    measureNote.textContent = result.ok ? `${result.data.measures.length}건 · 평균, 흐름` : '평균, 흐름';
     payeeNote.textContent = result.ok ? `${result.data.payees.length}개 · 종류, 기관, 납입 만기` : '종류, 기관, 납입 만기';
     pensionNote.textContent = result.ok ? `${result.data.pensions.length}개 · 회사, 개시일, 보증 기간` : '회사, 개시일, 보증 기간';
     themeNote.textContent = themeLabel(loadTheme().mode);
@@ -83,7 +85,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
     const count = (list, unit) => (result.ok ? `${result.data[list].length}${unit}` : '보기');
     const notes = {
       medicines: count('medicines', '종'), clinics: count('clinics', '곳'), payees: count('payees', '개'), pensionList: count('pensions', '개'),
-      doses: '최근 7일', calories: '음식 이름으로', help: '묻고 답하기', hospital: '큰 글자로', backup: backedUp,
+      doses: '최근 7일', calories: '음식 이름으로', help: '묻고 답하기', hospital: '큰 글자로', measures: count('measures', '건'), backup: backedUp,
     };
     tools.hidden = favorites.length === 0;
     tools.replaceChildren(...favorites.map((name) => tool(FAVORITE_ITEMS[name], notes[name], actions[name])));

@@ -11,6 +11,7 @@ import { withRemember } from './rules/folds.js';
 import { allergyCatalog } from './rules/hospital.js';
 import { emptyData } from './rules/items.js';
 import { medicineCatalog } from './rules/medicines.js';
+import { addMeasures, removeMeasure, restoreMeasure, setRanges, updateMeasure } from './rules/measures.js';
 import { addQuestion, removeQuestion, restoreQuestion, setAsked } from './rules/questions.js';
 import { payKindCatalog, payeeCatalog } from './rules/payees.js';
 import { isHidden, itemTitle } from './rules/names.js';
@@ -33,7 +34,7 @@ import { createClinicForm } from './ui/clinic-form.js';
 import { createClinicList } from './ui/clinics.js';
 import { askDeposit, askPension } from './ui/deposit.js';
 import {
-  askBackupFolder, askExisting, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisited, confirmBackup, confirmBackupUnlock, confirmClear, confirmDelete, confirmPlan, confirmSkipMust,
+  askBackupFolder, askExisting, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisited, confirmBackup, confirmBackupUnlock, confirmClear, confirmDelete, confirmDeleteMeasure, confirmPlan, confirmSkipMust,
   confirmDeleteEntry, confirmDirectVoice, confirmLeave, confirmNewDraft, confirmReadAloud, confirmRestore, showPhoto,
 } from './ui/dialogs.js';
 import { createDoseTimesScreen } from './ui/dose-times.js';
@@ -67,6 +68,8 @@ import { createQuestionsPage } from './ui/questions.js';
 import { createSettings } from './ui/settings.js';
 import { createStoryPage } from './ui/story.js';
 import { createAboutPage, createBackupPage, createReadPage, createThemePage, createLettersPage, createVoicePage } from './ui/settings-pages.js';
+import { askMeasure, askMeasurePlace, askOwnRanges, showRanges } from './ui/measure-form.js';
+import { createMeasuresPage, measureText } from './ui/measures.js';
 import { createFavoritesPage } from './ui/favorites.js';
 import { createFoldMemory } from './ui/fold.js';
 import { createFoldsPage } from './ui/fold-setting.js';
@@ -221,8 +224,8 @@ function undoReplace(previous, replaced) {
   else afterChange('복원을 취소하고 이전 일정으로 되돌렸습니다.');
 }
 
-function undoCompletion(id, added = null, original = null, isNew = false, taken = []) {
-  const result = change((data) => undoCompleteAndAdded(data, id, added, original, isNew, taken));
+function undoCompletion(id, added = null, original = null, isNew = false, taken = [], measured = []) {
+  const result = change((data) => undoCompleteAndAdded(data, id, added, original, isNew, taken, measured));
   if (!result.ok) reportFailure(result);
   else afterChange([isNew ? '등록을 취소했습니다.' : '완료를 취소했습니다.', result.notice?.message].filter(Boolean).join(' '));
 }
@@ -254,8 +257,8 @@ async function settleItem(item, { isNew = false, onSaved = refresh } = {}) {
   const data = loadData();
   const isVisit = item.type === 'visit';
   let result = null;
-  const answer = await (isVisit ? askVisitDone : askMedicineDone)({ item, name: isHidden(item, data) ? null : itemTitle(item, data) }, ({ changes, added }) => {
-    result = change((latest) => finishItem(latest, item, { changes, added, isNew }));
+  const answer = await (isVisit ? askVisitDone : askMedicineDone)({ item, name: isHidden(item, data) ? null : itemTitle(item, data) }, ({ changes, added, measures }) => {
+    result = change((latest) => finishItem(latest, item, { changes, added, isNew, measures }));
     return result;
   });
   if (!answer) return null;
@@ -271,8 +274,9 @@ async function settleItem(item, { isNew = false, onSaved = refresh } = {}) {
   afterRecord([
     isVisit ? '방문 완료로 기록했습니다.' : '복용 완료로 기록했습니다.',
     next && (isVisit ? `다음 방문은 ${formatDate(next.dueDate, todayLocal())}입니다.` : (result.existing ? '새로 받은 약은 이미 등록되어 있습니다.' : '새로 받은 약도 등록했습니다.')),
+    answer.measures?.length > 0 && '잰 것은 혈압·혈당에서 볼 수 있습니다.',
     answer.hasCosts && '병원비는 지출에서 볼 수 있습니다.',
-  ].filter(Boolean).join(' '), () => undoCompletion(item.id, result.existing ? null : answer.added, item, isNew, result.taken));
+  ].filter(Boolean).join(' '), () => undoCompletion(item.id, result.existing ? null : answer.added, item, isNew, result.taken, result.measured));
   return result;
 }
 
@@ -589,6 +593,61 @@ const actions = {
       else reportFailure(restored);
     });
   },
+  measures: () => navigate('measures'),
+  /** 혈압이나 혈당을 적는다. entry가 있으면 고치거나 지운다. */
+  async openMeasure(kind, entry = null) {
+    if (isDoubleTap()) return;
+    let result = null;
+    const answer = await askMeasure(kind, entry, (fields) => {
+      result = change((data) => (entry ? updateMeasure(data, entry.id, fields) : addMeasures(data, [fields])));
+      return result;
+    });
+    if (answer === 'delete') {
+      if (await confirmDeleteMeasure(measureText(entry, todayLocal()))) actions.deleteMeasure(entry.id);
+      return;
+    }
+    if (answer !== 'saved') return;
+    const undo = (data) => (entry ? updateMeasure(data, entry.id, result.previous) : removeMeasure(data, result.added[0].id));
+    afterChange(entry ? '기록을 고쳤습니다.' : `${kind === 'pressure' ? '혈압을' : '혈당을'} 적었습니다.`, () => {
+      const undone = change(undo);
+      if (undone.ok) afterChange(entry ? '고치기 전으로 되돌렸습니다.' : '적은 것을 취소했습니다.');
+      else reportFailure(undone);
+    });
+  },
+  deleteMeasure(id) {
+    const result = change((data) => removeMeasure(data, id));
+    if (!result.ok) {
+      reportFailure(result);
+      return;
+    }
+    afterChange('기록을 삭제했습니다.', () => {
+      const restored = change((data) => restoreMeasure(data, result));
+      if (restored.ok) afterChange('기록을 다시 넣었습니다.');
+      else reportFailure(restored);
+    });
+  },
+  async chooseMeasurePlace() {
+    const place = await askMeasurePlace(store.loadMeasurePlace());
+    if (place === null) return;
+    const result = store.saveMeasurePlace(place);
+    if (result.ok) refresh();
+    else reportFailure(result);
+  },
+  /** 참고 범위를 보여주고, 의사가 알려 준 범위를 적게 한다. */
+  async openRanges(kind) {
+    if (await showRanges(kind, loadData()) !== 'edit') return;
+    let result = null;
+    const answer = await askOwnRanges(kind, loadData(), (fields) => {
+      result = change((data) => setRanges(data, fields));
+      return result;
+    });
+    if (answer !== 'saved') return;
+    afterChange('참고 범위를 바꿨습니다.', () => {
+      const undone = change((data) => setRanges(data, result.previous));
+      if (undone.ok) afterChange('전의 참고 범위로 되돌렸습니다.');
+      else reportFailure(undone);
+    });
+  },
   addAllergy: () => navigate('allergy'),
   editAllergy: (id) => navigate('allergy', id),
   editMedicine: (id) => navigate('medicine', id),
@@ -658,10 +717,10 @@ const actions = {
 
 let updates = null; // 새 버전 알림. 화면을 모두 만든 뒤에 시작한다.
 const foldMemory = createFoldMemory(store);
-const context = { load: store.load, loadFolds: store.loadFolds, foldMemory, loadLastBackup: store.loadLastBackup, loadBackupCycle: store.loadBackupCycle, getKeepState: keeper.state, getBackupFolder: () => backupFolder, getBackupLock, loadTheme: store.loadTheme, loadLetters: store.loadLetters, loadSunStyle: store.loadSunStyle, loadFavorites: store.loadFavorites, loadDirectVoice: store.loadDirectVoice, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
+const context = { load: store.load, loadFolds: store.loadFolds, foldMemory, loadLastBackup: store.loadLastBackup, loadBackupCycle: store.loadBackupCycle, getKeepState: keeper.state, getBackupFolder: () => backupFolder, getBackupLock, loadTheme: store.loadTheme, loadLetters: store.loadLetters, loadSunStyle: store.loadSunStyle, loadFavorites: store.loadFavorites, loadMeasurePlace: store.loadMeasurePlace, loadDirectVoice: store.loadDirectVoice, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
-  theme: createThemePage(context), letters: createLettersPage(context), sun: createSunPage(context), favorites: createFavoritesPage(context), folds: createFoldsPage(context), voice: createVoicePage(context), reading: createReadPage(context), backup: createBackupPage(context), backupLock: createBackupLockPage(context), backupCycle: createBackupCyclePage(context), about: createAboutPage(context), version: createVersionPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
+  theme: createThemePage(context), letters: createLettersPage(context), sun: createSunPage(context), measures: createMeasuresPage(context), favorites: createFavoritesPage(context), folds: createFoldsPage(context), voice: createVoicePage(context), reading: createReadPage(context), backup: createBackupPage(context), backupLock: createBackupLockPage(context), backupCycle: createBackupCyclePage(context), about: createAboutPage(context), version: createVersionPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
   clinics: createClinicList(context), medicines: createMedicineList(context),
   payees: createPayeeList(context), payKinds: createPayKindList(context), payments: createPayments(context),
   pensions: createPensions(context), pensionList: createPensionList(context),
@@ -914,7 +973,7 @@ const ADD_BUTTON = {
 
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
-  theme: 'settings', letters: 'settings', sun: 'settings', favorites: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', backupLock: 'settings', backupCycle: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
+  theme: 'settings', letters: 'settings', sun: 'settings', favorites: 'settings', measures: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', backupLock: 'settings', backupCycle: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', allergy: 'settings', hospital: 'settings', questions: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };

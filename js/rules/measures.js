@@ -1,0 +1,158 @@
+// 혈압과 혈당: 입력 검사, 추가·수정·삭제, 기간의 평균과 최저·최고, 참고 범위. 높거나 낮다고 판정하지 않는다.
+
+import { addDays, daysBetween, isValidDate } from './dates.js';
+import { MEASURE_LIMITS, isMeasureNumber, newId } from './items.js';
+
+/** 평균과 흐름을 보는 기간의 날수. 오늘까지 센다. */
+export const MEASURE_PERIODS = [7, 30, 90];
+export const DEFAULT_PERIOD = 30;
+/** 평균을 낼 기록: 집에서 잰 것, 병원에서 잰 것, 모두. */
+export const AVERAGE_PLACES = ['home', 'clinic', 'all'];
+
+/**
+ * 일반 성인의 참고 범위. 출처의 숫자와 원문을 확인한 날은 docs/SPEC.md에 있다.
+ * 혈압의 아래쪽(90, 60)은 저혈압이라고 부르는 기준이다.
+ */
+export const BASE_RANGES = {
+  high: { min: 90, max: 120 }, low: { min: 60, max: 80 }, before: { min: 70, max: 100 }, after: { min: 90, max: 140 },
+};
+/** 참고 범위 창에 쓰는 짧은 출처. 자료마다의 날짜와 주소는 사용 방법에 있다. */
+export const RANGE_SOURCE_LINE = '질병관리청 국가건강정보포털(고혈압, 저혈압, 당뇨병), 대한당뇨병학회. 2026년 12월 30일에 확인했습니다.';
+export const RANGE_SOURCES = [
+  { name: '질병관리청 국가건강정보포털, 고혈압 (2026년 10월 21일 자료)', address: 'health.kdca.go.kr → 건강정보 → 고혈압' },
+  { name: '질병관리청 국가건강정보포털, 저혈압 (2026년 4월 23일 자료)', address: 'health.kdca.go.kr → 건강정보 → 저혈압' },
+  { name: '질병관리청 국가건강정보포털, 당뇨병 (2026년 10월 23일 자료)', address: 'health.kdca.go.kr → 건강정보 → 당뇨병' },
+  { name: '대한당뇨병학회, 혈당 조절 목표', address: 'www.diabetes.or.kr/general/info/treat/treat_01.php' },
+];
+
+const failure = (code, message) => ({ ok: false, error: { code, message } });
+const notFound = () => failure('not-found', '기록을 찾을 수 없습니다.');
+const result = (errors, fields) => (Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, fields });
+
+/** 숫자 칸을 읽는다. 비었으면 empty를, 잘못되었으면 까닭을 errors에 적는다. empty가 null이면 비워도 된다. */
+function readNumber(text, name, limit, empty, errors) {
+  const digits = text.trim();
+  if (digits === '') {
+    if (empty !== null) errors[name] = empty;
+    return null;
+  }
+  const value = /^\d{1,4}$/.test(digits) ? Number(digits) : NaN;
+  if (isMeasureNumber(value, limit)) return value;
+  const [min, max] = MEASURE_LIMITS[limit];
+  errors[name] = `${min}부터 ${max}까지의 숫자로 적어 주세요.`;
+  return null;
+}
+
+function readPressure(values, errors, names = { high: 'high', low: 'low' }) {
+  const high = readNumber(values[names.high], names.high, 'high', '위 혈압을 적어 주세요.', errors);
+  const low = readNumber(values[names.low], names.low, 'low', '아래 혈압을 적어 주세요.', errors);
+  if (high !== null && low !== null && low >= high) errors[names.low] = '아래 혈압은 위 혈압보다 작아야 합니다. 두 칸이 바뀌지 않았는지 봐 주세요.';
+  return { high, low };
+}
+
+/** 성공: { ok: true, fields }, 실패: { ok: false, errors: { 칸 이름: 쉬운 설명 } } */
+export function parseMeasure(kind, values, today) {
+  const errors = {};
+  const numbers = kind === 'pressure'
+    ? { ...readPressure(values, errors), pulse: readNumber(values.pulse, 'pulse', 'pulse', null, errors) }
+    : { value: readNumber(values.value, 'value', 'value', '혈당을 적어 주세요.', errors), timing: values.timing };
+  if (!isValidDate(values.date)) errors.date = '잰 날을 골라 주세요.';
+  else if (values.date > today) errors.date = '아직 오지 않은 날입니다.';
+  if (values.timeIncomplete) errors.time = '시간을 끝까지 적거나 비워 주세요.';
+  return result(errors, { kind, date: values.date, time: values.time || null, place: values.place, ...numbers, memo: values.memo.trim() });
+}
+
+/** 방문을 기록하는 창에서 함께 적은 것. 비운 것은 만들지 않는다. fields는 기록의 목록이다. */
+export function parseVisitMeasures(values, { date, time }) {
+  const errors = {};
+  const fields = [];
+  const base = { date, time, place: 'clinic', memo: '' };
+  if (values.high.trim() !== '' || values.low.trim() !== '') fields.push({ kind: 'pressure', ...base, ...readPressure(values, errors), pulse: null });
+  if (values.sugar.trim() !== '') fields.push({ kind: 'sugar', ...base, value: readNumber(values.sugar, 'sugar', 'value', '', errors), timing: values.timing });
+  return result(errors, fields);
+}
+
+export function addMeasures(data, list, createId = newId) {
+  const added = list.map((fields) => ({ id: createId(), ...fields }));
+  return { ok: true, data: { ...data, measures: [...data.measures, ...added] }, added };
+}
+
+export function updateMeasure(data, id, fields) {
+  const previous = data.measures.find((entry) => entry.id === id);
+  if (!previous) return notFound();
+  return { ok: true, data: { ...data, measures: data.measures.map((entry) => (entry.id === id ? { id, ...fields } : entry)) }, previous };
+}
+
+/** 지운 것은 restoreMeasure로 되돌린다. */
+export function removeMeasure(data, id) {
+  const index = data.measures.findIndex((entry) => entry.id === id);
+  if (index < 0) return notFound();
+  return { ok: true, data: { ...data, measures: data.measures.toSpliced(index, 1) }, removed: data.measures[index], index };
+}
+
+export function restoreMeasure(data, { removed, index }) {
+  if (data.measures.some(({ id }) => id === removed.id)) return { ok: true, changed: false, data };
+  return { ok: true, data: { ...data, measures: data.measures.toSpliced(index, 0, removed) } };
+}
+
+/** 한 종류의 기록. 가장 최근에 잰 것이 앞이다. 시간을 비운 것은 그날의 처음으로 본다. */
+export function measuresOf(data, kind) {
+  const at = ({ date, time }) => `${date} ${time ?? ''}`;
+  return data.measures.map((entry, index) => ({ entry, index })).filter(({ entry }) => entry.kind === kind)
+    .sort((a, b) => (at(a.entry) === at(b.entry) ? b.index - a.index : at(a.entry) < at(b.entry) ? 1 : -1))
+    .map(({ entry }) => entry);
+}
+
+/** 오늘까지 days일 동안 잰 것. timing은 혈당에서만 쓴다. */
+export function measuresIn(data, { kind, timing = null, days }, today) {
+  const from = addDays(today, 1 - days);
+  return measuresOf(data, kind).filter((entry) => entry.date >= from && entry.date <= today && (kind === 'pressure' || entry.timing === timing));
+}
+
+/** 고른 곳에서 잰 것의 평균(반올림)과 최저, 최고. key는 high, low, value이다. 하나도 없으면 null이다. */
+export function summarize(entries, key, place) {
+  const values = entries.filter((entry) => place === 'all' || entry.place === place).map((entry) => entry[key]);
+  if (values.length === 0) return null;
+  return { count: values.length, average: Math.round(values.reduce((sum, value) => sum + value, 0) / values.length), min: Math.min(...values), max: Math.max(...values) };
+}
+
+/** 보여줄 참고 범위. 의사가 알려 준 것을 적었으면 그것을 쓴다. min은 null일 수 있다. */
+export function rangeOf(data, name) {
+  const own = data.measureRanges[name];
+  return own ? { ...own, isOwn: true } : { ...BASE_RANGES[name], isOwn: false };
+}
+
+const RANGE_NAMES = { pressure: ['high', 'low'], sugar: ['before', 'after'] };
+
+/** 의사가 알려 준 범위. values는 { 이름Min, 이름Max }이다. 둘 다 비우면 일반 성인의 범위로 돌아간다. */
+export function parseRanges(kind, values) {
+  const errors = {};
+  const fields = {};
+  for (const name of RANGE_NAMES[kind]) {
+    const limit = kind === 'pressure' ? name : 'value';
+    const min = readNumber(values[`${name}Min`], `${name}Min`, limit, null, errors);
+    const isEmpty = values[`${name}Min`].trim() === '' && values[`${name}Max`].trim() === '';
+    const max = readNumber(values[`${name}Max`], `${name}Max`, limit, isEmpty ? null : '어디까지인지 적어 주세요.', errors);
+    if (min !== null && max !== null && min >= max) errors[`${name}Max`] = '앞의 숫자보다 커야 합니다.';
+    fields[name] = isEmpty ? null : { min, max };
+  }
+  return result(errors, fields);
+}
+
+export const setRanges = (data, fields) => ({ ok: true, data: { ...data, measureRanges: { ...data.measureRanges, ...fields } }, previous: data.measureRanges });
+
+/**
+ * 그래프에 놓을 자리. x와 y는 0부터 1까지이고 y는 위가 1이다. 앞에서부터 오래된 것이다.
+ * 세로는 잰 것과 참고 범위가 모두 들어오게 잡는다. band의 min이 null이면 아래 끝까지다.
+ */
+export function plotMeasures(entries, key, range, days, today) {
+  const values = [...entries.map((entry) => entry[key]), range.max, range.min ?? range.max * 0.85]; // 아래쪽이 없어도 띠가 보이게 자리를 둔다.
+  const [bottom, top] = [Math.min(...values), Math.max(...values)];
+  const y = (value) => (value - bottom) / (top - bottom || 1);
+  const from = addDays(today, 1 - days);
+  const hours = (time) => (time === null ? 12 : Number(time.slice(0, 2)) + Number(time.slice(3)) / 60);
+  return {
+    points: entries.toReversed().map((entry) => ({ x: (daysBetween(from, entry.date) + hours(entry.time) / 24) / days, y: y(entry[key]), place: entry.place })),
+    band: { min: range.min === null ? 0 : y(range.min), max: y(range.max) },
+  };
+}

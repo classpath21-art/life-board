@@ -1,0 +1,135 @@
+// 혈압과 혈당: 입력 검사, 저장, 평균, 참고 범위, 그래프 자리.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { parseBackup, serializeBackup } from '../js/rules/backup.js';
+import { finishItem, undoCompleteAndAdded } from '../js/rules/changes.js';
+import { createItem, emptyData, upgradeData, validateData } from '../js/rules/items.js';
+import {
+  BASE_RANGES, addMeasures, measuresIn, measuresOf, parseMeasure, parseRanges, parseVisitMeasures, plotMeasures, rangeOf, removeMeasure, restoreMeasure, setRanges, summarize, updateMeasure,
+} from '../js/rules/measures.js';
+import { MEASURE_PLACE_KEY, createStore } from '../js/storage/store.js';
+
+const TODAY = '2026-12-27';
+const pressure = (id, date, high, low, extra = {}) => ({ id, kind: 'pressure', date, time: '07:40', place: 'home', high, low, pulse: null, memo: '', ...extra });
+const sugar = (id, date, value, extra = {}) => ({ id, kind: 'sugar', date, time: '07:30', place: 'home', value, timing: 'before', memo: '', ...extra });
+const dataWith = (...measures) => ({ ...emptyData(), measures });
+const form = (values) => ({ high: '128', low: '82', pulse: '', value: '108', timing: 'before', place: 'home', date: TODAY, time: '07:40', memo: '', ...values });
+
+test('버전 18 데이터에 빈 기록과 참고 범위를 더한다', () => {
+  const { measures, measureRanges, ...old } = emptyData();
+  const before = { ...old, schemaVersion: 18 };
+  const data = upgradeData(before);
+  assert.equal(before.schemaVersion, 18);
+  assert.equal(validateData(data), null);
+  assert.deepEqual(data, emptyData());
+});
+
+test('숫자만 적으면 기록이 되고, 잘못된 칸마다 까닭을 알린다', () => {
+  assert.deepEqual(parseMeasure('pressure', form({ pulse: ' 70 ', memo: ' 가짜 메모 ' }), TODAY).fields,
+    { kind: 'pressure', date: TODAY, time: '07:40', place: 'home', high: 128, low: 82, pulse: 70, memo: '가짜 메모' });
+  assert.deepEqual(parseMeasure('sugar', form({ time: '' }), TODAY).fields, { kind: 'sugar', date: TODAY, time: null, place: 'home', value: 108, timing: 'before', memo: '' });
+  const wrong = (kind, values) => Object.keys(parseMeasure(kind, form(values), TODAY).errors ?? {});
+  assert.deepEqual(wrong('pressure', { high: '', low: '' }), ['high', 'low']);
+  assert.deepEqual(wrong('pressure', { high: '82', low: '128' }), ['low']);
+  for (const high of ['1280', '49', '12a', '-120', '120.5']) assert.deepEqual(wrong('pressure', { high }), ['high'], high);
+  assert.deepEqual(wrong('pressure', { pulse: '1' }), ['pulse']);
+  assert.deepEqual(wrong('pressure', { date: '2026-12-28' }), ['date']);
+  assert.deepEqual(wrong('pressure', { date: '', timeIncomplete: true }), ['date', 'time']);
+  assert.deepEqual(wrong('sugar', { value: '' }), ['value']);
+  assert.deepEqual(wrong('sugar', { value: '601' }), ['value']);
+});
+
+test('넣고, 고치고, 지우고, 되돌리며 백업에도 남긴다', () => {
+  const data = dataWith(pressure('a', '2026-12-26', 130, 84));
+  const { data: added, added: [entry] } = addMeasures(data, [parseMeasure('sugar', form(), TODAY).fields], () => 'b');
+  assert.equal(data.measures.length, 1);
+  assert.equal(validateData(added), null);
+  assert.deepEqual(parseBackup(serializeBackup(added)).data, added);
+  assert.equal(entry.id, 'b');
+  const changed = updateMeasure(added, 'a', parseMeasure('pressure', form(), TODAY).fields);
+  assert.equal(changed.data.measures[0].high, 128);
+  assert.deepEqual(updateMeasure(changed.data, 'a', changed.previous).data, added);
+  const removed = removeMeasure(added, 'a');
+  assert.deepEqual(removed.data.measures, [entry]);
+  assert.deepEqual(restoreMeasure(removed.data, removed).data, added);
+  assert.equal(restoreMeasure(added, removed).changed, false);
+  assert.equal(removeMeasure(added, 'x').error.code, 'not-found');
+  assert.equal(updateMeasure(added, 'x', {}).error.code, 'not-found');
+});
+
+test('형식이 잘못된 기록과 범위를 받지 않는다', () => {
+  const good = pressure('a', TODAY, 128, 82);
+  for (const entry of [null, { ...good, kind: 'x' }, { ...good, kind: 'toString' }, { ...good, extra: 1 }, { ...good, low: 130 }, { ...good, high: 128.5 }, { ...good, place: 'x' }, { ...good, date: '2026-13-01' },
+    { ...good, time: '25:00' }, { ...good, pulse: 0 }, { ...good, memo: null }, sugar('s', TODAY, 0), sugar('s', TODAY, 100, { timing: 'x' })]) {
+    assert.ok(validateData(dataWith(entry)), JSON.stringify(entry));
+  }
+  assert.ok(validateData(dataWith(good, good)));
+  const ranges = (patch) => validateData({ ...emptyData(), measureRanges: { ...emptyData().measureRanges, ...patch } });
+  assert.equal(ranges({ high: { min: null, max: 130 }, after: { min: 90, max: 180 } }), null);
+  for (const patch of [{ high: { min: 130, max: 120 } }, { high: { max: 130 } }, { high: { min: null, max: null } }, { high: 1 }, { other: null }]) assert.ok(ranges(patch), JSON.stringify(patch));
+});
+
+test('오늘까지의 기간에서 고른 곳의 평균과 최저, 최고를 낸다', () => {
+  const data = dataWith(
+    pressure('old', '2026-12-20', 160, 100), pressure('edge', '2026-12-21', 121, 80), pressure('clinic', '2026-12-26', 140, 90, { place: 'clinic' }),
+    pressure('late', TODAY, 130, 83, { time: '21:00' }), pressure('early', TODAY, 128, 82), pressure('blank', TODAY, 126, 81, { time: null }), sugar('s', TODAY, 108), sugar('t', TODAY, 146, { timing: 'after' }),
+  );
+  assert.deepEqual(measuresOf(data, 'pressure').map(({ id }) => id), ['late', 'early', 'blank', 'clinic', 'edge', 'old']);
+  const week = measuresIn(data, { kind: 'pressure', timing: 'before', days: 7 }, TODAY);
+  assert.deepEqual(week.map(({ id }) => id), ['late', 'early', 'blank', 'clinic', 'edge']);
+  assert.deepEqual(summarize(week, 'high', 'home'), { count: 4, average: 126, min: 121, max: 130 });
+  assert.deepEqual(summarize(week, 'high', 'clinic'), { count: 1, average: 140, min: 140, max: 140 });
+  assert.equal(summarize(week, 'low', 'all').average, 83);
+  assert.equal(summarize([], 'low', 'all'), null);
+  assert.deepEqual(measuresIn(data, { kind: 'sugar', timing: 'after', days: 30 }, TODAY).map(({ id }) => id), ['t']);
+});
+
+test('의사가 알려 준 범위를 쓰고, 비우면 일반 성인의 범위로 돌아간다', () => {
+  assert.deepEqual(rangeOf(emptyData(), 'high'), { min: 90, max: 120, isOwn: false });
+  const parsed = parseRanges('pressure', { highMin: '', highMax: '130', lowMin: '', lowMax: '' });
+  assert.deepEqual(parsed.fields, { high: { min: null, max: 130 }, low: null });
+  const { data, previous } = setRanges(emptyData(), parsed.fields);
+  assert.equal(validateData(data), null);
+  assert.deepEqual(rangeOf(data, 'high'), { min: null, max: 130, isOwn: true });
+  assert.deepEqual(rangeOf(data, 'low'), { ...BASE_RANGES.low, isOwn: false });
+  assert.deepEqual(setRanges(data, previous).data, emptyData());
+  assert.deepEqual(Object.keys(parseRanges('sugar', { beforeMin: '80', beforeMax: '', afterMin: '180', afterMax: '90' }).errors), ['beforeMax', 'afterMax']);
+});
+
+test('그래프는 날짜 자리에 놓고, 잰 것과 참고 범위가 모두 들어온다', () => {
+  const entries = measuresIn(dataWith(pressure('a', '2026-12-21', 140, 90, { time: '00:00', place: 'clinic' }), pressure('b', TODAY, 80, 60, { time: null })), { kind: 'pressure', days: 7 }, TODAY);
+  const { points, band } = plotMeasures(entries, 'high', { min: 90, max: 120 }, 7, TODAY);
+  assert.deepEqual(points, [{ x: 0, y: 1, place: 'clinic' }, { x: 6.5 / 7, y: 0, place: 'home' }]);
+  assert.deepEqual(band, { min: 1 / 6, max: 2 / 3 });
+  assert.deepEqual(plotMeasures(entries.slice(0, 1), 'high', { min: null, max: 80 }, 7, TODAY).band, { min: 0, max: 1 });
+});
+
+test('방문을 기록하며 병원에서 잰 것을 함께 넣고, 되돌리면 함께 뺀다', () => {
+  const read = (values) => parseVisitMeasures({ high: '', low: '', sugar: '', timing: 'after', ...values }, { date: TODAY, time: '10:30' });
+  assert.deepEqual(read({}).fields, []);
+  assert.deepEqual(Object.keys(read({ high: '138' }).errors), ['low']);
+  assert.deepEqual(Object.keys(read({ sugar: '1' }).errors), ['sugar']);
+  const { fields } = read({ high: '138', low: '89', sugar: '150' });
+  assert.deepEqual(fields.map(({ kind, place, date, time }) => [kind, place, date, time]), [['pressure', 'clinic', TODAY, '10:30'], ['sugar', 'clinic', TODAY, '10:30']]);
+  const clinic = { id: 'c', name: '가짜 의원', phone: null, address: null, memo: '', sensitive: false };
+  const visit = createItem({ type: 'visit', clinicId: 'c', dueDate: TODAY }, 'v');
+  const before = { ...emptyData(), clinics: [clinic], items: [visit] };
+  const done = finishItem(before, visit, { today: TODAY, measures: fields });
+  assert.equal(validateData(done.data), null);
+  assert.equal(done.data.measures.length, 2);
+  assert.deepEqual(undoCompleteAndAdded(done.data, 'v', null, visit, false, done.taken, done.measured).data, before);
+  // 그 사이에 고친 것은 남긴다.
+  const edited = updateMeasure(done.data, done.measured[0].id, { ...fields[0], high: 137 }).data;
+  assert.deepEqual(undoCompleteAndAdded(edited, 'v', null, visit, false, done.taken, done.measured).data.measures.map(({ high }) => high), [137]);
+});
+
+test('평균 낼 기록은 이 기기에 남고 처음에는 집이다', () => {
+  const saved = new Map();
+  const store = createStore({ getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value), removeItem: (key) => saved.delete(key) });
+  assert.equal(store.loadMeasurePlace(), 'home');
+  assert.equal(store.saveMeasurePlace('all').ok, true);
+  assert.equal(store.loadMeasurePlace(), 'all');
+  assert.equal(store.saveMeasurePlace('x').error.code, 'invalid');
+  saved.set(MEASURE_PLACE_KEY, 'x');
+  assert.equal(store.loadMeasurePlace(), 'home');
+});

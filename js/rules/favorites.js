@@ -1,7 +1,7 @@
 // 자주 쓰는 것: 전체 화면의 위쪽에 큰 버튼으로 둘 것과 그 차례.
 
 /** 고를 수 있는 것. 고르는 화면에 보이는 순서다. */
-export const FAVORITES = ['medicines', 'clinics', 'doses', 'backup', 'hospital', 'payees', 'pensionList', 'calories', 'help'];
+export const FAVORITES = ['medicines', 'clinics', 'doses', 'backup', 'hospital', 'measures', 'payees', 'pensionList', 'calories', 'help'];
 export const DEFAULT_FAVORITES = ['doses', 'calories', 'backup', 'help'];
 export const MAX_FAVORITES = 4;
 

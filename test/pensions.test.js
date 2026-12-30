@@ -273,7 +273,7 @@ test('버전 12 데이터에 빈 연금 목록을 더하고 나머지는 그대�
   const { pensions, deposits, ...rest } = emptyData();
   const before = { ...rest, schemaVersion: 12 };
   const data = upgradeData(before);
-  assert.deepEqual(data, { ...before, schemaVersion: 18, pensions: [], deposits: [] });
+  assert.deepEqual(data, { ...before, schemaVersion: 19, pensions: [], deposits: [] });
   assert.deepEqual(parseBackup(JSON.stringify(before)).data, data);
 });
 
@@ -284,14 +284,14 @@ test('버전 13 연금에 개시일과 보증 기간의 연수를 더하고, 적
   };
   const before = { ...emptyData(), schemaVersion: 13, pensions: [old('a', {}), old('b', { guaranteeMonth: '2031-03', memo: '가짜 메모' })], deposits: [got('a', '2027-01', 1)] };
   const data = parseBackup(JSON.stringify(before)).data;
-  assert.deepEqual(data, { ...before, schemaVersion: 18, pensions: [pension('a'), pension('b', { memo: '가짜 메모\n보증 기간: 2031년 3월까지' })] });
+  assert.deepEqual(data, { ...before, schemaVersion: 19, pensions: [pension('a'), pension('b', { memo: '가짜 메모\n보증 기간: 2031년 3월까지' })] });
   assert.equal(validateData(data), null);
 });
 
 test('버전 14 연금에 빈 보장 내용을 더하고, 적은 글은 그대로 저장한다', () => {
   const { coverage, ...old } = pension('a');
   const before = { ...emptyData(), schemaVersion: 14, pensions: [old], deposits: [got('a', '2027-01', 1)] };
-  assert.deepEqual(parseBackup(JSON.stringify(before)).data, { ...before, schemaVersion: 18, pensions: [pension('a')] });
+  assert.deepEqual(parseBackup(JSON.stringify(before)).data, { ...before, schemaVersion: 19, pensions: [pension('a')] });
   assert.equal(parseBackup(JSON.stringify({ ...before, pensions: ['x'] })).ok, false);
   const text = '가짜 보장 <b>1</b>\n둘째 줄';
   assert.equal(parsePensionForm(values({ coverage: text }), '2027-02-10').fields.coverage, text);
