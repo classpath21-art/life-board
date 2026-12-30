@@ -1,0 +1,38 @@
+// 글자 크기와 모서리는 정한 것만 쓴다(docs/DESIGN.md의 8절).
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+const css = readFileSync(new URL('../css/style.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const design = readFileSync(new URL('../docs/DESIGN.md', import.meta.url), 'utf8');
+const tokens = Object.fromEntries([...css.matchAll(/(--(?:size|round)[a-z-]*): ([\d.]+)rem;/g)].map(([, name, value]) => [name, Number(value) * 16]));
+/** 규칙마다 { 선택자, 값 }. */
+const uses = (property) => [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].flatMap(([, selector, body]) =>
+  [...body.matchAll(new RegExp(`(?:^|[;\\s])${property}:\\s*([^;]+)`, 'g'))].map(([, value]) => ({ selector: selector.trim(), value: value.trim() })));
+
+test('정한 크기는 디자인 문서의 표와 같다', () => {
+  assert.deepEqual(tokens, {
+    '--size-note': 16, '--size-body': 17, '--size-title': 18, '--size-large': 20, '--size-heading': 24, '--size-number': 28,
+    '--round-mark': 4, '--round-small': 8, '--round-button': 14, '--round': 18,
+  });
+  for (const [name, size] of Object.entries(tokens)) assert.ok(design.includes(`\`${name}\` | ${size}px |`), name);
+});
+
+test('글자 크기는 정한 것만 쓴다', () => {
+  // 글자를 키우는 설정, 커지지 않는 그림 안의 글자는 따로 정한다.
+  const others = ['[data-size="large"] 110%', '[data-size="larger"] 120%', '[data-size="largest"] 130%', '.sun text 16px', '.pay-chart text min(var(--size-note), 18px)'];
+  const found = uses('font-size');
+  assert.ok(found.length > 30);
+  const named = (value) => /^var\(--size-[a-z]+\)$/.test(value) && value.slice(4, -1) in tokens;
+  assert.deepEqual(found.filter(({ value }) => !named(value)).map(({ selector, value }) => `${selector} ${value}`), others);
+  assert.deepEqual(uses('font').map(({ value }) => value).filter((value) => value !== 'inherit' && !value.startsWith('var(--size-body)/')), []);
+});
+
+test('모서리는 정한 것만 쓴다', () => {
+  // 앱 아이콘과 해 그림은 그림의 크기에 맞춘다.
+  const pictures = ['.app-icon 0.375rem', '.sun 1.375rem', '.lock-body h1 .app-icon 1.0625rem', '.story img 1.375rem'];
+  const found = uses('border-radius');
+  assert.ok(found.length > 30);
+  const named = (value) => value === '0' || value === '50%' || (/^var\(--round[a-z-]*\)$/.test(value) && value.slice(4, -1) in tokens);
+  assert.deepEqual(found.filter(({ value }) => !named(value)).map(({ selector, value }) => `${selector} ${value}`), pictures);
+});
