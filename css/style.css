@@ -565,7 +565,8 @@ dialog .field textarea.short { min-height: 3rem; }
 .sun-green { stroke: #b4ee9a; }
 .sun-blue { stroke: #9ccbff; }
 .sun-brown { stroke: #d0a37c; }
-.sun text { fill: #17362b; font-size: 1rem; font-weight: 700; text-anchor: middle; }
+/* 그림이 글자 크기를 따라 커지므로 안의 숫자는 그림의 단위로 적는다. rem이면 두 번 커진다. */
+.sun text { fill: #17362b; font-size: 16px; font-weight: 700; text-anchor: middle; }
 .dose-row { padding-block: 0.75rem; border-bottom: 1px solid var(--line); }
 .dose-row:last-child { border-bottom: 0; }
 .dose-name { font-size: 1.125rem; font-weight: 700; overflow-wrap: anywhere; }

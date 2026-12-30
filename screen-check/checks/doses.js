@@ -64,6 +64,11 @@ export default async function check(open) {
     const shown = await open({ data });
     await shown.page.locator('.sun').scrollIntoViewIfNeeded();
     await shown.look(`3-sun-${count}-${recorded}`);
+    // 글자를 크게 해도 숫자가 해의 원을 넘지 않는다.
+    const isInside = () => shown.page.evaluate(() => document.querySelector('.sun text').getBoundingClientRect().width < document.querySelector('.sun-disc').getBoundingClientRect().width);
+    assert.ok(await isInside());
+    await shown.page.evaluate(() => { document.documentElement.style.fontSize = '130%'; });
+    assert.ok(await isInside(), '글자를 키우면 숫자가 원을 넘습니다');
     const rays = await shown.page.locator('.sun-ray').evaluateAll((all) => all.map((ray) => ray.getAttribute('class').replace('sun-ray sun-', '')));
     await shown.close?.();
     return rays;
