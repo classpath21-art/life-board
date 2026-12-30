@@ -61,6 +61,9 @@ function summaryLine(state, entries) {
   ]);
 }
 
+// 앱 아이콘(icons/icon.svg)의 언덕. 아이콘은 512, 해 그림은 80 크기라 줄여서 그린다.
+const HILLS = ['M0 300C130 240 300 250 512 320V512H0Z', 'M0 390C170 320 340 350 512 400V512H0Z', 'M0 460C180 410 350 420 512 465V512H0Z'];
+
 // 앱 아이콘을 닮은 해. 햇살을 약끼리 똑같이 나누고, 기록한 약의 햇살을 그 약의 햇살 색으로 켠다.
 function sun(all, colors) {
   const done = all.filter(({ dose }) => dose).length;
@@ -72,7 +75,8 @@ function sun(all, colors) {
     return entry && !entry.hidden ? colors.get(entry.medicine.id)?.color ?? HIDDEN_RAY : HIDDEN_RAY;
   };
   return svg('svg', { class: 'sun', viewBox: '0 0 80 80', role: 'img', 'aria-label': `${all.length}개 중 ${done}개 기록함` },
-    svg('rect', { class: 'sun-sky', width: '80', height: '80', rx: '22' }),
+    svg('rect', { class: 'sun-sky', width: '80', height: '80' }),
+    svg('g', { class: 'sun-hills', transform: 'scale(0.15625)' }, HILLS.map((d) => svg('path', { d }))),
     rays.map(({ index, isOn }, order) => svg('path', {
       class: isOn ? `sun-ray sun-${colorOf(index)}` : 'sun-ray sun-off',
       d: isWide ? 'M40 5v4' : 'M40 5.5v8',

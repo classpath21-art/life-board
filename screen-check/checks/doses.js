@@ -1,5 +1,6 @@
 // 오늘 복용: 먹었어요, 건너뛰기, 기록 취소, 복용 기록 화면.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { sampleData } from '../data.js';
 
 export default async function check(open) {
@@ -12,6 +13,9 @@ export default async function check(open) {
   // 해의 햇살 여덟 개를 약 둘이 네 개씩 나누고, 기록한 약의 것만 켠다.
   const sun = async () => [await page.locator('.sun-ray:not(.sun-off)').count(), await page.locator('.sun-off').count(), await page.locator('.sun').getAttribute('aria-label')];
   assert.deepEqual(await sun(), [0, 8, '2개 중 0개 기록함']);
+  const icon = readFileSync(new URL('../../icons/icon.svg', import.meta.url), 'utf8');
+  const hills = await page.locator('.sun-hills path').evaluateAll((all) => all.map((path) => path.getAttribute('d')));
+  assert.deepEqual(hills, [...icon.matchAll(/<path d="([^"]+)" fill/g)].map((found) => found[1]), '해 그림의 언덕은 앱 아이콘과 같다');
   // 기록할 시간이면 펼쳐져 있고, 직접 접었다 펼 수 있다.
   assert.ok(await isOpen());
   await top.click();
