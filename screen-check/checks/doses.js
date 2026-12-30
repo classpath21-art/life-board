@@ -52,7 +52,7 @@ export default async function check(open) {
   await page.locator('.back-to').filter({ hasText: '현황판' }).click();
   assert.equal(await app.title(), '현황판');
   await app.openAll();
-  await button(/^복용 기록/).click();
+  await button(/^복용 기록/).first().click();
   await app.look('2-history');
 
   // 약마다 고른 색으로 켜고, 이름을 숨긴 약의 색은 보여주지 않는다. 나중 약을 먼저 기록하면 그 약의 햇살만 켠다.

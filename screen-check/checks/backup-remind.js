@@ -63,7 +63,7 @@ export default async function check(open) {
   // 주기를 한 달로 바꾸면 21일에는 안내하지 않고, 1주로 바꾸면 안내한다.
   await backedUp('2026-12-06');
   await app.openAll();
-  await button(/^백업과 복원/).click();
+  await button(/^백업과 복원/).first().click();
   await app.has('백업한 지 2주가 지나면 알립니다');
   await button(/^백업 안내 주기/).click();
   await button('한 달').click();

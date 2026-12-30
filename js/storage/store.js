@@ -6,6 +6,7 @@ import { SCHEMA_VERSION, emptyData, upgradeData, validateData } from '../rules/i
 import { DEFAULT_FOLDS, foldsProblem } from '../rules/folds.js';
 import { DEFAULT_LETTERS, lettersProblem } from '../rules/letters.js';
 import { BACKUP_CYCLES, DEFAULT_BACKUP_CYCLE } from '../rules/backup.js';
+import { DEFAULT_FAVORITES, favoritesProblem } from '../rules/favorites.js';
 import { SUN_STYLES } from '../rules/rays.js';
 import { isLock } from '../rules/lock.js';
 import { DEFAULT_THEME, themeProblem } from '../rules/theme.js';
@@ -17,6 +18,7 @@ export const THEME_KEY = 'lifeboard:theme';
 export const LETTERS_KEY = 'lifeboard:letters';
 export const FOLDS_KEY = 'lifeboard:folds';
 export const SUN_KEY = 'lifeboard:sun';
+export const FAVORITES_KEY = 'lifeboard:favorites';
 export const BACKUP_CYCLE_KEY = 'lifeboard:backup-cycle';
 export const REMINDED_KEY = 'lifeboard:backup-reminded';
 export const DIRECT_VOICE_KEY = 'lifeboard:direct-voice';
@@ -243,6 +245,27 @@ export function createStore(backend = browserBackend) {
     }
   }
 
+  /** 전체 화면의 위쪽에 둘 것. 없거나 잘못되었으면 처음 모습이다. */
+  function loadFavorites() {
+    try {
+      const names = JSON.parse(backend.getItem(FAVORITES_KEY));
+      return favoritesProblem(names) ? DEFAULT_FAVORITES : names;
+    } catch {
+      return DEFAULT_FAVORITES;
+    }
+  }
+
+  function saveFavorites(names) {
+    const problem = favoritesProblem(names);
+    if (problem) return failure('invalid', problem);
+    try {
+      backend.setItem(FAVORITES_KEY, JSON.stringify(names));
+      return { ok: true };
+    } catch {
+      return failure('write-failed', '자주 쓰는 것을 저장하지 못했습니다.');
+    }
+  }
+
   /** 백업 안내 주기의 일수. 없거나 잘못되었으면 2주이다. */
   function loadBackupCycle() {
     try {
@@ -369,7 +392,7 @@ export function createStore(backend = browserBackend) {
     }
   }
 
-  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadLetters, saveLetters, loadFolds, saveFolds, loadSunStyle, saveSunStyle, loadBackupCycle, saveBackupCycle, loadReminded, saveReminded, loadDirectVoice, saveDirectVoice, loadReadAloud, saveReadAloud, loadLock, saveLock, loadBackupLock, saveBackupLock };
+  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadLetters, saveLetters, loadFolds, saveFolds, loadSunStyle, saveSunStyle, loadFavorites, saveFavorites, loadBackupCycle, saveBackupCycle, loadReminded, saveReminded, loadDirectVoice, saveDirectVoice, loadReadAloud, saveReadAloud, loadLock, saveLock, loadBackupLock, saveBackupLock };
 }
 
 /**

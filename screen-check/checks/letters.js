@@ -62,7 +62,7 @@ export default async function check(open) {
     await app.menu(menu);
     await app.look(`4-${menu}`);
   }
-  await button(/^복용 기록/).click();
+  await button(/^복용 기록/).first().click();
   await app.look('4-doses');
   await app.menu('지출');
   await button('연별').click();

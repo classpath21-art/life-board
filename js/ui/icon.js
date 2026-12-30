@@ -47,6 +47,7 @@ const PATHS = {
   down: 'M5 9l7 7 7-7',
   folds: 'M7 9l5-5 5 5M7 15l5 5 5-5',
   next: 'M9 5l7 7-7 7',
+  star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z',
 };
 
 export function icon(name, className = '') {

@@ -10,7 +10,7 @@ export default async function check(open) {
   const upload = (text) => file.setInputFiles({ name: 'life-board-backup-2026-12-20-0900.json', mimeType: 'application/json', buffer: Buffer.from(text) });
   const before = await app.stored();
   await app.menu('전체');
-  await button(/^백업과 복원/).click();
+  await button(/^백업과 복원/).first().click();
 
   await button(/^백업 파일 저장/).click();
   await app.look('1-save');
@@ -81,7 +81,7 @@ export default async function check(open) {
   // 앱을 새로 열어도 비밀번호를 묻지 않고 잠가서 저장한다.
   await page.reload();
   await app.menu('전체');
-  await button(/^백업과 복원/).click();
+  await button(/^백업과 복원/).first().click();
   await button(/^백업 파일 저장/).click();
   await app.has('정해 둔 비밀번호로 잠가서 저장합니다', dialog);
   await app.look('6-save-locked');
@@ -138,7 +138,7 @@ export default async function check(open) {
   }));
   await page.reload();
   await app.menu('전체');
-  await button(/^백업과 복원/).click();
+  await button(/^백업과 복원/).first().click();
   await app.has('확인 필요 · 비밀번호를 다시 정해 주세요');
   await button(/^백업 파일 저장/).click();
   await app.toasted('백업을 잠그는 열쇠를 찾지 못해 저장하지 않았습니다');
