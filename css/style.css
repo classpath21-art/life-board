@@ -616,6 +616,33 @@ dialog .field textarea.short { min-height: 3rem; }
 .kind-medicine .fold-body > .go-to { margin: 0 0 0.75rem; }
 .allergy-add { padding-block: 0.75rem; }
 .allergy-add button { width: 100%; }
+/* 혈압·혈당. 참고 범위는 회색 띠로만 보여주고 경고하는 색을 쓰지 않는다. */
+.measures .form-actions { margin-block: 0.75rem 1.25rem; }
+.measures .hint { margin: 0; }
+.measure-latest { margin: 0; font-size: var(--size-number); font-weight: 700; line-height: 1.4; }
+.measure-place { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; padding-inline: 0; border: 0; border-radius: 0; background: none; font-weight: 400; }
+.measure-table { width: 100%; border-collapse: collapse; margin-bottom: 0.75rem; }
+.measure-table th { padding: 0.125rem 0; font-weight: 400; text-align: left; }
+.measure-table td, .measure-table thead th { padding: 0.125rem 0 0.125rem 0.75rem; text-align: right; }
+.measure-table tbody td { font-weight: 700; white-space: nowrap; }
+.measure-table thead th, .measure-table .is-range :is(th, td) { color: var(--muted); font-weight: 400; }
+.measure-name { margin: 0; padding-left: 2.75rem; font-weight: 700; }
+.measure-chart { display: block; box-sizing: border-box; width: 100%; height: 6.875rem; padding: 0 0.5rem 0 2.75rem; overflow: visible; }
+.measure-chart.has-dates { height: 8.5rem; }
+.measure-chart text { fill: var(--muted); font-size: min(var(--size-note), 18px); }
+.measure-band { fill: var(--track); opacity: 0.6; }
+.measure-edge { stroke: var(--muted); stroke-dasharray: 4 3; }
+.measure-line { stroke: var(--series); stroke-width: 2; stroke-linecap: round; }
+.measure-point { fill: var(--series, var(--muted)); stroke: var(--surface); stroke-width: 1.5; }
+.measure-point.is-clinic { fill: var(--surface); stroke: var(--series, var(--muted)); stroke-width: 2.5; }
+.measure-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 1rem; color: var(--muted); }
+.measure-legend > span { display: flex; align-items: center; gap: 0.375rem; }
+.measure-mark { width: 0.875rem; height: 0.875rem; }
+.measure-swatch { width: 1.25rem; height: 0.75rem; border-block: 1px dashed var(--muted); background: var(--track); }
+.measure-memo { white-space: pre-wrap; overflow-wrap: anywhere; }
+.measure-when { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0 0.75rem; }
+.measure-ranges:focus { outline: none; }
+.measure-ranges .pay-line, .measure-ranges .group-label { margin: 0.375rem 0; }
 /* 자주 쓰는 것 고르기. */
 .favorite { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.625rem 0; border: 0; border-radius: 0; background: none; text-align: left; }
 .favorite strong { flex: 1; min-width: 0; font-size: var(--size-title); }

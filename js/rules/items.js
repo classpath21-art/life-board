@@ -3,9 +3,9 @@
 import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 19;
 
-const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses', 'questions'];
+const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses', 'questions', 'measures', 'measureRanges'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
 const TYPE_KEYS = {
   payment: ['payeeId', 'amount', 'repeat', 'skipped'],
@@ -25,6 +25,14 @@ const MEDICINE_TEXTS = ['condition', 'directions', 'manufacturer', 'effects', 'd
 const MEDICINE_KEYS = ['id', 'name', ...MEDICINE_TEXTS, 'memo', 'slots', 'schedule', 'look', 'photo', 'ray', 'must', 'prescribed'];
 const ALLERGY_KEYS = ['id', 'name', 'symptom'];
 const QUESTION_KEYS = ['id', 'clinicId', 'text', 'asked'];
+const MEASURE_KEYS = {
+  pressure: ['id', 'kind', 'date', 'time', 'place', 'high', 'low', 'pulse', 'memo'],
+  sugar: ['id', 'kind', 'date', 'time', 'place', 'value', 'timing', 'memo'],
+};
+const RANGE_LIMITS = { high: 'high', low: 'low', before: 'value', after: 'value' };
+/** 혈압(위, 아래, mmHg), 맥박, 혈당(mg/dL)으로 적을 수 있는 숫자. 잘못 누른 것을 거르려는 것이다. */
+export const MEASURE_LIMITS = { high: [50, 300], low: [20, 200], pulse: [20, 250], value: [20, 600] };
+export const isMeasureNumber = (value, limit) => Number.isInteger(value) && value >= MEASURE_LIMITS[limit][0] && value <= MEASURE_LIMITS[limit][1];
 
 const PAYEE_KEYS = ['id', 'name', 'kindId', 'organization', 'method', 'varies', 'endDate', 'memo', 'sensitive'];
 const PAY_KIND_KEYS = ['id', 'category', 'name'];
@@ -72,7 +80,7 @@ const DOSE_KEYS = ['medicineId', 'date', 'slot', 'status', 'time'];
 export function emptyData() {
   return {
     schemaVersion: SCHEMA_VERSION, clinics: [], medicines: [], allergies: [], payees: [], payKinds: defaultPayKinds(), pensions: [], deposits: [], items: [],
-    doseTimes: { ...DOSE_TIMES }, doses: [], questions: [],
+    doseTimes: { ...DOSE_TIMES }, doses: [], questions: [], measures: [], measureRanges: { high: null, low: null, before: null, after: null },
   };
 }
 
@@ -237,6 +245,9 @@ function upgradeTo18(data) {
   return { questions: [], ...data, schemaVersion: 18, items };
 }
 
+// 18 → 19: 혈압과 혈당의 기록(measures)과 의사가 알려 준 참고 범위(measureRanges)를 더한다.
+const upgradeTo19 = (data) => ({ measures: [], measureRanges: { high: null, low: null, before: null, after: null }, ...data, schemaVersion: 19 });
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -258,6 +269,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 15) upgraded = upgradeTo16(upgraded);
   if (upgraded.schemaVersion === 16) upgraded = upgradeTo17(upgraded);
   if (upgraded.schemaVersion === 17) upgraded = upgradeTo18(upgraded);
+  if (upgraded.schemaVersion === 18) upgraded = upgradeTo19(upgraded);
   return upgraded;
 }
 
@@ -439,6 +451,24 @@ function validateQuestion(question) {
   return null;
 }
 
+function validateMeasure(measure) {
+  if (!isObject(measure) || !Object.hasOwn(MEASURE_KEYS, measure.kind) || !hasExactKeys(measure, MEASURE_KEYS[measure.kind])) return '혈압·혈당 기록의 항목이 빠졌거나 더 있습니다.';
+  if (!isNonEmptyText(measure.id) || typeof measure.memo !== 'string') return '혈압·혈당 기록의 id나 메모가 올바르지 않습니다.';
+  if (!isValidDate(measure.date) || (measure.time !== null && !isTime(measure.time))) return '혈압·혈당 기록의 날짜나 시간이 올바르지 않습니다.';
+  if (!['home', 'clinic'].includes(measure.place)) return '혈압·혈당을 잰 곳이 올바르지 않습니다.';
+  const isRight = measure.kind === 'pressure'
+    ? isMeasureNumber(measure.high, 'high') && isMeasureNumber(measure.low, 'low') && measure.low < measure.high && (measure.pulse === null || isMeasureNumber(measure.pulse, 'pulse'))
+    : isMeasureNumber(measure.value, 'value') && ['before', 'after'].includes(measure.timing);
+  return isRight ? null : '혈압·혈당 기록의 숫자가 올바르지 않습니다.';
+}
+
+function validateMeasureRanges(ranges) {
+  const isRange = (range, limit) => range === null || (isObject(range) && hasExactKeys(range, ['min', 'max'])
+    && isMeasureNumber(range.max, limit) && (range.min === null || (isMeasureNumber(range.min, limit) && range.min < range.max)));
+  return isObject(ranges) && hasExactKeys(ranges, Object.keys(RANGE_LIMITS)) && Object.entries(RANGE_LIMITS).every(([name, limit]) => isRange(ranges[name], limit))
+    ? null : '혈압·혈당의 참고 범위가 올바르지 않습니다.';
+}
+
 function validatePayKind(kind) {
   if (!isObject(kind) || !hasExactKeys(kind, PAY_KIND_KEYS)) return '납부 종류의 항목이 빠졌거나 더 있습니다.';
   if (!isNonEmptyText(kind.id)) return '납부 종류의 id가 올바르지 않습니다.';
@@ -547,6 +577,8 @@ export function validateData(data) {
     ?? validateList(data.deposits, validateDeposit, '입금 기록', new Set())
     ?? validateList(data.items, validateItem, '일정', new Set())
     ?? validateList(data.questions, validateQuestion, '물어볼 것', new Set())
+    ?? validateList(data.measures, validateMeasure, '혈압·혈당 기록', new Set())
+    ?? validateMeasureRanges(data.measureRanges)
     ?? validateDoseTimes(data.doseTimes)
     ?? validateDoses(data.doses, medicineIds);
   if (problem) return problem;

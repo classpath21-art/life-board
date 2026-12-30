@@ -5,6 +5,7 @@ import { foldToggle } from './fold.js';
 
 /**
  * summary는 안에 든 칸의 이름을 나열한 글, fields는 { 이름: 칸 }, onHide()는 접을 때 부른다.
+ * element가 null인 칸은 다른 칸과 함께 놓은 것이다. open()은 안의 잘못된 칸을 알릴 때 펼친다.
  * 접혀 있어도 적어 둔 것의 개수를 알리고, 저장할 때 함께 읽는다.
  */
 export function createMoreFields(id, summary, fields, { onHide = () => {} } = {}) {
@@ -27,5 +28,5 @@ export function createMoreFields(id, summary, fields, { onHide = () => {} } = {}
   }
 
   refresh();
-  return { element: h('div', { class: 'more' }, toggle, area), refresh };
+  return { element: h('div', { class: 'more' }, toggle, area), refresh, open: () => show(true) };
 }
