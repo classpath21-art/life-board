@@ -46,7 +46,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
         group('manage', ['list', 'medicine'], '하루챙김 관리', '병원 · 약 · 납부 · 연금 · 백업',
           row('hospital', 'visit', '병원 관리', clinicNote, actions.clinics),
           row('pill', 'medicine', '약 관리', medicineNote, actions.medicines),
-          row('heart', 'visit', '혈압·혈당', measureNote, actions.measures),
+          row('heart', 'visit', '혈압·혈당·검사', measureNote, actions.measures),
           row('clock', 'noon', '복용 시간 정하기', '아침, 점심, 저녁, 자기 전', actions.doseTimes),
           row('card', 'payment', '납부 대상 관리', payeeNote, actions.payees),
           row('bank', 'pension', '연금 관리', pensionNote, actions.pensionList),
@@ -75,7 +75,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
     status.hidden = result.ok;
     clinicNote.textContent = result.ok ? `${result.data.clinics.length}곳 · 전화번호, 주소` : '전화번호, 주소';
     medicineNote.textContent = result.ok ? `${result.data.medicines.length}종 · 복용 방법, 먹는 때` : '복용 방법, 먹는 때';
-    measureNote.textContent = result.ok ? `${result.data.measures.length}건 · 평균, 흐름` : '평균, 흐름';
+    measureNote.textContent = result.ok ? `${result.data.measures.length + result.data.labs.length}건 · 평균, 흐름` : '평균, 흐름';
     payeeNote.textContent = result.ok ? `${result.data.payees.length}개 · 기관, 납입 만기` : '기관, 납입 만기';
     pensionNote.textContent = result.ok ? `${result.data.pensions.length}개 · 회사, 보증 기간` : '회사, 보증 기간';
     themeNote.textContent = themeLabel(loadTheme().mode);
@@ -94,7 +94,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
     const notes = {
       claims: unclaimed === null ? '보기' : unclaimed > 0 ? `청구할 것 ${unclaimed}건` : '청구할 것 없음',
       medicines: count('medicines', '종'), clinics: count('clinics', '곳'), payees: count('payees', '개'), pensionList: count('pensions', '개'),
-      doses: '최근 7일', calories: '음식 이름으로', help: '묻고 답하기', hospital: '큰 글자로', measures: count('measures', '건'), backup: backedUp,
+      doses: '최근 7일', calories: '음식 이름으로', help: '묻고 답하기', hospital: '큰 글자로', measures: result.ok ? `${result.data.measures.length + result.data.labs.length}건` : '보기', backup: backedUp,
     };
     tools.hidden = favorites.length === 0;
     tools.replaceChildren(...favorites.map((name) => tool(FAVORITE_ITEMS[name], notes[name], actions[name])));

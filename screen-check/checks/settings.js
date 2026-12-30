@@ -30,7 +30,7 @@ export default async function check(open) {
   await app.openAll();
   await app.look('1-settings');
   const pages = [
-    ['병원 관리'], ['약 관리'], ['혈압·혈당'], ['납부 대상 관리'], ['연금 관리'], ['복용 시간 정하기', '복용 시간'], ['복용 기록'], ['칼로리·당 찾기'],
+    ['병원 관리'], ['약 관리'], ['혈압·혈당·검사'], ['납부 대상 관리'], ['연금 관리'], ['복용 시간 정하기', '복용 시간'], ['복용 기록'], ['칼로리·당 찾기'],
     ['화면 밝기'], ['글자체와 크기'], ['오늘 복용의 해 그림'], ['자주 쓰는 것'], ['접기와 펼치기'], ['말로 등록'], ['읽어 주기'], ['앱 잠금'], ['백업과 복원'], ['사용 방법'], ['알아 두세요'], ['버전'],
   ];
   assert.equal(await page.locator('.settings .row').count(), pages.length + 2); // 이야기와 설치는 따로 본다.
@@ -122,7 +122,7 @@ export default async function check(open) {
   await app.look('4-guide-colors');
   await button('사용 방법 화면으로 돌아가기').click();
   await app.look('4-help');
-  assert.deepEqual(await page.locator('main .fold-title').allInnerTexts(), ['일정과 약 21개', '지출과 연금 14개', '화면과 설정 7개', '백업과 보안 10개']);
+  assert.deepEqual(await page.locator('main .fold-title').allInnerTexts(), ['일정과 약 22개', '지출과 연금 14개', '화면과 설정 7개', '백업과 보안 10개']);
   for (const group of await page.locator('main .fold-button').all()) await group.click();
   const questions = page.locator('.help details');
   for (let index = 0; index < await questions.count(); index += 1) {

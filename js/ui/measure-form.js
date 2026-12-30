@@ -10,7 +10,7 @@ import { AVERAGE_LABEL, KIND_LABEL, PLACE_LABEL, TIMING_LABEL, rangeText } from 
 import { createMoreFields } from './more-fields.js';
 
 /** parse()는 { ok, fields }나 { ok: false, errors }이다. 저장하면 'saved', extra(close)의 버튼은 저마다의 답을 준다. */
-function askForm(title, label, { fields, parse, onSave, extra = () => null, onWrong = () => {} }, ...content) {
+export function askForm(title, label, { fields, parse, onSave, extra = () => null, onWrong = () => {} }, ...content) {
   const formError = h('p', { class: 'field-error', role: 'alert', hidden: true });
   return open(title, (close) => h('form', { novalidate: true, onsubmit: (event) => {
     event.preventDefault();

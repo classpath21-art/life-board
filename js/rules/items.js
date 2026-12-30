@@ -3,9 +3,9 @@
 import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 21;
+export const SCHEMA_VERSION = 22;
 
-const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses', 'questions', 'measures', 'measureRanges', 'claims'];
+const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses', 'questions', 'measures', 'measureRanges', 'claims', 'labTests', 'labs'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
 const TYPE_KEYS = {
   payment: ['payeeId', 'amount', 'repeat', 'skipped'],
@@ -32,6 +32,8 @@ const MEASURE_KEYS = {
 };
 const RANGE_LIMITS = { high: 'high', low: 'low', before: 'value', after: 'value' };
 /** 혈압(위, 아래, mmHg), 맥박, 혈당(mg/dL)으로 적을 수 있는 숫자. 잘못 누른 것을 거르려는 것이다. */
+/** 검사 수치의 한도. 잘못 누른 것을 거르려는 것이고 뜻이 없다. */
+export const MAX_LAB_VALUE = 100000;
 export const MEASURE_LIMITS = { high: [50, 300], low: [20, 200], pulse: [20, 250], value: [20, 600] };
 export const isMeasureNumber = (value, limit) => Number.isInteger(value) && value >= MEASURE_LIMITS[limit][0] && value <= MEASURE_LIMITS[limit][1];
 
@@ -81,7 +83,7 @@ const DOSE_KEYS = ['medicineId', 'date', 'slot', 'status', 'time'];
 export function emptyData() {
   return {
     schemaVersion: SCHEMA_VERSION, clinics: [], medicines: [], allergies: [], payees: [], payKinds: defaultPayKinds(), pensions: [], deposits: [], items: [],
-    doseTimes: { ...DOSE_TIMES }, doses: [], questions: [], measures: [], measureRanges: { high: null, low: null, before: null, after: null }, claims: [],
+    doseTimes: { ...DOSE_TIMES }, doses: [], questions: [], measures: [], measureRanges: { high: null, low: null, before: null, after: null }, claims: [], labTests: [], labs: [],
   };
 }
 
@@ -263,6 +265,9 @@ const upgradeTo21 = ({ claims, ...data }) => ({
   schemaVersion: 21,
 });
 
+// 21 → 22: 병원 검사에서 살펴볼 항목(labTests)과 결과지(labs)를 더한다.
+const upgradeTo22 = (data) => ({ labTests: [], labs: [], ...data, schemaVersion: 22 });
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -287,6 +292,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 18) upgraded = upgradeTo19(upgraded);
   if (upgraded.schemaVersion === 19) upgraded = upgradeTo20(upgraded);
   if (upgraded.schemaVersion === 20) upgraded = upgradeTo21(upgraded);
+  if (upgraded.schemaVersion === 21) upgraded = upgradeTo22(upgraded);
   return upgraded;
 }
 
@@ -491,6 +497,26 @@ function validateMeasure(measure) {
   return isRight ? null : '혈압·혈당 기록의 숫자가 올바르지 않습니다.';
 }
 
+const isLabNumber = (value) => typeof value === 'number' && value >= 0 && value <= MAX_LAB_VALUE;
+
+function validateLabTest(test) {
+  if (!isObject(test) || !hasExactKeys(test, ['id', 'name', 'unit', 'range', 'isShown'])) return '검사 항목의 내용이 빠졌거나 더 있습니다.';
+  if (!isNonEmptyText(test.id) || !isNonEmptyText(test.name) || typeof test.unit !== 'string' || typeof test.isShown !== 'boolean') return '검사 항목의 이름이나 단위가 올바르지 않습니다.';
+  const { range } = test;
+  if (range === null) return null;
+  const isRight = isObject(range) && hasExactKeys(range, ['min', 'max']) && [range.min, range.max].every((value) => value === null || isLabNumber(value))
+    && (range.min !== null || range.max !== null) && (range.min === null || range.max === null || range.min < range.max);
+  return isRight ? null : '검사 항목의 범위가 올바르지 않습니다.';
+}
+
+/** 병원을 지워도 결과지는 남으므로 병원이 있는지는 보지 않는다. */
+function validateLab(lab) {
+  if (!isObject(lab) || !hasExactKeys(lab, ['id', 'date', 'clinicId', 'values'])) return '검사 결과의 항목이 빠졌거나 더 있습니다.';
+  if (!isNonEmptyText(lab.id) || !isValidDate(lab.date) || (lab.clinicId !== null && !isNonEmptyText(lab.clinicId))) return '검사 결과의 날짜나 병원이 올바르지 않습니다.';
+  if (!isObject(lab.values) || Object.keys(lab.values).length === 0 || !Object.values(lab.values).every(isLabNumber)) return '검사 결과의 숫자가 올바르지 않습니다.';
+  return null;
+}
+
 function validateMeasureRanges(ranges) {
   const isRange = (range, limit) => range === null || (isObject(range) && hasExactKeys(range, ['min', 'max'])
     && isMeasureNumber(range.max, limit) && (range.min === null || (isMeasureNumber(range.min, limit) && range.min < range.max)));
@@ -597,6 +623,7 @@ export function validateData(data) {
   const payeeIds = new Set();
   const payKindIds = new Set();
   const pensionIds = new Set();
+  const labTestIds = new Set();
   const problem = validateList(data.clinics, validateClinic, '병원', clinicIds)
     ?? validateList(data.medicines, validateMedicine, '약', medicineIds)
     ?? validateList(data.allergies, validateAllergy, '알레르기·부작용', new Set())
@@ -608,6 +635,8 @@ export function validateData(data) {
     ?? validateList(data.questions, validateQuestion, '물어볼 것', new Set())
     ?? validateList(data.measures, validateMeasure, '혈압·혈당 기록', new Set())
     ?? validateMeasureRanges(data.measureRanges)
+    ?? validateList(data.labTests, validateLabTest, '검사 항목', labTestIds)
+    ?? validateList(data.labs, validateLab, '검사 결과', new Set())
     ?? validateList(data.claims, validateClaim, '실손보험 청구 표시', new Set())
     ?? validateDoseTimes(data.doseTimes)
     ?? validateDoses(data.doses, medicineIds);
@@ -615,6 +644,7 @@ export function validateData(data) {
   if (data.medicines.reduce((total, { photo }) => total + (photo?.length ?? 0), 0) > MAX_PHOTOS_LENGTH) {
     return '약 사진이 너무 많습니다. 쓰지 않는 약의 사진을 빼 주세요.';
   }
+  if (data.labs.some(({ values }) => Object.keys(values).some((id) => !labTestIds.has(id)))) return '검사 결과에 적힌 항목이 목록에 없습니다.';
   const claimed = data.claims.flatMap(({ visits }) => visits.flatMap(({ id, parts }) => parts.map((part) => JSON.stringify([id, part]))));
   if (new Set(claimed).size !== claimed.length) return '같은 병원비를 두 번 넘게 청구한 것으로 적었습니다.';
   if (data.questions.some(({ clinicId }) => !clinicIds.has(clinicId))) return '물어볼 것에 적힌 병원이 목록에 없습니다.';

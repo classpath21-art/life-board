@@ -42,6 +42,6 @@ export default async function check(open) {
   await app.has('방문 전과 방문 뒤에 집에서 잰 것이 없어 견줄 수 없습니다.');
   assert.equal(await page.locator('.compare-chart').count(), 0);
   await app.look('4-none');
-  await button('혈압·혈당 화면으로 돌아가기').click();
-  assert.equal(await app.title(), '혈압·혈당');
+  await button('혈압·혈당·검사 화면으로 돌아가기').click();
+  assert.equal(await app.title(), '혈압·혈당·검사');
 }

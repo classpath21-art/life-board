@@ -650,6 +650,14 @@ dialog .field textarea.short { min-height: 3rem; }
 .measure-table tbody td { font-weight: 700; white-space: nowrap; }
 .measure-table thead th, .measure-table .is-range :is(th, td) { color: var(--muted); font-weight: 400; }
 .measure-name { margin: 0; padding-left: 2.75rem; font-weight: 700; }
+.lab-choose { width: 100%; margin-bottom: 0.75rem; }
+.lab-list > .fold .measure-chart { margin-bottom: 0.25rem; }
+.lab-list { margin-bottom: 0.75rem; }
+.lab-guide { margin-bottom: 0.75rem; }
+.lab-tests .check { margin: 0; }
+.lab-tests .group-label { margin-top: 0.75rem; }
+.lab-tests .lab-choose { margin-top: 0.75rem; }
+.lab-new { margin-top: 0.75rem; }
 .measure-chart { display: block; box-sizing: border-box; width: 100%; height: 6.875rem; padding: 0 0.5rem 0 2.75rem; overflow: visible; }
 .measure-chart.has-dates { height: 8.5rem; }
 .measure-chart text { fill: var(--muted); font-size: min(var(--size-note), 18px); }
