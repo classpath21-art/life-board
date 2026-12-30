@@ -287,12 +287,18 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.75rem;
+  grid-template-rows: auto auto;
+  gap: 0 0.75rem;
   align-items: center;
   padding: 1rem;
   border-radius: var(--round);
   background: var(--surface);
 }
+/* 첫 줄(남은 날과 상태)은 카드의 폭을 모두 쓰고, 묻는 버튼은 그 아래 내용의 옆에만 자리를 차지한다. */
+.card-main { grid-area: 1 / 1 / 3 / -1; display: grid; grid-template: subgrid / subgrid; }
+.card-meta { grid-column: 1 / -1; }
+.card > button:not(.card-main) { grid-row: 2; grid-column: 2; }
+.card-body { grid-row: 2; }
 .card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-bottom: 0.25rem; color: var(--muted); }
 .badge { color: var(--status); font-weight: 700; }
 /* 이번 달이 아닌 날짜의 달. 급한 일이 아니므로 색을 쓰지 않고 바탕만 칠한다. */
@@ -309,8 +315,6 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .card-title { display: flex; align-items: center; gap: 0.625rem; margin-block: 0.25rem; font-size: 1.1875rem; font-weight: 700; line-height: 1.4; }
 .card-detail { font-weight: 600; }
 .card-open {
-  display: grid;
-  gap: 0;
   padding: 0;
   border: 0;
   background: none;
@@ -319,7 +323,11 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 }
 .item-label { color: var(--muted); font-weight: 400; }
 .card-memo { margin-top: 0.25rem; color: var(--muted); white-space: pre-wrap; }
-.card-open > .row-edit { margin-top: 0.25rem; }
+.card-open .card-body { display: grid; }
+/* 묻는 버튼 옆의 빈 곳을 눌러도 수정 화면이 열리지 않게 한다. */
+.card-open { pointer-events: none; }
+.card-open > * { pointer-events: auto; }
+.card-open .row-edit { margin-top: 0.25rem; }
 
 /* 흐름: 오늘 선과 달 선은 모든 줄 뒤에 한 번만 그린다. 글자는 바탕색을 깔아 선과 겹치지 않게 한다. */
 .flow { position: relative; margin-top: 0.75rem; }
@@ -869,6 +877,7 @@ dialog.lock { width: 100%; max-width: none; height: 100dvh; max-height: none; ma
     main { padding-inline: 0.625rem; }
     .fold-box { margin-inline: -0.375rem; padding-inline: 0.625rem; }
     .card { grid-template-columns: minmax(0, 1fr); }
+    .card > button:not(.card-main) { grid-row: 3; grid-column: 1; margin-top: 0.75rem; }
     .guide-line { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
     .tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .tools button { padding-inline: 0.25rem; }

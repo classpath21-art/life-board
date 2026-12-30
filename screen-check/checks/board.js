@@ -175,8 +175,19 @@ export default async function check(open) {
   assert.deepEqual(await months('main'), ['다음 달(1월)', '2월', '다음 달(1월)']);
   await later.has('12일 남음');
   await later.hasNot('일 뒤');
-  assert.equal(await later.page.locator('.card-meta:has(.month-badge)').first().evaluate((line) => line.textContent), '다음 달(1월),12일 남음방문 예정민감');
+  assert.equal(await later.page.locator('.card-meta:has(.month-badge)').first().evaluate((line) => line.textContent), '다음 달(1월)12일 남음방문 예정민감');
   await later.look('8-later-list');
+  // 약의 달, 남은 날, 상태는 버튼에 밀리지 않고 한 줄이며, 버튼은 첫 줄보다 아래에 있다. 버튼 옆의 빈 곳을 눌러도 수정이 열리지 않는다.
+  const card = later.page.locator('.card.kind-medicine');
+  await card.scrollIntoViewIfNeeded();
+  await later.look('8-later-medicine');
+  const [meta, ask, whole] = await Promise.all(['.card-meta', '.complete', '.card-main'].map((part) => card.locator(part).boundingBox()));
+  const tops = await card.locator('.card-meta > *').evaluateAll((all) => all.map((part) => { const { top, bottom } = part.getBoundingClientRect(); return (top + bottom) / 2; }));
+  assert.ok(Math.max(...tops) - Math.min(...tops) < 6, '약의 첫 줄이 나뉩니다');
+  assert.ok(ask.y >= meta.y + meta.height, '버튼이 첫 줄과 겹칩니다');
+  await later.page.mouse.click(ask.x + ask.width / 2, ask.y - 6);
+  assert.equal(await later.title(), '일정');
+  assert.ok(whole.y + whole.height >= ask.y + ask.height);
 
   // 아직 시작하지 않은 약은 흐름에서 며칠 뒤 시작인지, 다른 일정은 며칠 남았는지 알린다.
   const flow = await open({
