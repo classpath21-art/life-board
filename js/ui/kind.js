@@ -20,7 +20,7 @@ export function kindHeading(type, text) {
  * 아직 기록하지 않은 일에 앱이 묻는 말. 누르면 했다고 기록하거나 확인하는 창을 연다.
  * 그림 없이 물음표가 있는 말이면 아직, 체크가 있으면 끝난 것이다. 끝난 뒤의 말(납부 완료)과 같은 말을 쓰지 않는다.
  */
-export const ASK_LABEL = { payment: '납부했어요?', visit: '다녀왔어요?', medicine: '다 먹었어요?', pension: '입금됐어요?', dose: '먹었어요?' };
+export const ASK_LABEL = { payment: '납부했어요?', visit: '다녀왔어요?', medicine: '다 먹었어요?', pension: '입금됐어요?', dose: '먹었어요?', claim: '청구했어요?' };
 
 /** 묻는 말의 버튼. 종류와 관계없이 같은 모양과 색이다. */
 export function completeButton(label, onclick, { class: className = '', ...props } = {}) {

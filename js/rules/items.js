@@ -3,9 +3,9 @@
 import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 19;
+export const SCHEMA_VERSION = 20;
 
-const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses', 'questions', 'measures', 'measureRanges'];
+const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses', 'questions', 'measures', 'measureRanges', 'claims'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
 const TYPE_KEYS = {
   payment: ['payeeId', 'amount', 'repeat', 'skipped'],
@@ -24,6 +24,7 @@ const CLINIC_KEYS = ['id', 'name', 'phone', 'address', 'memo', 'sensitive'];
 const MEDICINE_TEXTS = ['condition', 'directions', 'manufacturer', 'effects', 'dosage'];
 const MEDICINE_KEYS = ['id', 'name', ...MEDICINE_TEXTS, 'memo', 'slots', 'schedule', 'look', 'photo', 'ray', 'must', 'prescribed'];
 const ALLERGY_KEYS = ['id', 'name', 'symptom'];
+const CLAIM_KEYS = ['id', 'visitIds', 'claimedDate', 'receivedDate', 'amount'];
 const QUESTION_KEYS = ['id', 'clinicId', 'text', 'asked'];
 const MEASURE_KEYS = {
   pressure: ['id', 'kind', 'date', 'time', 'place', 'high', 'low', 'pulse', 'memo'],
@@ -80,7 +81,7 @@ const DOSE_KEYS = ['medicineId', 'date', 'slot', 'status', 'time'];
 export function emptyData() {
   return {
     schemaVersion: SCHEMA_VERSION, clinics: [], medicines: [], allergies: [], payees: [], payKinds: defaultPayKinds(), pensions: [], deposits: [], items: [],
-    doseTimes: { ...DOSE_TIMES }, doses: [], questions: [], measures: [], measureRanges: { high: null, low: null, before: null, after: null },
+    doseTimes: { ...DOSE_TIMES }, doses: [], questions: [], measures: [], measureRanges: { high: null, low: null, before: null, after: null }, claims: [],
   };
 }
 
@@ -248,6 +249,9 @@ function upgradeTo18(data) {
 // 18 → 19: 혈압과 혈당의 기록(measures)과 의사가 알려 준 참고 범위(measureRanges)를 더한다.
 const upgradeTo19 = (data) => ({ measures: [], measureRanges: { high: null, low: null, before: null, after: null }, ...data, schemaVersion: 19 });
 
+// 19 → 20: 실손보험 청구 표시(claims)를 더한다.
+const upgradeTo20 = (data) => ({ claims: [], ...data, schemaVersion: 20 });
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -270,6 +274,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 16) upgraded = upgradeTo17(upgraded);
   if (upgraded.schemaVersion === 17) upgraded = upgradeTo18(upgraded);
   if (upgraded.schemaVersion === 18) upgraded = upgradeTo19(upgraded);
+  if (upgraded.schemaVersion === 19) upgraded = upgradeTo20(upgraded);
   return upgraded;
 }
 
@@ -451,6 +456,16 @@ function validateQuestion(question) {
   return null;
 }
 
+/** 청구한 날이 null이면 목록에서 뺀 방문이다. 방문을 지워도 청구한 기록은 남으므로 방문이 있는지는 보지 않는다. */
+function validateClaim(claim) {
+  if (!isObject(claim) || !hasExactKeys(claim, CLAIM_KEYS)) return '실손보험 청구 표시의 항목이 빠졌거나 더 있습니다.';
+  if (!isNonEmptyText(claim.id) || !Array.isArray(claim.visitIds) || claim.visitIds.length === 0 || !claim.visitIds.every(isNonEmptyText)) return '실손보험 청구 표시의 id가 올바르지 않습니다.';
+  const { claimedDate, receivedDate, amount } = claim;
+  if ((claimedDate !== null && !isValidDate(claimedDate)) || (receivedDate !== null && (claimedDate === null || !isValidDate(receivedDate) || receivedDate < claimedDate))) return '실손보험 청구 표시의 날짜가 올바르지 않습니다.';
+  if (amount !== null && (receivedDate === null || !Number.isSafeInteger(amount) || amount < 0)) return '받은 보험금이 올바르지 않습니다.';
+  return null;
+}
+
 function validateMeasure(measure) {
   if (!isObject(measure) || !Object.hasOwn(MEASURE_KEYS, measure.kind) || !hasExactKeys(measure, MEASURE_KEYS[measure.kind])) return '혈압·혈당 기록의 항목이 빠졌거나 더 있습니다.';
   if (!isNonEmptyText(measure.id) || typeof measure.memo !== 'string') return '혈압·혈당 기록의 id나 메모가 올바르지 않습니다.';
@@ -579,12 +594,15 @@ export function validateData(data) {
     ?? validateList(data.questions, validateQuestion, '물어볼 것', new Set())
     ?? validateList(data.measures, validateMeasure, '혈압·혈당 기록', new Set())
     ?? validateMeasureRanges(data.measureRanges)
+    ?? validateList(data.claims, validateClaim, '실손보험 청구 표시', new Set())
     ?? validateDoseTimes(data.doseTimes)
     ?? validateDoses(data.doses, medicineIds);
   if (problem) return problem;
   if (data.medicines.reduce((total, { photo }) => total + (photo?.length ?? 0), 0) > MAX_PHOTOS_LENGTH) {
     return '약 사진이 너무 많습니다. 쓰지 않는 약의 사진을 빼 주세요.';
   }
+  const claimed = data.claims.flatMap(({ visitIds }) => visitIds);
+  if (new Set(claimed).size !== claimed.length) return '같은 방문을 두 번 넘게 청구한 것으로 적었습니다.';
   if (data.questions.some(({ clinicId }) => !clinicIds.has(clinicId))) return '물어볼 것에 적힌 병원이 목록에 없습니다.';
   if (data.payees.some(({ kindId }) => kindId !== null && !payKindIds.has(kindId))) return '납부 대상에 적힌 종류가 목록에 없습니다.';
   const months = new Set();

@@ -11,6 +11,7 @@ import { withRemember } from './rules/folds.js';
 import { allergyCatalog } from './rules/hospital.js';
 import { emptyData } from './rules/items.js';
 import { medicineCatalog } from './rules/medicines.js';
+import { addClaim, dropVisits, removeClaim, restoreClaims, setReceipt } from './rules/claims.js';
 import { addMeasures, hasVisitMeasures, removeMeasure, restoreMeasure, setRanges, updateMeasure, visitedClinics } from './rules/measures.js';
 import { addQuestion, removeQuestion, restoreQuestion, setAsked } from './rules/questions.js';
 import { payKindCatalog, payeeCatalog } from './rules/payees.js';
@@ -57,6 +58,7 @@ import { createMedicineList } from './ui/medicines.js';
 import { createPayKindForm, createPayeeForm } from './ui/payee-form.js';
 import { createPayKindList, createPayeeList } from './ui/payees.js';
 import { createPastDeposits, createPastPayments } from './ui/past-payments.js';
+import { askClaim, askReceipt, createClaims } from './ui/claims.js';
 import { createPayCategory } from './ui/pay-category.js';
 import { createPayTrend } from './ui/pay-trend.js';
 import { createPayments } from './ui/payments.js';
@@ -339,6 +341,31 @@ function cancelDeposit(record) {
   });
 }
 
+/** 실손보험 청구 표시를 바꾸는 apply를 돌려준다. 바꾸면 알릴 때 되돌릴 수 있게 앞뒤를 기억한다. */
+function claimChange(apply) {
+  const step = { result: null, before: null };
+  step.run = (...values) => {
+    step.result = change((data) => {
+      step.before = data.claims;
+      return apply(data, ...values);
+    });
+    return step.result;
+  };
+  return step;
+}
+
+function afterClaim({ result, before }, message) {
+  if (!result.ok) {
+    reportFailure(result);
+    return;
+  }
+  afterChange(message, () => {
+    const undone = change((data) => restoreClaims(data, before, result.data.claims));
+    if (undone.ok) afterChange('바꾸기 전으로 되돌렸습니다.');
+    else reportFailure(undone);
+  });
+}
+
 // 저장한 것과 쓰던 내용을 모두 지운다. 앱 잠금도 꺼진다.
 async function eraseAll() {
   const result = store.clearAll();
@@ -545,6 +572,36 @@ const actions = {
   saveBackup: saveBackupFile,
   notify: (message) => afterChange(message),
   payCategory: (period, category) => navigate('payCategory', { period, category }),
+  claims: () => navigate('claims'),
+  async claimVisits(visits) {
+    if (isDoubleTap()) return;
+    const step = claimChange((data, { claimedDate }) => addClaim(data, visits.map(({ id }) => id), claimedDate));
+    if (await askClaim(visits, step.run) === 'saved') afterClaim(step, `${visits.length}건을 청구 완료로 기록했습니다. 입금되면 입금됐어요?를 누르세요.`);
+  },
+  dropVisits(visits) {
+    if (isDoubleTap()) return;
+    const step = claimChange((data) => dropVisits(data, visits.map(({ id }) => id)));
+    step.run();
+    afterClaim(step, `${visits.length}건을 목록에서 뺐습니다.`);
+  },
+  returnVisit(id) {
+    if (isDoubleTap()) return;
+    const step = claimChange((data) => removeClaim(data, id));
+    step.run();
+    afterClaim(step, '청구할 것에 다시 넣었습니다.');
+  },
+  /** 청구한 것의 입금을 적거나 고치고, 청구나 입금을 취소한다. */
+  async openClaim(entry) {
+    if (isDoubleTap()) return;
+    const { id, receivedDate } = entry.claim;
+    const step = claimChange((data, fields) => setReceipt(data, id, fields));
+    const answer = await askReceipt(entry, step.run);
+    if (answer === 'saved') afterClaim(step, receivedDate === null ? '입금 완료로 기록했습니다.' : '입금 기록을 고쳤습니다.');
+    if (answer !== 'cancel') return;
+    const cancel = claimChange((data) => (receivedDate === null ? removeClaim(data, id) : setReceipt(data, id, { receivedDate: null, amount: null })));
+    cancel.run();
+    afterClaim(cancel, receivedDate === null ? '청구를 취소했습니다. 청구할 것에 다시 나옵니다.' : '입금 완료를 취소했습니다. 입금 기다리는 것에 다시 나옵니다.');
+  },
   /** from은 지출이 아닌 화면에서 열 때 그 화면의 이름이다. */
   payTrend: (period, kindId, from = null) => navigate('payTrend', { period, kindId, from }),
   payments() {
@@ -1003,7 +1060,7 @@ const ADD_BUTTON = {
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
   theme: 'settings', letters: 'settings', sun: 'settings', favorites: 'settings', measures: 'settings', measureCompare: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', backupLock: 'settings', backupCycle: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
-  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', allergy: 'settings', hospital: 'settings', questions: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments',
+  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', allergy: 'settings', hospital: 'settings', questions: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments', claims: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };
 
@@ -1019,6 +1076,7 @@ function show(name, id) {
   if (PAST_FORMS[name]) view = openPastForm(name, id);
   if (name === 'calories') view = createCalories(context); // 나갔다 오면 새로 시작한다.
   if (name === 'payCategory') view = createPayCategory(context, id);
+  if (name === 'claims') view = createClaims(context);
   if (name === 'payTrend') view = createPayTrend(context, id);
   if (name === 'doses') view = createDoseHistory(context, id === 'board');
   if (name === 'hospital') view = createHospitalPage(context, id);
