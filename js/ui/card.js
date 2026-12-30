@@ -73,10 +73,11 @@ export function boardCard(item, data, today, actions, { inFold = false } = {}) {
       h('p', { class: 'card-meta' },
         showsStatus ? relativeText(item, today) : dueBadges(item.dueDate, today),
         showsStatus ? statusTag(item, data, today) : null),
-      h('h3', { class: 'card-title' }, inFold && !isMedicine ? null : badgeOf(item, data, hidden), h('span', {}, name)),
-      extras.map((text) => h('p', {}, text)),
-      h('p', {}, labeled(DUE_LABEL[item.type], h('span', { class: 'keep' }, date))),
-      h('p', { class: 'card-detail' }, detailText(item, data, today))),
+      h('div', { class: 'card-body' },
+        h('h3', { class: 'card-title' }, inFold && !isMedicine ? null : badgeOf(item, data, hidden), h('span', {}, name)),
+        extras.map((text) => h('p', {}, text)),
+        h('p', {}, labeled(DUE_LABEL[item.type], h('span', { class: 'keep' }, date))),
+        h('p', { class: 'card-detail' }, detailText(item, data, today)))),
     doneButton(item, name, actions));
 }
 
@@ -94,18 +95,19 @@ export function listCard(item, data, today, actions) {
         statusTag(item, data, today),
         item.repeat ? h('span', {}, formatRepeat(item.repeat)) : null,
         isHidden(item, data) ? h('span', {}, '민감') : null),
-      h('span', { class: 'card-title' }, item.type === 'medicine' ? badgeOf(item, data) : null, h('span', {}, name)),
-      condition ? h('span', {}, labeled('관련 병명', condition)) : null,
-      kind ? h('span', {}, labeled('종류', `${CATEGORY_LABEL[kind.category]} › ${kind.name}`)) : null,
-      extras.map((text) => h('span', {}, text)),
-      h('span', {}, labeled(DUE_LABEL[item.type], h('span', { class: 'keep' }, formatDate(item.dueDate, today)))),
-      done
-        ? [h('span', {}, labeled(doneDateLabel(item), formatDate(item.completedAt, today))),
-          item.type === 'payment' && !item.skipped ? h('span', { class: 'card-detail' }, detailText(item, data, today)) : null,
-          item.type === 'visit' ? h('span', {}, formatVisitCost(item)) : null]
-        : h('span', { class: 'card-detail' }, detailText(item, data, today)),
-      item.memo ? h('span', { class: 'card-memo' }, item.memo) : null,
-      rowAction('수정')),
+      h('span', { class: 'card-body' },
+        h('span', { class: 'card-title' }, item.type === 'medicine' ? badgeOf(item, data) : null, h('span', {}, name)),
+        condition ? h('span', {}, labeled('관련 병명', condition)) : null,
+        kind ? h('span', {}, labeled('종류', `${CATEGORY_LABEL[kind.category]} › ${kind.name}`)) : null,
+        extras.map((text) => h('span', {}, text)),
+        h('span', {}, labeled(DUE_LABEL[item.type], h('span', { class: 'keep' }, formatDate(item.dueDate, today)))),
+        done
+          ? [h('span', {}, labeled(doneDateLabel(item), formatDate(item.completedAt, today))),
+            item.type === 'payment' && !item.skipped ? h('span', { class: 'card-detail' }, detailText(item, data, today)) : null,
+            item.type === 'visit' ? h('span', {}, formatVisitCost(item)) : null]
+          : h('span', { class: 'card-detail' }, detailText(item, data, today)),
+        item.memo ? h('span', { class: 'card-memo' }, item.memo) : null,
+        rowAction('수정'))),
     done
       ? button(item.skipped ? '건너뜀 취소' : '완료 취소', () => actions.undoComplete(item.id), { 'aria-label': `${name} ${item.skipped ? '건너뜀' : '완료'} 취소` })
       : doneButton(item, name, actions));
