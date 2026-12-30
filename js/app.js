@@ -71,6 +71,7 @@ import { createAboutPage, createBackupPage, createReadPage, createThemePage, cre
 import { askMeasure, askMeasurePlace, askOwnRanges, askVisitClinic, showRanges } from './ui/measure-form.js';
 import { createMeasureCompare } from './ui/measure-compare.js';
 import { createMeasuresPage, measureText } from './ui/measures.js';
+import { createInstaller } from './ui/install.js';
 import { createFavoritesPage } from './ui/favorites.js';
 import { createFoldMemory } from './ui/fold.js';
 import { createFoldsPage } from './ui/fold-setting.js';
@@ -594,6 +595,12 @@ const actions = {
       else reportFailure(restored);
     });
   },
+  install: () => installer.start(installer.state().way),
+  closeInstall() {
+    const result = installer.close();
+    if (result.ok) afterChange('전체의 앱 정보에서 언제든 설치할 수 있습니다.');
+    else reportFailure(result);
+  },
   measures: () => navigate('measures'),
   /** 혈압이나 혈당을 적는다. entry가 있으면 고치거나 지운다. */
   async openMeasure(kind, entry = null) {
@@ -726,7 +733,17 @@ const actions = {
 
 let updates = null; // 새 버전 알림. 화면을 모두 만든 뒤에 시작한다.
 const foldMemory = createFoldMemory(store);
-const context = { load: store.load, loadFolds: store.loadFolds, foldMemory, loadLastBackup: store.loadLastBackup, loadBackupCycle: store.loadBackupCycle, getKeepState: keeper.state, getBackupFolder: () => backupFolder, getBackupLock, loadTheme: store.loadTheme, loadLetters: store.loadLetters, loadSunStyle: store.loadSunStyle, loadFavorites: store.loadFavorites, loadMeasurePlace: store.loadMeasurePlace, loadMeasureClinic: store.loadMeasureClinic, loadDirectVoice: store.loadDirectVoice, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
+// 설치할 수 있게 되면 현황판과 전체에서만 다시 그린다. 쓰던 화면은 건드리지 않는다.
+const refreshInstall = () => { if (current === views?.board || current === views?.settings) refresh(); };
+const installer = createInstaller({
+  loadInstall: store.loadInstall, saveInstall: store.saveInstall, onChange: refreshInstall,
+  onInstalled() {
+    refreshInstall();
+    showToast('설치했습니다. 이제 홈 화면의 하루챙김 아이콘으로만 여세요.', { keep: true });
+  },
+});
+
+const context = { getInstall: installer.state, load: store.load, loadFolds: store.loadFolds, foldMemory, loadLastBackup: store.loadLastBackup, loadBackupCycle: store.loadBackupCycle, getKeepState: keeper.state, getBackupFolder: () => backupFolder, getBackupLock, loadTheme: store.loadTheme, loadLetters: store.loadLetters, loadSunStyle: store.loadSunStyle, loadFavorites: store.loadFavorites, loadMeasurePlace: store.loadMeasurePlace, loadMeasureClinic: store.loadMeasureClinic, loadDirectVoice: store.loadDirectVoice, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
   theme: createThemePage(context), letters: createLettersPage(context), sun: createSunPage(context), measures: createMeasuresPage(context), favorites: createFavoritesPage(context), folds: createFoldsPage(context), voice: createVoicePage(context), reading: createReadPage(context), backup: createBackupPage(context), backupLock: createBackupLockPage(context), backupCycle: createBackupCyclePage(context), about: createAboutPage(context), version: createVersionPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
