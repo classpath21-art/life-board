@@ -27,7 +27,7 @@ export default async function check(open) {
   const openMedicine = async () => {
     await app.openAll();
     await button(/^약 관리/).click();
-    if (!await page.locator('details').isVisible()) await page.locator('main .fold-button').first().click();
+    if (!await page.locator('details').isVisible()) await page.locator('[aria-controls="fold-x"]').click();
     await page.locator('details summary').click();
   };
   const effects = button(new RegExp(`${name} 효능·효과 `));
@@ -82,8 +82,8 @@ export default async function check(open) {
   await page.locator('details summary').click();
   await effects.click();
   // 약 전체를 접어도 멈춘다.
-  await stopsAfter(() => page.locator('main .fold-button').first().click());
-  await page.locator('main .fold-button').first().click();
+  await stopsAfter(() => page.locator('[aria-controls="fold-x"]').click());
+  await page.locator('[aria-controls="fold-x"]').click();
   await effects.click();
   await stopsAfter(() => app.menu('현황판'));
 

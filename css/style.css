@@ -585,6 +585,16 @@ dialog .field textarea.short { min-height: 3rem; }
 .must-name { overflow-wrap: anywhere; }
 .must-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.625rem; }
 .must-notice .must-actions button { flex: 1 1 8rem; width: auto; margin-top: 0; }
+/* 병원에서 보여 주기. 남이 떨어져서 보므로 글자를 크게 한다. */
+.show-day { margin-bottom: 1rem; }
+.show-list > li { display: grid; justify-items: start; gap: 0.125rem; padding-block: 0.75rem; }
+.show-list > li + li { border-top: 1px solid var(--line); }
+.show-name { font-size: 1.5rem; line-height: 1.35; overflow-wrap: anywhere; }
+.show-how { font-size: 1.1875rem; overflow-wrap: anywhere; }
+.show-list button { margin-top: 0.375rem; }
+.kind-medicine .fold-body > .go-to { margin: 0 0 0.75rem; }
+.allergy-add { padding-block: 0.75rem; }
+.allergy-add button { width: 100%; }
 /* 그림이 글자 크기를 따라 커지므로 안의 숫자는 그림의 단위로 적는다. rem이면 두 번 커진다. */
 .sun text { fill: #17362b; font-size: 16px; font-weight: 700; text-anchor: middle; }
 .dose-row { padding-block: 0.75rem; border-bottom: 1px solid var(--line); }

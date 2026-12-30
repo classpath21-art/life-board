@@ -8,7 +8,7 @@ import { medicineCatalog, parseMedicineForm } from '../js/rules/medicines.js';
 
 const today = '2026-12-27';
 const medicine = (id, slots, schedule = { kind: 'daily' }) => ({
-  id, name: `가짜 약 ${id}`, condition: null, directions: null, manufacturer: null, effects: null, dosage: null, memo: '', slots, schedule, look: null, photo: null, ray: null, must: false,
+  id, name: `가짜 약 ${id}`, condition: null, directions: null, manufacturer: null, effects: null, dosage: null, memo: '', slots, schedule, look: null, photo: null, ray: null, must: false, prescribed: true,
 });
 const item = (medicineId, startDate, days, extra = {}) => ({ ...createItem({ type: 'medicine', medicineId, startDate, days }), ...extra });
 const dose = (medicineId, date, slot, status = 'taken', time = null) => ({ medicineId, date, slot, status, time });
@@ -22,12 +22,12 @@ const shape = (slots) => slots.map(({ slot, state, entries }) => [slot, state, e
 
 test('버전 5 데이터에 먹는 때와 복용 기록을 더하고 나머지는 그대로 둔다', () => {
   const { doseTimes, doses, ...rest } = make();
-  const version5 = { ...rest, schemaVersion: 5, medicines: rest.medicines.map(({ slots, schedule, look, photo, ray, must, ...entry }) => entry) };
+  const version5 = { ...rest, schemaVersion: 5, medicines: rest.medicines.map(({ slots, schedule, look, photo, ray, must, prescribed, ...entry }) => entry) };
   const before = structuredClone(version5);
   const data = upgradeData(version5);
   assert.deepEqual(version5, before);
   assert.equal(validateData(data), null);
-  assert.deepEqual(data, { ...rest, doseTimes, doses, medicines: rest.medicines.map((entry) => ({ ...entry, slots: [], schedule: { kind: 'daily' }, look: null, photo: null, ray: null, must: false })) });
+  assert.deepEqual(data, { ...rest, doseTimes, doses, medicines: rest.medicines.map((entry) => ({ ...entry, slots: [], schedule: { kind: 'daily' }, look: null, photo: null, ray: null, must: false, prescribed: true })) });
   assert.deepEqual(parseBackup(JSON.stringify(version5)).data, data);
 });
 
@@ -126,7 +126,7 @@ const nextOf = (data, date = today) => restingMedicines(data, date).map(({ next 
 
 test('버전 6 데이터의 약은 매일 먹는 약이 되고 기록은 남는다', () => {
   const data = make({ doses: [dose('a', today, 'morning')] });
-  const version6 = { ...data, schemaVersion: 6, medicines: data.medicines.map(({ schedule, look, photo, ray, must, ...entry }) => entry) };
+  const version6 = { ...data, schemaVersion: 6, medicines: data.medicines.map(({ schedule, look, photo, ray, must, prescribed, ...entry }) => entry) };
   assert.deepEqual(upgradeData(version6), data);
   assert.deepEqual(parseBackup(JSON.stringify(version6)).data, data);
   for (const schedule of [everyTwo(), everyTwo(today), { kind: 'weekdays', weekdays: [1, 3, 5] }]) assert.equal(validateData(only(schedule)), null);
@@ -222,7 +222,7 @@ test('저장하기 전에 다음 먹는 날을 미리 센다', () => {
 });
 
 test('꼭 챙길 약은 같은 때의 맨 앞에 두고, 오늘 복용에 나올 수 없으면 까닭을 알린다', () => {
-  const must = (id, slots, schedule) => ({ ...medicine(id, slots, schedule), must: true });
+  const must = (id, slots, schedule) => ({ ...medicine(id, slots, schedule), must: true, prescribed: true });
   const data = make({ medicines: [medicine('a', ['evening']), must('b', ['evening'])] , items: [item('a', '2026-12-01', 60), item('b', '2026-12-01', 60)] });
   assert.deepEqual(shape(todayDoses(data, today, '20:00')), [['evening', 'missing', 'ba']]);
 

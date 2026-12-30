@@ -43,6 +43,9 @@ export const formatPensionCycle = (cycle) => ({ 1: '매월', 12: '매년' }[cycl
 
 export const SLOT_LABEL = { morning: '아침', noon: '점심', evening: '저녁', bedtime: '자기 전' };
 
+/** 약 구분. 처방받은 약인지. */
+export const PRESCRIBED_LABEL = { true: '처방약', false: '영양제·그 밖의 약' };
+
 export const SHAPE_LABEL = { tablet: '둥근 알약', capsule: '캡슐', oval: '긴 알약', liquid: '물약', drops: '안약' };
 export const COLOR_LABEL = { white: '하양', yellow: '노랑', orange: '주황', red: '빨강', pink: '분홍', green: '초록', blue: '파랑', brown: '갈색' };
 

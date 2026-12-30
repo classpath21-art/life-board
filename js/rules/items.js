@@ -3,9 +3,9 @@
 import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 
-const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses'];
+const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
 const TYPE_KEYS = {
   payment: ['payeeId', 'amount', 'repeat', 'skipped'],
@@ -22,7 +22,8 @@ const REPEAT_KEYS = {
 const CLINIC_KEYS = ['id', 'name', 'phone', 'address', 'memo', 'sensitive'];
 // 비어 있으면 null인 약의 글자 항목: 병명, 복용 방법, 제조사, 효능·효과, 용법·용량.
 const MEDICINE_TEXTS = ['condition', 'directions', 'manufacturer', 'effects', 'dosage'];
-const MEDICINE_KEYS = ['id', 'name', ...MEDICINE_TEXTS, 'memo', 'slots', 'schedule', 'look', 'photo', 'ray', 'must'];
+const MEDICINE_KEYS = ['id', 'name', ...MEDICINE_TEXTS, 'memo', 'slots', 'schedule', 'look', 'photo', 'ray', 'must', 'prescribed'];
+const ALLERGY_KEYS = ['id', 'name', 'symptom'];
 
 const PAYEE_KEYS = ['id', 'name', 'kindId', 'organization', 'method', 'varies', 'endDate', 'memo', 'sensitive'];
 const PAY_KIND_KEYS = ['id', 'category', 'name'];
@@ -69,7 +70,7 @@ const DOSE_KEYS = ['medicineId', 'date', 'slot', 'status', 'time'];
 
 export function emptyData() {
   return {
-    schemaVersion: SCHEMA_VERSION, clinics: [], medicines: [], payees: [], payKinds: defaultPayKinds(), pensions: [], deposits: [], items: [],
+    schemaVersion: SCHEMA_VERSION, clinics: [], medicines: [], allergies: [], payees: [], payKinds: defaultPayKinds(), pensions: [], deposits: [], items: [],
     doseTimes: { ...DOSE_TIMES }, doses: [],
   };
 }
@@ -223,6 +224,12 @@ function upgradeTo16(data) {
   return { ...data, schemaVersion: 16, medicines: data.medicines.map((medicine) => (isObject(medicine) ? { ray: null, must: false, ...medicine } : medicine)) };
 }
 
+// 16 → 17: 약에 처방약인지(prescribed)를, 데이터에 알레르기와 부작용(allergies)을 더한다. 이미 있는 약은 모두 처방약으로 둔다.
+function upgradeTo17(data) {
+  if (!Array.isArray(data.medicines)) return data;
+  return { allergies: [], ...data, schemaVersion: 17, medicines: data.medicines.map((medicine) => (isObject(medicine) ? { prescribed: true, ...medicine } : medicine)) };
+}
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -242,6 +249,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 13) upgraded = upgradeTo14(upgraded);
   if (upgraded.schemaVersion === 14) upgraded = upgradeTo15(upgraded);
   if (upgraded.schemaVersion === 15) upgraded = upgradeTo16(upgraded);
+  if (upgraded.schemaVersion === 16) upgraded = upgradeTo17(upgraded);
   return upgraded;
 }
 
@@ -404,6 +412,14 @@ function validateMedicine(medicine) {
   if (medicine.photo !== null && !isPhoto(medicine.photo)) return '약 사진이 올바르지 않습니다.';
   if (medicine.ray !== null && !MEDICINE_COLORS.includes(medicine.ray)) return '약의 햇살 색이 올바르지 않습니다.';
   if (typeof medicine.must !== 'boolean') return '꼭 챙길 약인지가 올바르지 않습니다.';
+  if (typeof medicine.prescribed !== 'boolean') return '약 구분이 올바르지 않습니다.';
+  return null;
+}
+
+function validateAllergy(allergy) {
+  if (!isObject(allergy) || !hasExactKeys(allergy, ALLERGY_KEYS)) return '알레르기·부작용의 항목이 빠졌거나 더 있습니다.';
+  if (!isNonEmptyText(allergy.id) || !isNonEmptyText(allergy.name)) return '알레르기·부작용의 이름이나 id가 올바르지 않습니다.';
+  if (allergy.symptom !== null && !isNonEmptyText(allergy.symptom)) return '알레르기·부작용의 증상이 올바르지 않습니다.';
   return null;
 }
 
@@ -508,6 +524,7 @@ export function validateData(data) {
   const pensionIds = new Set();
   const problem = validateList(data.clinics, validateClinic, '병원', clinicIds)
     ?? validateList(data.medicines, validateMedicine, '약', medicineIds)
+    ?? validateList(data.allergies, validateAllergy, '알레르기·부작용', new Set())
     ?? validateList(data.payKinds, validatePayKind, '납부 종류', payKindIds)
     ?? validateList(data.payees, validatePayee, '납부 대상', payeeIds)
     ?? validateList(data.pensions, validatePension, '연금', pensionIds)

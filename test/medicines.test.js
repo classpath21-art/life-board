@@ -5,7 +5,7 @@ import { MAX_PHOTOS_LENGTH, MAX_PHOTO_LENGTH, createItem, emptyData, upgradeData
 import { medicineCatalog, parseMedicineForm, pasteLines } from '../js/rules/medicines.js';
 import { itemTitle } from '../js/rules/names.js';
 
-const values = (extra = {}) => ({ name: '가짜 약', condition: '', directions: '', manufacturer: '', effects: '', dosage: '', memo: '', slots: [], schedule: { kind: 'daily' }, look: null, photo: null, ray: null, must: false, ...extra });
+const values = (extra = {}) => ({ name: '가짜 약', condition: '', directions: '', manufacturer: '', effects: '', dosage: '', memo: '', slots: [], schedule: { kind: 'daily' }, look: null, photo: null, ray: null, must: false, prescribed: true, ...extra });
 const fields = (extra) => parseMedicineForm(values(extra)).fields;
 
 // 버전 3 형식 그대로의 데이터. 고치지 않는다.
@@ -30,7 +30,7 @@ test('버전 3 데이터에서 약 목록을 만들고 나머지는 그대로 �
   const data = upgradeData(before);
   assert.deepEqual(before, version3());
   assert.equal(validateData(data), null);
-  const entry = { condition: null, directions: null, manufacturer: null, effects: null, dosage: null, memo: '', slots: [], schedule: { kind: 'daily' }, look: null, photo: null, ray: null, must: false };
+  const entry = { condition: null, directions: null, manufacturer: null, effects: null, dosage: null, memo: '', slots: [], schedule: { kind: 'daily' }, look: null, photo: null, ray: null, must: false, prescribed: true };
   assert.deepEqual(data.medicines, [{ id: 'medicine-1', name: '가짜 약 가', ...entry }, { id: 'medicine-2', name: '가짜 약 나', ...entry }]);
   assert.deepEqual(data.clinics, before.clinics);
   const ids = ['medicine-1', 'medicine-2', 'medicine-1'];
@@ -53,7 +53,7 @@ test('버전 4 약의 설명을 효능·효과로 옮기고 나머지는 그대�
   const data = upgradeData(before);
   assert.deepEqual(before, version4());
   assert.equal(validateData(data), null);
-  const added = { directions: null, manufacturer: null, dosage: null, slots: [], schedule: { kind: 'daily' }, look: null, photo: null, ray: null, must: false };
+  const added = { directions: null, manufacturer: null, dosage: null, slots: [], schedule: { kind: 'daily' }, look: null, photo: null, ray: null, must: false, prescribed: true };
   assert.deepEqual(data.medicines, [
     { id: 'a', name: '가짜 약', condition: '가짜 병명', effects: '설명\n둘째 줄', memo: '메모', ...added },
     { id: 'b', name: '다른 약', condition: null, effects: null, memo: '', ...added },
@@ -87,7 +87,7 @@ test('버전 7 약은 모양을 고르지 않은 것으로 읽고, 고른 모양
   const data = upgradeData(before);
   assert.deepEqual(before, version7());
   assert.equal(validateData(data), null);
-  assert.deepEqual(data, { ...before, schemaVersion: 16, medicines: [{ ...before.medicines[0], look: null, photo: null, ray: null, must: false }] });
+  assert.deepEqual(data, { ...before, schemaVersion: 17, medicines: [{ ...before.medicines[0], look: null, photo: null, ray: null, must: false, prescribed: true }] });
   assert.deepEqual(parseBackup(JSON.stringify(before)).data, data);
 
   const look = { shape: 'capsule', color: 'yellow' };
@@ -106,7 +106,7 @@ test('버전 8 약은 사진이 없는 것으로 읽고, 넣은 사진은 백업
   const data = upgradeData(before);
   assert.deepEqual(before, version8());
   assert.equal(validateData(data), null);
-  assert.deepEqual(data, { ...before, schemaVersion: 16, medicines: [{ ...before.medicines[0], photo: null }] });
+  assert.deepEqual(data, { ...before, schemaVersion: 17, medicines: [{ ...before.medicines[0], photo: null }] });
 
   const added = medicineCatalog.add(emptyData(), fields({ photo: '/9j/AAAA' }), 'x').data;
   assert.equal(added.medicines[0].photo, '/9j/AAAA');
@@ -123,7 +123,7 @@ test('사진이 모두 합쳐 너무 크면 저장하지 않는다', () => {
 
 test('약 입력을 검사한다', () => {
   assert.deepEqual(fields({ name: ' 가짜 약 ', condition: ' 가짜 병명 ', directions: ' 1일 1회 ', manufacturer: ' 가짜 제약 ', effects: ' ', dosage: '가\n나 ' }),
-    { name: '가짜 약', condition: '가짜 병명', directions: '1일 1회', manufacturer: '가짜 제약', effects: null, dosage: '가\n나', memo: '', slots: [], schedule: { kind: 'daily' }, look: null, photo: null, ray: null, must: false });
+    { name: '가짜 약', condition: '가짜 병명', directions: '1일 1회', manufacturer: '가짜 제약', effects: null, dosage: '가\n나', memo: '', slots: [], schedule: { kind: 'daily' }, look: null, photo: null, ray: null, must: false, prescribed: true });
   assert.deepEqual(Object.keys(parseMedicineForm(values({ name: ' ' })).errors), ['name']);
 });
 

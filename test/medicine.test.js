@@ -9,7 +9,7 @@ import { filterItems, recentItems } from '../js/rules/lists.js';
 import { BACKUP_KEY, DATA_KEY, createStore } from '../js/storage/store.js';
 
 const payee = { id: 'p', name: '가짜 납부', kindId: null, organization: null, method: null, varies: false, endDate: null, memo: '', sensitive: false };
-const doseDefaults = { doseTimes: { morning: '08:00', noon: '12:30', evening: '19:00', bedtime: '22:00' }, doses: [], payees: [payee], payKinds: [], pensions: [], deposits: [] };
+const doseDefaults = { doseTimes: { morning: '08:00', noon: '12:30', evening: '19:00', bedtime: '22:00' }, doses: [], allergies: [], payees: [payee], payKinds: [], pensions: [], deposits: [] };
 
 const values = (extra) => ({
   type: 'medicine', title: '가짜 약', startDate: '2026-11-14', clinicId: '', sensitive: false, memo: '',
@@ -48,7 +48,7 @@ test('기간을 일수나 개월로 입력한다', () => {
 test('개월로 넣은 약의 시작일을 고치면 실제 일수를 다시 센다', () => {
   const item = buildItem(parseForm(values({ periodUnit: 'months', periodMonths: '1' })).fields);
   const { fields } = parseForm(values({ periodUnit: 'months', periodMonths: '1', startDate: '2027-02-01' }));
-  const [changed] = updateItem({ schemaVersion: 16, ...doseDefaults, medicines: [], clinics: [], items: [item] }, item.id, fields).data.items;
+  const [changed] = updateItem({ schemaVersion: 17, ...doseDefaults, medicines: [], clinics: [], items: [item] }, item.id, fields).data.items;
   assert.deepEqual([item.days, changed.days, changed.dueDate], [30, 28, '2027-02-28']);
 });
 
@@ -62,7 +62,7 @@ test('개월, 일수, 병원이 맞지 않으면 형식 오류다', () => {
 
 test('예전 형식의 저장본과 백업 파일을 내용 그대로 바꿔 읽는다', () => {
   const [medicine, payment] = version1().items;
-  const expected = { schemaVersion: 16, ...doseDefaults, payees: [{ ...payee, id: 'payee-1' }], payKinds: emptyData().payKinds, medicines: [{ id: 'medicine-1', name: '가짜 약', condition: null, directions: null, manufacturer: null, effects: null, dosage: null, memo: '', slots: [], schedule: { kind: 'daily' }, look: null, photo: null, ray: null, must: false }], clinics: [], items: [{ ...medicine, title: '', months: null, clinicId: null, medicineId: 'medicine-1' }, { ...payment, title: '', payeeId: 'payee-1', skipped: false }] };
+  const expected = { schemaVersion: 17, ...doseDefaults, payees: [{ ...payee, id: 'payee-1' }], payKinds: emptyData().payKinds, medicines: [{ id: 'medicine-1', name: '가짜 약', condition: null, directions: null, manufacturer: null, effects: null, dosage: null, memo: '', slots: [], schedule: { kind: 'daily' }, look: null, photo: null, ray: null, must: false, prescribed: true }], clinics: [], items: [{ ...medicine, title: '', months: null, clinicId: null, medicineId: 'medicine-1' }, { ...payment, title: '', payeeId: 'payee-1', skipped: false }] };
   const raw = JSON.stringify(version1());
   const values_ = new Map([[DATA_KEY, raw]]);
   const store = createStore({

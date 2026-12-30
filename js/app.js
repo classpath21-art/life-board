@@ -8,6 +8,7 @@ import { completeItem, isLastPayment, redoComplete, undoComplete } from './rules
 import { addDays, classifyDueDate, timeLocal, todayLocal } from './rules/dates.js';
 import { dueSlots, hiddenIn, recordDoses, restoreDoses, unplannedMedicines } from './rules/doses.js';
 import { withRemember } from './rules/folds.js';
+import { allergyCatalog } from './rules/hospital.js';
 import { emptyData } from './rules/items.js';
 import { medicineCatalog } from './rules/medicines.js';
 import { payKindCatalog, payeeCatalog } from './rules/payees.js';
@@ -22,6 +23,7 @@ import { createFolderStore, createKeeper, createStore } from './storage/store.js
 import { pickFolder, saveToFolder } from './ui/backup-folder.js';
 import { isBackupPassword, lockText, makeBackupKey, unlockText } from './ui/backup-lock.js';
 import { askFilePassword, askNewPassword, createBackupLockPage } from './ui/backup-lock-setting.js';
+import { createAllergyForm } from './ui/allergies.js';
 import { createBoard } from './ui/board.js';
 import { createCalories } from './ui/calories.js';
 import { createCatalogScreen } from './ui/catalog.js';
@@ -41,6 +43,7 @@ import { askMedicineDone, askVisitDone } from './ui/finish.js';
 import { createFlow } from './ui/flow.js';
 import { createForm } from './ui/form.js';
 import { SLOT_LABEL, formatDate, formatFullDate } from './ui/format.js';
+import { createHospitalPage } from './ui/hospital.js';
 import { icon } from './ui/icon.js';
 import { createList } from './ui/list.js';
 import { createLock } from './ui/lock.js';
@@ -547,6 +550,10 @@ const actions = {
   addPayKind: () => navigate('payKind'),
   editPayKind: (id) => navigate('payKind', id),
   showPhoto,
+  /** 병원에서 보여 주기. 연 화면으로 돌아간다. */
+  hospital: () => navigate('hospital', current === views.board ? 'board' : null),
+  addAllergy: () => navigate('allergy'),
+  editAllergy: (id) => navigate('allergy', id),
   editMedicine: (id) => navigate('medicine', id),
   restoreBackup() {
     const result = store.restoreBackup();
@@ -744,7 +751,7 @@ function createEditForm(id) {
 }
 
 // 병원, 약, 납부 대상, 납부 종류, 연금의 추가·수정 화면. list는 저장 데이터의 목록 이름, view는 돌아갈 화면이다.
-function createEntryEditor({ list, view = list, label, catalog, createEntry, onSaved = null }, id) {
+function createEntryEditor({ list, view = list, label, backName, catalog, createEntry, onSaved = null }, id) {
   const loaded = store.load();
   const previous = id && loaded.ok ? findEntry(loaded.data[list], id) : null;
   if (id && !previous) return null;
@@ -752,6 +759,7 @@ function createEntryEditor({ list, view = list, label, catalog, createEntry, onS
   const leaveSaved = () => leaveEditing(leave);
   return createCatalogScreen(list, label, createEntry, {
     previous,
+    backName,
     onCancel: leave,
     onSave(fields) {
       const result = change((data) => (previous ? catalog.update(data, id, fields) : catalog.add(data, fields)));
@@ -799,6 +807,7 @@ async function askToPlan(id, previous) {
 const EDITORS = {
   clinic: { list: 'clinics', label: '병원', catalog: clinicCatalog, createEntry: createClinicForm },
   medicine: { list: 'medicines', label: '약', catalog: medicineCatalog, createEntry: (options) => createMedicineForm({ ...options, data: loadData(), allowReading: actions.allowReading }), onSaved: askToPlan },
+  allergy: { list: 'allergies', view: 'medicines', label: '알레르기·부작용', backName: '약 관리', catalog: allergyCatalog, createEntry: createAllergyForm },
   payee: { list: 'payees', label: '납부 대상', catalog: payeeCatalog, createEntry: (options) => createPayeeForm({ ...options, loadData, onAddKind }) },
   payKind: { list: 'payKinds', label: '납부 종류', catalog: payKindCatalog, createEntry: createPayKindForm },
   pension: { list: 'pensions', view: 'pensionList', label: '연금', catalog: pensionCatalog, createEntry: (options) => createPensionForm({ ...options, loadData }) },
@@ -869,7 +878,7 @@ const ADD_BUTTON = {
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
   theme: 'settings', letters: 'settings', sun: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', backupLock: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
-  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments',
+  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', allergy: 'settings', hospital: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };
 
@@ -887,6 +896,7 @@ function show(name, id) {
   if (name === 'payCategory') view = createPayCategory(context, id);
   if (name === 'payTrend') view = createPayTrend(context, id);
   if (name === 'doses') view = createDoseHistory(context, id === 'board');
+  if (name === 'hospital') view = createHospitalPage(context, id === 'board');
   if (name === 'doseTimes') view = createDoseTimesEditor();
   if (EDITORS[name]) view = createEntryEditor(EDITORS[name], id);
   if (!view) {
@@ -900,7 +910,7 @@ function show(name, id) {
   editing = name === 'edit' || name === 'doseTimes' || EDITORS[name] ? { element: view.element, start: formState(view.element) } : null;
   shownState = { name, id };
   for (const element of navButtons) {
-    const shown = { add: addFrom, edit: editFrom, doses: id ?? 'doses' }[name] ?? name;
+    const shown = { add: addFrom, edit: editFrom, doses: id ?? 'doses', hospital: id ?? 'hospital' }[name] ?? name;
     const active = element.dataset.view === (PARENT_VIEW[shown] ?? shown);
     if (active) element.setAttribute('aria-current', 'page');
     else element.removeAttribute('aria-current');
