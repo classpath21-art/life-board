@@ -5,6 +5,7 @@ import { isValidDate } from '../rules/dates.js';
 import { SCHEMA_VERSION, emptyData, upgradeData, validateData } from '../rules/items.js';
 import { DEFAULT_FOLDS, foldsProblem } from '../rules/folds.js';
 import { DEFAULT_LETTERS, lettersProblem } from '../rules/letters.js';
+import { BACKUP_CYCLES, DEFAULT_BACKUP_CYCLE } from '../rules/backup.js';
 import { SUN_STYLES } from '../rules/rays.js';
 import { isLock } from '../rules/lock.js';
 import { DEFAULT_THEME, themeProblem } from '../rules/theme.js';
@@ -16,6 +17,8 @@ export const THEME_KEY = 'lifeboard:theme';
 export const LETTERS_KEY = 'lifeboard:letters';
 export const FOLDS_KEY = 'lifeboard:folds';
 export const SUN_KEY = 'lifeboard:sun';
+export const BACKUP_CYCLE_KEY = 'lifeboard:backup-cycle';
+export const REMINDED_KEY = 'lifeboard:backup-reminded';
 export const DIRECT_VOICE_KEY = 'lifeboard:direct-voice';
 export const READ_ALOUD_KEY = 'lifeboard:read-aloud';
 export const LOCK_KEY = 'lifeboard:lock';
@@ -141,7 +144,7 @@ export function createStore(backend = browserBackend) {
   function clearAll() {
     try {
       // 중간에 실패해도 지금 저장본이 남도록 뒤에 지운다. 내용이 남은 채로 잠금만 풀리지 않게 잠금은 맨 끝이다.
-      for (const key of [DIRECT_VOICE_KEY, READ_ALOUD_KEY, LAST_BACKUP_KEY, BACKUP_KEY, DATA_KEY, BACKUP_LOCK_KEY, LOCK_KEY]) backend.removeItem(key);
+      for (const key of [DIRECT_VOICE_KEY, READ_ALOUD_KEY, LAST_BACKUP_KEY, REMINDED_KEY, BACKUP_KEY, DATA_KEY, BACKUP_LOCK_KEY, LOCK_KEY]) backend.removeItem(key);
       return { ok: true };
     } catch {
       return failure('write-failed', '데이터를 모두 지우지 못했습니다. 다시 시도해 주세요.');
@@ -240,6 +243,43 @@ export function createStore(backend = browserBackend) {
     }
   }
 
+  /** 백업 안내 주기의 일수. 없거나 잘못되었으면 2주이다. */
+  function loadBackupCycle() {
+    try {
+      const days = Number(backend.getItem(BACKUP_CYCLE_KEY));
+      return BACKUP_CYCLES.includes(days) ? days : DEFAULT_BACKUP_CYCLE;
+    } catch {
+      return DEFAULT_BACKUP_CYCLE;
+    }
+  }
+
+  function saveBackupCycle(days) {
+    if (!BACKUP_CYCLES.includes(days)) return failure('invalid', '백업 안내 주기가 올바르지 않습니다.');
+    try {
+      backend.setItem(BACKUP_CYCLE_KEY, String(days));
+      return { ok: true };
+    } catch {
+      return failure('write-failed', '백업 안내 주기를 저장하지 못했습니다.');
+    }
+  }
+
+  /** 기록한 뒤의 알림에 백업을 마지막으로 권한 날. 저장하지 못해도 하루에 한 번보다 더 나올 뿐이다. */
+  function loadReminded() {
+    try {
+      return backend.getItem(REMINDED_KEY);
+    } catch {
+      return null;
+    }
+  }
+
+  function saveReminded(date) {
+    try {
+      backend.setItem(REMINDED_KEY, date);
+    } catch {
+      // 다음에 기록할 때 다시 권한다.
+    }
+  }
+
   function saveSunStyle(style) {
     if (!SUN_STYLES.includes(style)) return failure('invalid', '해 그림의 모양이 올바르지 않습니다.');
     try {
@@ -329,7 +369,7 @@ export function createStore(backend = browserBackend) {
     }
   }
 
-  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadLetters, saveLetters, loadFolds, saveFolds, loadSunStyle, saveSunStyle, loadDirectVoice, saveDirectVoice, loadReadAloud, saveReadAloud, loadLock, saveLock, loadBackupLock, saveBackupLock };
+  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadLetters, saveLetters, loadFolds, saveFolds, loadSunStyle, saveSunStyle, loadBackupCycle, saveBackupCycle, loadReminded, saveReminded, loadDirectVoice, saveDirectVoice, loadReadAloud, saveReadAloud, loadLock, saveLock, loadBackupLock, saveBackupLock };
 }
 
 /**

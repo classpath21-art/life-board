@@ -506,6 +506,10 @@ input[type="radio"], input[type="checkbox"] { flex: none; width: 1.375rem; heigh
 .toast.error { outline: 3px solid var(--danger); }
 .toast-actions { display: flex; gap: 0.5rem; }
 .toast button { border-color: currentcolor; background: none; }
+.toast-more { display: flex; flex: 1 0 100%; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.25rem; padding-top: 0.625rem; border-top: 1px solid var(--muted); }
+.toast-more p { flex: 1 1 0; }
+/* 알림의 바탕은 화면과 밝기가 반대이다. */
+.toast .toast-more button { border-color: transparent; background: light-dark(#8fd3b8, #1d5c48); color: light-dark(#0d2a20, #ffffff); white-space: nowrap; }
 
 dialog {
   width: min(28rem, calc(100vw - 2rem));

@@ -5,7 +5,9 @@ import { SCHEMA_VERSION, upgradeData, validateData, validateItem } from './items
 
 // localStorage에 들어가는 양보다 넉넉하다. 이보다 크면 이 앱의 백업이 아니다.
 export const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
-export const BACKUP_REMIND_DAYS = 14;
+/** 백업한 지 며칠이 지나면 안내할지. 고르지 않았으면 2주이다. */
+export const BACKUP_CYCLES = [7, 14, 30];
+export const DEFAULT_BACKUP_CYCLE = 14;
 export const LOCKED_FORMAT = 'life-board-locked';
 export const MIN_PASSWORD = 10; // 파일을 가진 사람은 몇 번이고 맞혀 볼 수 있어 앱 잠금보다 길게 한다.
 
@@ -100,8 +102,8 @@ export function parseBackup(text) {
   return problem ? invalid(problem) : { ok: true, data };
 }
 
-/** 일정이나 연금이 있는데 백업한 적이 없거나 마지막 백업이 14일을 넘었으면 true. */
-export function needsBackup(entries, lastBackup, today) {
+/** 일정이나 연금이 있는데 백업한 적이 없거나 마지막 백업이 안내 주기(일)를 넘었으면 true. */
+export function needsBackup(entries, lastBackup, today, cycle = DEFAULT_BACKUP_CYCLE) {
   if (entries.length === 0) return false;
-  return lastBackup === null || daysBetween(lastBackup, today) > BACKUP_REMIND_DAYS;
+  return lastBackup === null || daysBetween(lastBackup, today) > cycle;
 }

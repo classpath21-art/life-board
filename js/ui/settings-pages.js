@@ -2,6 +2,7 @@
 
 import { canPickFolder } from './backup-folder.js';
 import { backupLockLabel } from './backup-lock-setting.js';
+import { backupCycleLabel } from './backup-remind.js';
 import { h } from './dom.js';
 import { formatFullDate } from './format.js';
 import { appIcon, backTo, pageHead } from './heading.js';
@@ -50,11 +51,12 @@ export function createReadPage({ loadReadAloud, actions }) {
   };
 }
 
-export function createBackupPage({ load, loadLastBackup, getBackupFolder, getBackupLock, actions }) {
+export function createBackupPage({ load, loadLastBackup, loadBackupCycle, getBackupFolder, getBackupLock, actions }) {
   const status = h('div');
   const lastBackup = h('span');
   const folderNote = h('span');
   const lockNote = h('span');
+  const cycleNote = h('span');
   const exportButton = row('save', 'medicine', '백업 파일 저장', lastBackup, actions.exportFile);
   const fileError = h('p', { class: 'field-error', role: 'alert', hidden: true });
   const picker = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-label': '백업 파일 고르기' });
@@ -81,6 +83,7 @@ export function createBackupPage({ load, loadLastBackup, getBackupFolder, getBac
     const folder = getBackupFolder();
     folderNote.textContent = folder ? `${folder.name} 폴더에 저장합니다` : '정하지 않음 (다운로드 폴더에 저장)';
     lockNote.textContent = backupLockLabel(getBackupLock());
+    cycleNote.textContent = backupCycleLabel(loadBackupCycle());
     exportButton.disabled = !result.ok;
   }
 
@@ -93,6 +96,7 @@ export function createBackupPage({ load, loadLastBackup, getBackupFolder, getBac
         // 폴더를 고를 수 없는 브라우저에서는 보이지 않는다.
         canPickFolder() ? row('folder', 'morning', '백업 폴더', folderNote, actions.chooseBackupFolder) : null,
         row('lock', 'bedtime', '백업 파일 잠금', lockNote, actions.backupLock),
+        row('calendar', 'noon', '백업 안내 주기', cycleNote, actions.backupCycle),
         picker,
         fileError),
       h('div', { class: 'backup-tips' },

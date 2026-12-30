@@ -1,10 +1,11 @@
 // 현황판 화면. 확인할 일은 맨 위에 항상 펼치고, 나머지는 종류별로 접어 둔다. 맨 아래에 지출과 연금 현황을 둔다.
 
-import { BACKUP_REMIND_DAYS, needsBackup } from '../rules/backup.js';
+import { needsBackup } from '../rules/backup.js';
 import { classifyDueDate, remainingPaymentTotal, todayLocal } from '../rules/dates.js';
 import { currentMedicines } from '../rules/hospital.js';
 import { groupBoard, isThisMonth, itemStatus } from '../rules/lists.js';
 import { boardDeposits } from '../rules/pensions.js';
+import { backupAgeText } from './backup-remind.js';
 import { boardCard } from './card.js';
 import { depositCard } from './deposit.js';
 import { button, h } from './dom.js';
@@ -41,7 +42,7 @@ function createWelcome(actions) {
       row('restore', 'visit', '백업 파일에서 가져오기', '다른 휴대폰에서 쓰던 내용이 있을 때', actions.backup)));
 }
 
-export function createBoard({ load, loadLastBackup, loadSunStyle, foldMemory, actions }) {
+export function createBoard({ load, loadLastBackup, loadBackupCycle, loadSunStyle, foldMemory, actions }) {
   const element = h('div', { class: 'board' });
   const { fold: createFold } = foldMemory.state('board');
   const todayDoses = createTodayDoses({ loadSunStyle, actions });
@@ -133,12 +134,12 @@ export function createBoard({ load, loadLastBackup, loadSunStyle, foldMemory, ac
     }
 
     const lastBackup = loadLastBackup();
-    const reminder = needsBackup([...items, ...pensions], lastBackup, today)
+    const reminder = needsBackup([...items, ...pensions], lastBackup, today, loadBackupCycle())
       ? h('section', { class: 'reminder', 'aria-label': '백업 안내' },
         h('p', {}, icon('save'), h('span', {}, lastBackup === null
-          ? '아직 백업한 적이 없습니다. 브라우저 데이터를 지우면 일정도 사라집니다.'
-          : `백업한 지 ${BACKUP_REMIND_DAYS}일이 넘었습니다. 마지막 백업: ${formatFullDate(lastBackup)}`)),
-        button('백업하기', actions.backup))
+          ? `${backupAgeText(null, today)} 브라우저 데이터를 지우면 일정도 사라집니다.`
+          : `${backupAgeText(lastBackup, today)} 마지막 백업: ${formatFullDate(lastBackup)}`)),
+        button('지금 백업', actions.exportFile))
       : null;
 
     // 지난 일정과 오늘 일정은 가장 위에 항상 펼쳐 둔다.
