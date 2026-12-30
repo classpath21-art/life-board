@@ -61,6 +61,12 @@ function describe(data, claim) {
   return { claim, entries, total: entriesTotal(entries), missing: claim.visits.length - entries.length };
 }
 
+/** 그 해에 받은 보험금의 합계. 금액을 적은 것이 없으면 null이다. */
+export function receivedIn(data, year) {
+  const amounts = data.claims.filter(({ receivedDate, amount }) => receivedDate?.startsWith(year) && amount !== null).map(({ amount }) => amount);
+  return amounts.length > 0 ? amounts.reduce((sum, amount) => sum + amount, 0) : null;
+}
+
 /**
  * 화면에 보일 묶음. waiting은 입금을 기다리는 청구, done은 입금된 청구, dropped는 목록에서 뺀 방문이다.
  * received는 올해 받은 보험금의 합계이고, 올해 받은 것 가운데 금액을 적은 것이 없으면 null이다.
@@ -70,14 +76,13 @@ export function claimGroups(data, today) {
   const sent = claims.filter(({ claim }) => claim.claimedDate !== null);
   const by = (key) => (a, b) => later(key)(a.claim, b.claim);
   const done = sent.filter(({ claim }) => claim.receivedDate !== null).sort(by('receivedDate'));
-  const amounts = done.filter(({ claim }) => claim.receivedDate.startsWith(today.slice(0, 4)) && claim.amount !== null).map(({ claim }) => claim.amount);
   return {
     todo: unclaimedVisits(data, today),
     waiting: sent.filter(({ claim }) => claim.receivedDate === null).sort(by('claimedDate')),
     done,
     dropped: claims.filter(({ claim, entries }) => claim.claimedDate === null && entries.length > 0).map(({ claim, entries }) => ({ claim, ...entries[0] }))
       .sort((a, b) => newest(a.visit, b.visit)),
-    received: amounts.length > 0 ? amounts.reduce((sum, amount) => sum + amount, 0) : null,
+    received: receivedIn(data, today.slice(0, 4)),
   };
 }
 

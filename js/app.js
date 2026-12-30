@@ -11,6 +11,7 @@ import { withRemember } from './rules/folds.js';
 import { allergyCatalog } from './rules/hospital.js';
 import { emptyData } from './rules/items.js';
 import { medicineCatalog } from './rules/medicines.js';
+import { medicalCsv, medicalYear } from './rules/medical.js';
 import { addClaim, dropVisits, entriesTotal, removeClaim, restoreClaims, setReceipt } from './rules/claims.js';
 import { addMeasures, hasVisitMeasures, removeMeasure, restoreMeasure, setRanges, updateMeasure, visitedClinics } from './rules/measures.js';
 import { addQuestion, removeQuestion, restoreQuestion, setAsked } from './rules/questions.js';
@@ -35,7 +36,7 @@ import { createClinicForm } from './ui/clinic-form.js';
 import { createClinicList } from './ui/clinics.js';
 import { askDeposit, askPension } from './ui/deposit.js';
 import {
-  askBackupFolder, askExisting, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisited, confirmBackup, confirmBackupUnlock, confirmClear, confirmDelete, confirmDeleteMeasure, confirmPlan, confirmSkipMust,
+  askBackupFolder, askExisting, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisited, confirmBackup, confirmTable, confirmBackupUnlock, confirmClear, confirmDelete, confirmDeleteMeasure, confirmPlan, confirmSkipMust,
   confirmDeleteEntry, confirmDirectVoice, confirmLeave, confirmNewDraft, confirmReadAloud, confirmRestore, showPhoto,
 } from './ui/dialogs.js';
 import { createDoseTimesScreen } from './ui/dose-times.js';
@@ -72,6 +73,7 @@ import { createStoryPage } from './ui/story.js';
 import { createAboutPage, createBackupPage, createReadPage, createThemePage, createLettersPage, createVoicePage } from './ui/settings-pages.js';
 import { askMeasure, askMeasurePlace, askOwnRanges, askVisitClinic, showRanges } from './ui/measure-form.js';
 import { createMeasureCompare } from './ui/measure-compare.js';
+import { createMedicalYear } from './ui/medical-year.js';
 import { createMeasuresPage, measureText } from './ui/measures.js';
 import { createInstaller } from './ui/install.js';
 import { createFavoritesPage } from './ui/favorites.js';
@@ -505,7 +507,7 @@ const actions = {
   doseTimes: () => navigate('doseTimes'),
   undoComplete: cancelCompletion,
   edit(id) {
-    editFrom = ['flow', 'payments'].find((name) => current === views[name]) ?? 'list';
+    editFrom = shownName === 'medicalYear' ? shownName : ['flow', 'payments'].find((name) => current === views[name]) ?? 'list';
     navigate('edit', id);
   },
   // 목록과 흐름은 같은 메뉴라 뒤로 가기에 쌓지 않는다.
@@ -573,6 +575,19 @@ const actions = {
   notify: (message) => afterChange(message),
   payCategory: (period, category) => navigate('payCategory', { period, category }),
   claims: () => navigate('claims'),
+  medicalYear: (year) => navigate('medicalYear', year),
+  /** 보는 해를 바꾸면 돌아올 때도 그 해가 나오게 한다. */
+  keepMedicalYear(year) {
+    shownState = { name: 'medicalYear', id: year };
+    history.replaceState(shownState, '');
+  },
+  async saveMedicalYear(year) {
+    const fileName = `하루챙김-의료비-${year}.csv`;
+    if (!await confirmTable(fileName)) return;
+    const data = loadData();
+    downloadText(fileName, medicalCsv(data, medicalYear(data, year)), 'text/csv');
+    showToast('표 파일을 다운로드 폴더에 내려받습니다.');
+  },
   /** entries는 청구할 것에서 고른 것이다. 창에서 진료비나 약값만 고르면 나머지는 청구할 것에 남는다. */
   async claimVisits(entries) {
     if (isDoubleTap()) return;
@@ -900,7 +915,8 @@ function createEditForm(id) {
   const loaded = store.load();
   const item = loaded.ok && loaded.data.items.find((candidate) => candidate.id === id);
   if (!item) return null;
-  const leave = () => navigate(editFrom, null, true);
+  // 한 해 의료비 정리는 보던 해가 방문 기록에 있으므로 앞 화면으로 돌아간다.
+  const leave = () => (editFrom === 'medicalYear' ? history.back() : navigate(editFrom, null, true));
   const leaveSaved = () => leaveEditing(leave);
   return createForm({
     previous: item,
@@ -909,7 +925,7 @@ function createEditForm(id) {
     onAddMedicine,
     onAddPayee,
     onCancel: leave,
-    backName: editFrom === 'payments' ? '지출' : '일정',
+    backName: { payments: '지출', medicalYear: '의료비 정리' }[editFrom] ?? '일정',
     onSave(fields) {
       const result = change((data) => updateItem(data, id, fields));
       if (result.ok) {
@@ -1065,7 +1081,7 @@ const ADD_BUTTON = {
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
   theme: 'settings', letters: 'settings', sun: 'settings', favorites: 'settings', measures: 'settings', measureCompare: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', backupLock: 'settings', backupCycle: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
-  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', allergy: 'settings', hospital: 'settings', questions: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments', claims: 'payments',
+  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', allergy: 'settings', hospital: 'settings', questions: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments', claims: 'payments', medicalYear: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };
 
@@ -1082,6 +1098,7 @@ function show(name, id) {
   if (name === 'calories') view = createCalories(context); // 나갔다 오면 새로 시작한다.
   if (name === 'payCategory') view = createPayCategory(context, id);
   if (name === 'claims') view = createClaims(context);
+  if (name === 'medicalYear') view = createMedicalYear(context, id);
   if (name === 'payTrend') view = createPayTrend(context, id);
   if (name === 'doses') view = createDoseHistory(context, id === 'board');
   if (name === 'hospital') view = createHospitalPage(context, id);

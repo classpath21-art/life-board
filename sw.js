@@ -71,7 +71,7 @@ const FILES = [
   './js/ui/listen.js', './js/ui/read-aloud.js', './js/ui/speak.js',
   './js/ui/look.js', './js/ui/must.js', './js/ui/ray.js',
   './js/ui/medicine-form.js',
-  './js/ui/allergies.js', './js/ui/favorites.js', './js/ui/hospital.js', './js/ui/install.js', './js/ui/measures.js', './js/ui/measure-form.js', './js/ui/measure-compare.js', './js/ui/questions.js', './js/ui/medicines.js', './js/ui/more-fields.js',
+  './js/ui/allergies.js', './js/ui/favorites.js', './js/ui/hospital.js', './js/ui/install.js', './js/ui/measures.js', './js/ui/medical-year.js', './js/ui/measure-form.js', './js/ui/measure-compare.js', './js/ui/questions.js', './js/ui/medicines.js', './js/ui/more-fields.js',
   './js/ui/payee-form.js',
   './js/ui/payees.js',
   './js/ui/past-payments.js',
