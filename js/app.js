@@ -1,6 +1,6 @@
 // 화면 전환과 동작 연결. 규칙과 저장소를 화면에 이어 준다.
 
-import { backupFileDate, backupFileName, checkBackupSize, parseBackup, readLocked, serializeBackup } from './rules/backup.js';
+import { backupFileDate, backupFileName, checkBackupSize, needsBackup, parseBackup, readLocked, serializeBackup } from './rules/backup.js';
 import { addItem, buildItem, findPending, finishItem, mergeFields, removeItem, restoreItem, undoCompleteAndAdded, updateItem } from './rules/changes.js';
 import { findEntry } from './rules/catalog.js';
 import { clinicCatalog, visitDate } from './rules/clinics.js';
@@ -24,6 +24,7 @@ import { pickFolder, saveToFolder } from './ui/backup-folder.js';
 import { isBackupPassword, lockText, makeBackupKey, unlockText } from './ui/backup-lock.js';
 import { askFilePassword, askNewPassword, createBackupLockPage } from './ui/backup-lock-setting.js';
 import { createAllergyForm } from './ui/allergies.js';
+import { backupAgeText, createBackupCyclePage } from './ui/backup-remind.js';
 import { createBoard } from './ui/board.js';
 import { createCalories } from './ui/calories.js';
 import { createCatalogScreen } from './ui/catalog.js';
@@ -135,11 +136,21 @@ function reportFailure(result) {
 }
 
 // 바꾼 내용을 화면에 반영한다. 누른 버튼이 사라지므로 제목으로 초점을 옮긴다.
-function afterChange(message, onUndo = null, keep = false) {
+function afterChange(message, onUndo = null, keep = false, more = null) {
   refresh();
   placeChanged();
   focusHeading();
-  showToast(message, { onUndo, keep });
+  showToast(message, { onUndo, keep, more });
+}
+
+// 방문, 납부, 입금, 다 먹은 약을 기록한 뒤에 알린다. 백업한 지 오래됐으면 하루에 한 번 지금 백업을 함께 보여준다.
+function afterRecord(message, onUndo) {
+  const today = todayLocal();
+  const { items, pensions } = loadData();
+  const lastBackup = store.loadLastBackup();
+  const isDue = needsBackup([...items, ...pensions], lastBackup, today, store.loadBackupCycle()) && store.loadReminded() !== today;
+  if (isDue) store.saveReminded(today);
+  afterChange(message, onUndo, false, isDue ? { text: backupAgeText(lastBackup, today), label: '지금 백업', onclick: actions.exportFile } : null);
 }
 
 // 고른 백업 폴더. 고르지 않았으면 null.
@@ -254,7 +265,7 @@ async function settleItem(item, { isNew = false, onSaved = refresh } = {}) {
     addForm = createAddForm({ type: 'medicine', clinicId: completed.clinicId, startDate: visitDate(completed) });
     openAdd();
   }
-  afterChange([
+  afterRecord([
     isVisit ? '방문 완료로 기록했습니다.' : '복용 완료로 기록했습니다.',
     next && (isVisit ? `다음 방문은 ${formatDate(next.dueDate, todayLocal())}입니다.` : (result.existing ? '새로 받은 약은 이미 등록되어 있습니다.' : '새로 받은 약도 등록했습니다.')),
     answer.hasCosts && '병원비는 지출에서 볼 수 있습니다.',
@@ -287,7 +298,7 @@ async function settlePayment(item) {
   let more = '';
   if (next) more = ` 다음 납부기한은 ${formatDate(next.dueDate, todayLocal())}입니다.`;
   else if (isLast) more = ' 납입 만기가 되어 다음 납부는 없습니다.';
-  afterChange(`${answer === 'paid' ? '납부 완료로 기록했습니다.' : '이번 납부를 건너뛰었습니다.'}${more}`, () => undoCompletion(item.id, null, item));
+  afterRecord(`${answer === 'paid' ? '납부 완료로 기록했습니다.' : '이번 납부를 건너뛰었습니다.'}${more}`, () => undoCompletion(item.id, null, item));
 }
 
 // 확인하거나 건너뛴 뒤 다음 입금 예정일을 알린다. message는 무엇을 했는지이다.
@@ -295,7 +306,7 @@ function afterDeposit(result, pensionId, message) {
   const pension = findEntry(result.data.pensions, pensionId);
   const next = nextPendingMonth(result.data, pension);
   const more = next === null ? ' 받을 입금을 모두 확인했습니다.' : ` 다음 예정일: ${formatDate(payDate(pension, next).date, todayLocal())}`;
-  afterChange(`${message}${more}`, () => {
+  afterRecord(`${message}${more}`, () => {
     const undone = change((data) => undoSaveDeposit(data, result));
     if (undone.ok) afterChange('입금 완료를 되돌렸습니다.');
     else reportFailure(undone);
@@ -432,6 +443,7 @@ const actions = {
     return result;
   },
   changeSunStyle: store.saveSunStyle,
+  changeBackupCycle: store.saveBackupCycle,
   /** 구글 음성 인식을 고를 때는 동의를 받는다. 그만두면 null을 돌려준다. */
   async changeDirectVoice(isOn) {
     if (isOn && !await confirmDirectVoice()) return null;
@@ -475,6 +487,7 @@ const actions = {
   letters: () => navigate('letters'),
   folds: () => navigate('folds'),
   sun: () => navigate('sun'),
+  backupCycle: () => navigate('backupCycle'),
   voice: () => navigate('voice'),
   reading: () => navigate('reading'),
   backup: () => navigate('backup'),
@@ -621,10 +634,10 @@ const actions = {
 
 let updates = null; // 새 버전 알림. 화면을 모두 만든 뒤에 시작한다.
 const foldMemory = createFoldMemory(store);
-const context = { load: store.load, loadFolds: store.loadFolds, foldMemory, loadLastBackup: store.loadLastBackup, getKeepState: keeper.state, getBackupFolder: () => backupFolder, getBackupLock, loadTheme: store.loadTheme, loadLetters: store.loadLetters, loadSunStyle: store.loadSunStyle, loadDirectVoice: store.loadDirectVoice, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
+const context = { load: store.load, loadFolds: store.loadFolds, foldMemory, loadLastBackup: store.loadLastBackup, loadBackupCycle: store.loadBackupCycle, getKeepState: keeper.state, getBackupFolder: () => backupFolder, getBackupLock, loadTheme: store.loadTheme, loadLetters: store.loadLetters, loadSunStyle: store.loadSunStyle, loadDirectVoice: store.loadDirectVoice, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
-  theme: createThemePage(context), letters: createLettersPage(context), sun: createSunPage(context), folds: createFoldsPage(context), voice: createVoicePage(context), reading: createReadPage(context), backup: createBackupPage(context), backupLock: createBackupLockPage(context), about: createAboutPage(context), version: createVersionPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
+  theme: createThemePage(context), letters: createLettersPage(context), sun: createSunPage(context), folds: createFoldsPage(context), voice: createVoicePage(context), reading: createReadPage(context), backup: createBackupPage(context), backupLock: createBackupLockPage(context), backupCycle: createBackupCyclePage(context), about: createAboutPage(context), version: createVersionPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
   clinics: createClinicList(context), medicines: createMedicineList(context),
   payees: createPayeeList(context), payKinds: createPayKindList(context), payments: createPayments(context),
   pensions: createPensions(context), pensionList: createPensionList(context),
@@ -877,7 +890,7 @@ const ADD_BUTTON = {
 
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
-  theme: 'settings', letters: 'settings', sun: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', backupLock: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
+  theme: 'settings', letters: 'settings', sun: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', backupLock: 'settings', backupCycle: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', allergy: 'settings', hospital: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };

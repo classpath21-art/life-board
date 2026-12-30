@@ -5,7 +5,7 @@ import {
 } from '../js/rules/backup.js';
 import { completeItem } from '../js/rules/completion.js';
 import { createItem } from '../js/rules/items.js';
-import { BACKUP_KEY, DATA_KEY, LAST_BACKUP_KEY, createStore } from '../js/storage/store.js';
+import { BACKUP_CYCLE_KEY, BACKUP_KEY, DATA_KEY, LAST_BACKUP_KEY, createStore } from '../js/storage/store.js';
 
 const payee = { id: 'p', name: '가짜 납부', kindId: null, organization: null, method: null, varies: false, endDate: null, memo: '', sensitive: false };
 const doseDefaults = { doseTimes: { morning: '08:00', noon: '12:30', evening: '19:00', bedtime: '22:00' }, doses: [], allergies: [], payees: [payee], payKinds: [], pensions: [], deposits: [] };
@@ -117,6 +117,29 @@ test('일정이 있고 백업한 지 14일을 넘으면 안내한다', () => {
   assert.equal(needsBackup(items, null, '2027-01-04'), true);
   assert.equal(needsBackup([], null, '2027-01-04'), false);
   assert.equal(backupFileName('2027-01-04', '09:05'), 'life-board-backup-2027-01-04-0905.json');
+});
+
+test('백업 안내는 고른 주기를 따르고, 고른 것은 백업과 전체 삭제에 상관없이 남는다', () => {
+  const { items } = sample();
+  assert.deepEqual([7, 14, 30].map((days) => [needsBackup(items, '2026-12-01', '2026-12-09', days), needsBackup(items, '2026-12-01', '2026-12-31', days), needsBackup(items, '2026-12-01', '2027-01-01', days)]),
+    [[true, true, true], [false, true, true], [false, false, true]]);
+  assert.equal(needsBackup(items, null, '2026-12-09', 30), true);
+
+  const backend = fakeBackend();
+  const store = createStore(backend);
+  assert.equal(store.loadBackupCycle(), 14);
+  assert.equal(store.saveBackupCycle(30).ok, true);
+  assert.equal(store.saveBackupCycle(90).ok, false);
+  store.saveReminded('2026-12-27');
+  assert.equal(store.loadReminded(), '2026-12-27');
+  store.clearAll();
+  assert.equal(store.loadBackupCycle(), 30);
+  assert.equal(store.loadReminded(), null);
+  backend.setItem(BACKUP_CYCLE_KEY, '많이');
+  assert.equal(store.loadBackupCycle(), 14);
+  const full = createStore({ ...backend, getItem: () => null, setItem() { throw new Error('가득 참'); } });
+  assert.equal(full.saveBackupCycle(7).error.code, 'write-failed');
+  full.saveReminded('2026-12-27');
 });
 
 test('마지막 백업일이 잘못되었으면 없는 것으로 본다', () => {
