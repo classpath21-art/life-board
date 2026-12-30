@@ -25,7 +25,7 @@ export const pension = (id, name, extra = {}) => ({
   guaranteeYears: null, coverage: '', amount: 111000, bank: '예시은행', memo: '', sensitive: false, ...extra,
 });
 const visit = (id, clinicId, dueDate, extra = {}) => ({
-  ...base, id, type: 'visit', clinicId, dueDate, time: null, repeat: null, treatmentCost: null, medicineCost: null, ...extra,
+  ...base, id, type: 'visit', clinicId, dueDate, time: null, repeat: null, treatmentCost: null, medicineCost: null, advice: '', ...extra,
 });
 
 /** 여러 상태의 일정이 고루 있는 데이터. change로 일부를 바꾼다. */

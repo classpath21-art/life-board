@@ -42,7 +42,7 @@ test('버전 2 데이터에서 병원 목록을 만들고 일정을 잇는다', 
     ['m2', '', 'clinic-3'], ['m3', '', null], ['p', '', undefined],
   ]);
   const { title, ...original } = version2().items[1];
-  assert.deepEqual(data.items[1], { ...original, title: '', clinicId: 'clinic-2', treatmentCost: null, medicineCost: null });
+  assert.deepEqual(data.items[1], { ...original, title: '', clinicId: 'clinic-2', treatmentCost: null, medicineCost: null, advice: '' });
   assert.deepEqual(data.items[5], { ...version2().items[5], title: '', payeeId: 'payee-1', skipped: false });
 });
 

@@ -90,6 +90,7 @@ export default async function check(open) {
   // 수정 화면에서도 지금 칸에 있는 글을 읽는다. 빈 칸에는 버튼이 없고, 고치면 멈춘다.
   await openMedicine();
   await button(/수정/).first().click();
+  await app.openMore();
   await button('효능·효과 읽어 주기').click();
   assert.equal((await said()).at(-1), '예시 효능 첫 문장입니다.');
   await page.locator('#medicine-effects').scrollIntoViewIfNeeded();
@@ -103,6 +104,10 @@ export default async function check(open) {
   assert.equal(await button('메모 읽어 주기').count(), 0);
   await page.locator('#medicine-memo').fill('예시');
   await button('메모 읽어 주기').waitFor();
+  // 더 적기를 접어도 멈춘다. 접어도 적은 것은 남는다.
+  await button('메모 읽어 주기').click();
+  await stopsAfter(() => app.openMore());
+  assert.equal(await page.locator('#medicine-memo').inputValue(), '예시');
   await app.menu('현황판');
   await dialog.getByRole('button', { name: '나가기' }).click();
   await dialog.waitFor({ state: 'detached' });

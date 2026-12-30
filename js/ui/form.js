@@ -74,6 +74,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     paidDate: createField('paidDate', '낸 날', dateInput(), 'calendar'),
     treatmentCost: createField('treatmentCost', '진료비 (원, 선택)', moneyInput(), 'card'),
     medicineCost: createField('medicineCost', '약값 (원, 선택)', moneyInput(), 'pill'),
+    advice: createField('advice', '들은 말 (선택)', h('textarea', { rows: '3' }), 'note'),
     time: createField('time', '시간 (선택)', timeInput(), 'clock'),
     repeat: createField('repeat', '반복', h('select', {},
       Object.entries(REPEAT_LABEL).map(([value, label]) => h('option', { value }, label))), 'repeat'),
@@ -84,7 +85,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
   fields.repeat.element.append(cycleHint);
   // 이미 낸 납부는 낸 날도 고칠 수 있다.
   const isPaid = previous?.type === 'payment' && previous.completedAt !== null && !previous.skipped;
-  // 다녀온 방문에는 병원비를 적을 수 있다.
+  // 다녀온 방문에는 병원비와 들은 말을 적을 수 있다.
   const isVisited = previous?.type === 'visit' && previous.completedAt !== null;
   fields.medicineCost.element.append(h('p', { class: 'hint' }, MEDICINE_COST_HINT));
   const medicineCostNote = h('p', { class: 'hint' }, '약값은 여기가 아니라 처방받은 병원 방문에 적습니다. 방문을 기록할 때 함께 적습니다.');
@@ -141,7 +142,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     fields.payeeId.element,
     info,
     billPaste,
-    ['title', 'dueDate', 'startDate', 'amount', 'paidDate', 'time', 'treatmentCost', 'medicineCost', 'repeat', 'months'].map((name) => fields[name].element),
+    ['title', 'dueDate', 'startDate', 'amount', 'paidDate', 'time', 'treatmentCost', 'medicineCost', 'advice', 'repeat', 'months'].map((name) => fields[name].element),
     period.element,
     medicineCostNote,
     preview,
@@ -158,7 +159,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
 
   function values() {
     const texts = Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.control.value]));
-    return { ...texts, paidDate: isPaid ? texts.paidDate : undefined, treatmentCost: isVisited ? texts.treatmentCost : undefined, ...period.values(), type, sensitive: sensitive.checked, timeIncomplete: fields.time.control.validity.badInput };
+    return { ...texts, paidDate: isPaid ? texts.paidDate : undefined, treatmentCost: isVisited ? texts.treatmentCost : undefined, advice: isVisited ? texts.advice : undefined, ...period.values(), type, sensitive: sensitive.checked, timeIncomplete: fields.time.control.validity.badInput };
   }
 
   function previewText() {
@@ -181,7 +182,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     const visible = new Set(TYPE_FIELDS[type]);
     if (visible.has('repeat') && fields.repeat.control.value === 'everyNMonths') visible.add('months');
     if (isPaid) visible.add('paidDate');
-    if (isVisited) ['treatmentCost', 'medicineCost'].forEach((name) => visible.add(name));
+    if (isVisited) ['treatmentCost', 'medicineCost', 'advice'].forEach((name) => visible.add(name));
     for (const [name, field] of Object.entries(fields)) field.element.hidden = !visible.has(name);
     period.element.hidden = type !== 'medicine';
     medicineCostNote.hidden = type !== 'medicine';
@@ -315,6 +316,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     fill(previous);
     for (const name of ['dueDate', 'startDate', 'time']) fields[name].control.value = previous[name] ?? '';
     if (isPaid) fields.paidDate.control.value = previous.completedAt;
+    if (isVisited) fields.advice.control.value = previous.advice;
     if (isVisited) for (const name of ['treatmentCost', 'medicineCost']) fields[name].control.value = groupDigits(previous[name] ?? '');
   } else {
     if (initial?.from) fill(initial.from);

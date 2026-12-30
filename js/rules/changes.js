@@ -3,6 +3,7 @@
 import { completeItem, undoComplete } from './completion.js';
 import { daysBetween } from './dates.js';
 import { createItem } from './items.js';
+import { restoreQuestion, takeAsked } from './questions.js';
 
 const notFound = () => ({ ok: false, error: { code: 'not-found', message: '일정을 찾을 수 없습니다.' } });
 
@@ -23,9 +24,9 @@ export function buildItem({ paidDate = null, ...fields }, previous = null) {
     nextId: previous.nextId,
   };
   if (item.type === 'payment') item.skipped = previous.skipped;
-  // 병원비 칸은 다녀온 방문에만 있다. 칸이 없었으면 적어 둔 금액을 그대로 둔다.
+  // 병원비와 들은 말의 칸은 다녀온 방문에만 있다. 칸이 없었으면 적어 둔 것을 그대로 둔다.
   if (item.type === 'visit') {
-    for (const key of ['treatmentCost', 'medicineCost']) if (fields[key] === undefined) item[key] = previous[key];
+    for (const key of ['treatmentCost', 'medicineCost', 'advice']) if (fields[key] === undefined) item[key] = previous[key];
   }
   if (item.dueDate === previous.dueDate && sameRepeat(item.repeat, previous.repeat)) {
     item.repeat.anchorDate = previous.repeat.anchorDate;
@@ -81,13 +82,20 @@ function findSame(items, added) {
 }
 
 /**
- * 방문이나 약을 끝낸 것으로 한 번에 기록한다. changes는 함께 적은 병원비, added는 이어서 등록할 일정이다.
+ * 방문이나 약을 끝낸 것으로 한 번에 기록한다. changes는 함께 적은 병원비와 들은 말, added는 이어서 등록할 일정이다.
  * isNew이면 이미 다녀온 방문을 등록하는 것이라 방문일에 끝낸 것으로 하고, 반복이면 다음 회차도 만든다.
  * 완료 이력에서 취소하고 다시 끝내면 앞서 이어서 등록한 것이 남아 있다. 같은 것이 있으면 새로 만들지 않고 existing으로 돌려준다.
  * 그때 시간이 비어 있었으면 새로 적은 시간을 채운다.
+ * 방문이면 그 병원의 물어본 것을 목록에서 빼고 taken으로 돌려준다.
  * 돌려주는 모양은 completeItem과 같다. 하나라도 할 수 없으면 아무것도 바꾸지 않는다.
  */
-export function finishItem(data, item, { changes = {}, added = null, isNew = false, ...options } = {}) {
+export function finishItem(data, item, options) {
+  const result = finishOne(data, item, options);
+  if (!result.ok || !result.changed || item.type !== 'visit') return result;
+  return { ...result, ...takeAsked(result.data, item.clinicId) };
+}
+
+function finishOne(data, item, { changes = {}, added = null, isNew = false, ...options } = {}) {
   const result = isNew
     ? completeItem(addItem(data, item).data, item.id, { today: item.dueDate, changes, ...options })
     : completeItem(data, item.id, { changes, ...options });
@@ -122,12 +130,18 @@ export function restoreItem(data, item, index) {
  * 완료를 취소하고, 완료 직후 이어서 등록한 일정(added)도 지운다.
  * 그 일정이 그 사이에 바뀌었으면 지우지 않고 notice로 알린다.
  * original은 완료하기 전의 일정이다. 있으면 완료하면서 바꾼 금액과 메모, 병원비도 되돌린다.
+ * taken은 완료하면서 목록에서 뺀 물어본 것이다. 제자리에 돌려놓는다.
  * isNew이면 다녀온 방문을 새로 등록한 것이므로 그 방문도 지운다.
  */
-export function undoCompleteAndAdded(data, id, added, original = null, isNew = false) {
+export function undoCompleteAndAdded(data, id, added, original = null, isNew = false, taken = []) {
+  const result = undoOne(data, id, added, original, isNew);
+  return result.ok ? { ...result, data: taken.reduce((restored, one) => restoreQuestion(restored, one).data, result.data) } : result;
+}
+
+function undoOne(data, id, added, original, isNew) {
   let result = undoComplete(data, id);
   if (result.ok && original) {
-    const keys = { payment: ['amount', 'memo'], visit: ['treatmentCost', 'medicineCost'] }[original.type] ?? [];
+    const keys = { payment: ['amount', 'memo'], visit: ['treatmentCost', 'medicineCost', 'advice'] }[original.type] ?? [];
     const before = Object.fromEntries(keys.map((key) => [key, original[key]]));
     result = { ...result, data: { ...result.data, items: result.data.items.map((item) => (item.id === id ? { ...item, ...before } : item)) } };
   }

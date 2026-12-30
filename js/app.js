@@ -11,6 +11,7 @@ import { withRemember } from './rules/folds.js';
 import { allergyCatalog } from './rules/hospital.js';
 import { emptyData } from './rules/items.js';
 import { medicineCatalog } from './rules/medicines.js';
+import { addQuestion, removeQuestion, restoreQuestion, setAsked } from './rules/questions.js';
 import { payKindCatalog, payeeCatalog } from './rules/payees.js';
 import { isHidden, itemTitle } from './rules/names.js';
 import { addPastDeposits, removePastDeposits } from './rules/pastdeposits.js';
@@ -62,6 +63,7 @@ import { createPensionForm } from './ui/pension-form.js';
 import { createPensionList, createPensions } from './ui/pensions.js';
 import { cancelListening } from './ui/listen.js';
 import { canHash } from './ui/secret.js';
+import { createQuestionsPage } from './ui/questions.js';
 import { createSettings } from './ui/settings.js';
 import { createStoryPage } from './ui/story.js';
 import { createAboutPage, createBackupPage, createReadPage, createThemePage, createLettersPage, createVoicePage } from './ui/settings-pages.js';
@@ -218,8 +220,8 @@ function undoReplace(previous, replaced) {
   else afterChange('복원을 취소하고 이전 일정으로 되돌렸습니다.');
 }
 
-function undoCompletion(id, added = null, original = null, isNew = false) {
-  const result = change((data) => undoCompleteAndAdded(data, id, added, original, isNew));
+function undoCompletion(id, added = null, original = null, isNew = false, taken = []) {
+  const result = change((data) => undoCompleteAndAdded(data, id, added, original, isNew, taken));
   if (!result.ok) reportFailure(result);
   else afterChange([isNew ? '등록을 취소했습니다.' : '완료를 취소했습니다.', result.notice?.message].filter(Boolean).join(' '));
 }
@@ -269,7 +271,7 @@ async function settleItem(item, { isNew = false, onSaved = refresh } = {}) {
     isVisit ? '방문 완료로 기록했습니다.' : '복용 완료로 기록했습니다.',
     next && (isVisit ? `다음 방문은 ${formatDate(next.dueDate, todayLocal())}입니다.` : (result.existing ? '새로 받은 약은 이미 등록되어 있습니다.' : '새로 받은 약도 등록했습니다.')),
     answer.hasCosts && '병원비는 지출에서 볼 수 있습니다.',
-  ].filter(Boolean).join(' '), () => undoCompletion(item.id, result.existing ? null : answer.added, item, isNew));
+  ].filter(Boolean).join(' '), () => undoCompletion(item.id, result.existing ? null : answer.added, item, isNew, result.taken));
   return result;
 }
 
@@ -565,6 +567,25 @@ const actions = {
   showPhoto,
   /** 병원에서 보여 주기. 연 화면으로 돌아간다. */
   hospital: () => navigate('hospital', current === views.board ? 'board' : null),
+  /** 진료 때 물어볼 것. 현황판이나 병원 관리에서 연다. */
+  questions: (clinicId) => navigate('questions', { clinicId, from: current === views.board ? 'board' : 'clinics' }),
+  addQuestion: (clinicId, text) => change((data) => addQuestion(data, clinicId, text)),
+  setAsked(id, asked) {
+    const result = change((data) => setAsked(data, id, asked));
+    if (!result.ok) reportFailure(result);
+  },
+  removeQuestion(id) {
+    const result = change((data) => removeQuestion(data, id));
+    if (!result.ok) {
+      reportFailure(result);
+      return;
+    }
+    afterChange('물어볼 것을 지웠습니다.', () => {
+      const restored = change((data) => restoreQuestion(data, result));
+      if (restored.ok) afterChange('다시 넣었습니다.');
+      else reportFailure(restored);
+    });
+  },
   addAllergy: () => navigate('allergy'),
   editAllergy: (id) => navigate('allergy', id),
   editMedicine: (id) => navigate('medicine', id),
@@ -891,7 +912,7 @@ const ADD_BUTTON = {
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
   theme: 'settings', letters: 'settings', sun: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', backupLock: 'settings', backupCycle: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
-  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', allergy: 'settings', hospital: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments',
+  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', allergy: 'settings', hospital: 'settings', questions: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };
 
@@ -910,6 +931,7 @@ function show(name, id) {
   if (name === 'payTrend') view = createPayTrend(context, id);
   if (name === 'doses') view = createDoseHistory(context, id === 'board');
   if (name === 'hospital') view = createHospitalPage(context, id === 'board');
+  if (name === 'questions') view = createQuestionsPage(context, id);
   if (name === 'doseTimes') view = createDoseTimesEditor();
   if (EDITORS[name]) view = createEntryEditor(EDITORS[name], id);
   if (!view) {
@@ -920,10 +942,10 @@ function show(name, id) {
   refresh();
   container.replaceChildren(view.element);
   placeChanged();
-  editing = name === 'edit' || name === 'doseTimes' || EDITORS[name] ? { element: view.element, start: formState(view.element) } : null;
+  editing = name === 'edit' || name === 'doseTimes' || name === 'questions' || EDITORS[name] ? { element: view.element, start: formState(view.element) } : null;
   shownState = { name, id };
   for (const element of navButtons) {
-    const shown = { add: addFrom, edit: editFrom, doses: id ?? 'doses', hospital: id ?? 'hospital' }[name] ?? name;
+    const shown = { add: addFrom, edit: editFrom, doses: id ?? 'doses', hospital: id ?? 'hospital', questions: id?.from }[name] ?? name;
     const active = element.dataset.view === (PARENT_VIEW[shown] ?? shown);
     if (active) element.setAttribute('aria-current', 'page');
     else element.removeAttribute('aria-current');

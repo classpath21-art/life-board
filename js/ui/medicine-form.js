@@ -15,7 +15,11 @@ import { createPhotoField } from './photo.js';
 import { createRayField } from './ray.js';
 import { DOSAGE_INTRO, addReader } from './read-aloud.js';
 import { createScheduleField } from './schedule.js';
+import { stopSpeaking } from './speak.js';
 import { foldToggle } from './fold.js';
+
+// 처음 등록할 때 없어도 되고 자주 고치지 않는 칸.
+const MORE = { names: ['photo', 'look', 'ray', 'condition', 'manufacturer', 'effects', 'dosage', 'memo'], summary: '사진, 모양, 햇살 색, 병명, 효능, 메모', onHide: stopSpeaking };
 
 // 붙여넣은 글자는 저장하지 않는다. 고른 줄만 이름 칸에 넣는다.
 function createPaste(nameField) {
@@ -82,7 +86,7 @@ export function createMedicineForm({ data, allowReading = null, ...options }) {
   fields.effects.element.append(h('p', { class: 'hint' }, '약봉투나 복약안내문의 설명을 옮겨 적으세요.'));
   fields.dosage.element.append(h('p', { class: 'hint' }, '안내문의 일반적인 설명입니다. 처방과 다르면 의사나 약사의 안내를 따르세요.'));
   const form = createEntryForm({
-    ...options, previous: options.previous && { ...options.previous, prescribed: String(options.previous.prescribed) }, fields,
+    ...options, previous: options.previous && { ...options.previous, prescribed: String(options.previous.prescribed) }, fields, more: MORE,
     parse: (values) => parseMedicineForm({ ...values, prescribed: values.prescribed === 'true' }, todayLocal()), addLabel: '약 추가',
   });
   if (allowReading) {

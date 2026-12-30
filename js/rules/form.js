@@ -41,7 +41,7 @@ function finish(errors, fields) {
 /**
  * 성공: { ok: true, fields }, 실패: { ok: false, errors: { 칸 이름: 쉬운 설명 } }
  * paidDate는 이미 낸 납부를 고칠 때만 있고, today는 그 날짜를 검사할 때만 쓴다.
- * treatmentCost와 medicineCost는 이미 다녀온 방문을 고칠 때만 있다.
+ * treatmentCost와 medicineCost, advice(들은 말)는 이미 다녀온 방문을 고칠 때만 있다.
  * timeIncomplete는 시간 칸을 일부만 채운 경우다. 비운 것과 구분해 알린다.
  * 약의 기간은 periodUnit이 'months'이면 periodMonths, 아니면 days 칸을 쓴다.
  */
@@ -93,6 +93,7 @@ export function parseForm(values, today) {
         const costs = parseCosts(values);
         Object.assign(costs.ok ? fields : errors, costs.ok ? costs.fields : costs.errors);
       }
+      if (values.advice !== undefined) fields.advice = values.advice;
       if (values.timeIncomplete) errors.time = '시간을 끝까지 입력하거나 비워 주세요.';
     }
     fields.repeat = values.repeat === 'none' ? null : { kind: values.repeat };
