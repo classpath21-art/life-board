@@ -12,7 +12,7 @@ export const CYCLE_HINT = '금액과 기한은 매번 달라도 됩니다. 다�
 export const MEDICINE_COST_HINT = '약국에 낸 금액입니다. 약이 여러 가지여도 영수증의 합계를 한 번만 적으세요.';
 
 /** 완료 버튼과 완료한 뒤의 상태에 함께 쓴다. */
-export const DONE_LABEL = { payment: '납부 완료', visit: '방문 완료', medicine: '복용 완료' };
+const DONE_LABEL = { payment: '납부 완료', visit: '방문 완료', medicine: '복용 완료' };
 const STATUS_LABEL = {
   payment: { planned: '납부 예정', today: '오늘 납부', check: '납부 확인 필요' },
   visit: { planned: '방문 예정', today: '오늘 방문', check: '방문 확인 필요' },

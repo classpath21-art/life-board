@@ -1,6 +1,6 @@
 // 화면의 모양 검사. 브라우저 안에서 돌아가므로 바깥의 것을 쓰지 않는다.
 
-/** 지키지 않은 것의 설명 목록. 글자 16px, 버튼 48px, 가로 스크롤 없음, 글자 대비 4.5(그림 3)가 기준이다. */
+/** 지키지 않은 것의 설명 목록. 글자 16px, 버튼 48px, 가로 스크롤 없음, 버튼끼리 겹치지 않음, 글자 대비 4.5(그림 3)가 기준이다. */
 export function layoutProblems() {
   const problems = [];
   const name = (element) => (element.getAttribute('aria-label') || element.textContent).trim().slice(0, 24) || element.className;
@@ -15,6 +15,18 @@ export function layoutProblems() {
     if (size(element).right > innerWidth + 0.5) problems.push(`화면을 벗어남: ${name(element)}`);
     if (element.tagName === 'BUTTON' && element.scrollWidth > element.clientWidth + 1) problems.push(`버튼 글자가 넘침: ${name(element)}`);
   }
+
+  // 서로 다른 버튼이나 칸이 같은 자리에 있으면 하나는 누를 수 없다. 접힌 답 안의 것과, 누르는 것을 뒤의 것에 넘기는 카드는 뺀다.
+  const top = document.querySelector('dialog[open]') ?? document.querySelector('main');
+  const pressed = [...top.querySelectorAll('button, a, summary, select, textarea, input')]
+    .filter((element) => element.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }) && getComputedStyle(element).pointerEvents !== 'none')
+    .map((element) => ({ element, box: size(element) }));
+  pressed.forEach(({ element, box }, index) => {
+    for (const { element: other, box: at } of pressed.slice(index + 1)) {
+      if (element.contains(other) || other.contains(element)) continue;
+      if (Math.min(box.right, at.right) - Math.max(box.left, at.left) > 2 && Math.min(box.bottom, at.bottom) - Math.max(box.top, at.top) > 2) problems.push(`겹침: ${name(element)} / ${name(other)}`);
+    }
+  });
 
   const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const luminance = (color) => {

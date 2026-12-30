@@ -73,6 +73,21 @@ export function parseVisitMeasures(values, { date, time }) {
   return result(errors, fields);
 }
 
+/** 방문하며 잰 날과 시간. 예약한 날보다 일찍 다녀왔으면 예약 시간은 잰 시간이 아니므로 비운다. */
+export function visitMoment(visit, today) {
+  const date = visitDate({ ...visit, completedAt: today });
+  return { date, time: date === visit.dueDate ? visit.time : null };
+}
+
+/** 그 방문일에 병원에서 잰 것이 있는지. 방문과 잇지 않으므로 날짜로만 안다. */
+export const hasVisitMeasures = (data, visit) => data.measures.some(({ place, date }) => place === 'clinic' && date === visitDate(visit));
+
+/** 이미 있는 것과 모두 같은 것은 뺀다. 방문 완료를 취소했다가 다시 하며 같은 숫자를 적어도 두 번 들어가지 않는다. */
+export function newMeasures(data, list) {
+  const same = (entry, fields) => Object.keys(fields).every((key) => entry[key] === fields[key]);
+  return list.filter((fields) => !data.measures.some((entry) => same(entry, fields)));
+}
+
 export function addMeasures(data, list, createId = newId) {
   const added = list.map((fields) => ({ id: createId(), ...fields }));
   return { ok: true, data: { ...data, measures: [...data.measures, ...added] }, added };

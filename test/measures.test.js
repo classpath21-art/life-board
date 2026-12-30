@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseBackup, serializeBackup } from '../js/rules/backup.js';
 import { finishItem, undoCompleteAndAdded } from '../js/rules/changes.js';
+import { undoComplete } from '../js/rules/completion.js';
 import { createItem, emptyData, upgradeData, validateData } from '../js/rules/items.js';
 import {
-  BASE_RANGES, addMeasures, compareVisit, homeMeasures, measuresIn, measuresOf, parseMeasure, parseRanges, parseVisitMeasures, plotCompare, plotMeasures, rangeOf, removeMeasure, restoreMeasure, setRanges, summarize, updateMeasure, visitedClinics,
+  BASE_RANGES, addMeasures, compareVisit, hasVisitMeasures, homeMeasures, measuresIn, measuresOf, parseMeasure, parseRanges, parseVisitMeasures, plotCompare, plotMeasures, rangeOf, removeMeasure, restoreMeasure, setRanges, summarize, updateMeasure, visitMoment, visitedClinics,
 } from '../js/rules/measures.js';
 import { MEASURE_PLACE_KEY, createStore } from '../js/storage/store.js';
 
@@ -172,4 +173,24 @@ test('지난 방문 앞뒤로 집에서 잰 평균을 견준다', () => {
   assert.deepEqual([part.before.count, part.after, part.change], [1, null, null]);
   assert.deepEqual(plotCompare({ before: { min: 130, average: 140, max: 150 }, after: { min: 100, average: 125, max: 140 } }, { min: 50, max: 100 }),
     { rows: [{ min: 0.8, average: 0.9, max: 1 }, { min: 0.5, average: 0.75, max: 0.9 }], band: { min: 0, max: 0.5 } });
+});
+
+test('일찍 다녀온 방문은 시간을 비우고, 취소했다가 다시 해도 같은 것을 두 번 넣지 않는다', () => {
+  const clinic = { id: 'c', name: '가짜 의원', phone: null, address: null, memo: '', sensitive: false };
+  const visit = createItem({ type: 'visit', clinicId: 'c', dueDate: TODAY, time: '10:30' }, 'v');
+  assert.deepEqual(visitMoment(visit, TODAY), { date: TODAY, time: '10:30' });
+  assert.deepEqual(visitMoment(visit, '2026-12-28'), { date: TODAY, time: '10:30' });
+  assert.deepEqual(visitMoment(visit, '2026-12-20'), { date: '2026-12-20', time: null });
+
+  const before = { ...emptyData(), clinics: [clinic], items: [visit] };
+  const typed = (high) => parseVisitMeasures({ high, low: '80', sugar: '', timing: 'before' }, visitMoment(visit, TODAY)).fields;
+  const done = finishItem(before, visit, { today: TODAY, measures: typed('130') });
+  assert.equal(hasVisitMeasures(before, visit), false);
+  const cancelled = undoComplete(done.data, 'v').data;
+  assert.equal(hasVisitMeasures(cancelled, visit), true);
+  const again = finishItem(cancelled, cancelled.items[0], { today: TODAY, measures: typed('130') });
+  assert.deepEqual(again.data.measures, done.data.measures);
+  // 새로 넣지 않은 것은 실행 취소해도 지우지 않는다.
+  assert.deepEqual(undoCompleteAndAdded(again.data, 'v', null, cancelled.items[0], false, again.taken, again.measured).data.measures, done.data.measures);
+  assert.equal(finishItem(cancelled, cancelled.items[0], { today: TODAY, measures: typed('131') }).data.measures.length, 2);
 });

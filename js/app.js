@@ -11,7 +11,7 @@ import { withRemember } from './rules/folds.js';
 import { allergyCatalog } from './rules/hospital.js';
 import { emptyData } from './rules/items.js';
 import { medicineCatalog } from './rules/medicines.js';
-import { addMeasures, removeMeasure, restoreMeasure, setRanges, updateMeasure, visitedClinics } from './rules/measures.js';
+import { addMeasures, hasVisitMeasures, removeMeasure, restoreMeasure, setRanges, updateMeasure, visitedClinics } from './rules/measures.js';
 import { addQuestion, removeQuestion, restoreQuestion, setAsked } from './rules/questions.js';
 import { payKindCatalog, payeeCatalog } from './rules/payees.js';
 import { isHidden, itemTitle } from './rules/names.js';
@@ -244,7 +244,10 @@ function cancelCompletion(id) {
     refresh();
     return;
   }
-  afterChange([result.undone.item.skipped ? '건너뛰기를 취소했습니다.' : '완료를 취소했습니다.', result.notice?.message].filter(Boolean).join(' '), () => {
+  const { item } = result.undone;
+  // 잰 것은 방문을 취소해도 잰 것이므로 지우지 않고 알린다.
+  const kept = item.type === 'visit' && hasVisitMeasures(result.data, item) ? '병원에서 잰 혈압·혈당은 그대로 있습니다.' : null;
+  afterChange([item.skipped ? '건너뛰기를 취소했습니다.' : '완료를 취소했습니다.', result.notice?.message, kept].filter(Boolean).join(' '), () => {
     const redone = change((data) => redoComplete(data, result.undone));
     if (redone.ok) afterChange('원래대로 되돌렸습니다.');
     else reportFailure(redone);
