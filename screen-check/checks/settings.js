@@ -122,7 +122,7 @@ export default async function check(open) {
   await app.look('4-guide-colors');
   await button('사용 방법 화면으로 돌아가기').click();
   await app.look('4-help');
-  assert.deepEqual(await page.locator('main .fold-title').allInnerTexts(), ['일정과 약 21개', '지출과 연금 13개', '화면과 설정 7개', '백업과 보안 10개']);
+  assert.deepEqual(await page.locator('main .fold-title').allInnerTexts(), ['일정과 약 21개', '지출과 연금 14개', '화면과 설정 7개', '백업과 보안 10개']);
   for (const group of await page.locator('main .fold-button').all()) await group.click();
   const questions = page.locator('.help details');
   for (let index = 0; index < await questions.count(); index += 1) {

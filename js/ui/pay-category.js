@@ -28,12 +28,13 @@ export function createPayCategory({ load, actions }, { period, category }) {
   const group = (title, rows) => h('section', { class: 'group' }, h('h2', { class: 'section-title' }, title), h('div', { class: 'sheet' }, rows));
   const hint = (text) => h('p', { class: 'hint' }, text);
 
-  function medicalContent({ treatment, medicine, clinics }, data, today) {
+  function medicalContent({ treatment, medicine, clinics }, year, data, today) {
     const count = unclaimedVisits(data, today).length;
     const line = (label, amount) => h('p', { class: 'pay-line' }, h('span', {}, label), h('strong', { class: 'pay-amount' }, formatMoney(amount)));
     return [
       h('section', { class: 'sheet pay-split', 'aria-label': '진료비와 약값' }, line('진료비', treatment), line('약값', medicine)),
       goTo(count > 0 ? `실손보험 청구 (청구할 것 ${count}건)` : '실손보험 청구', actions.claims),
+      goTo('한 해 의료비 정리', () => actions.medicalYear(year)),
       group('병원별', clinics.map((entry) => clinicFold(entry, today))),
       hint('병원을 누르면 다녀온 날마다의 금액이 나옵니다. 약값은 그 병원에서 처방받은 약의 값입니다.'),
     ];
@@ -70,7 +71,7 @@ export function createPayCategory({ load, actions }, { period, category }) {
         left > 0 ? h('p', {}, `납부할 금액 ${formatMoney(left)} 포함`) : null,
         missing > 0 ? h('p', {}, `금액을 적지 않은 납부 ${missing}건은 넣지 않았습니다.`) : null,
         yearChart(months, { split: { parts, months }, below: monthBelow(trend, today, compareView, { onFill: category === 'medical' ? null : actions.payees }) })),
-      ...(medical ? medicalContent(medical, data, today) : paymentContent(trend, data, today)),
+      ...(medical ? medicalContent(medical, months.at(-1).month.slice(0, 4), data, today) : paymentContent(trend, data, today)),
     ];
     element.replaceChildren(back, header, h('p', { class: 'pay-period' }, formatRange(months)), ...content.filter(Boolean));
   }

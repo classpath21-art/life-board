@@ -5,7 +5,7 @@ import { finishItem, undoCompleteAndAdded, updateItem } from '../js/rules/change
 import { completeItem, undoComplete } from '../js/rules/completion.js';
 import { parseCosts, parseForm } from '../js/rules/form.js';
 import { createItem, emptyData, upgradeData, validateData } from '../js/rules/items.js';
-import { medicalByClinic, visitedIn } from '../js/rules/medical.js';
+import { medicalByClinic, medicalCsv, medicalYear, visitedIn } from '../js/rules/medical.js';
 import { monthPayments } from '../js/rules/payments.js';
 import { categoryTrend, yearPayments } from '../js/rules/paystats.js';
 
@@ -98,4 +98,30 @@ test('다음 회차에는 병원비를 잇지 않고, 실행 취소하면 병원
   const again = completeItem(kept.data, 'v', { today: '2027-01-31', createId: () => 'n' }).data;
   assert.deepEqual([again.items[1].treatmentCost, again.items[1].medicineCost], [null, null]);
   assert.equal(validateData(again), null);
+});
+
+test('한 해의 의료비를 병원별, 달마다로 정리하고 받은 보험금은 따로 센다', () => {
+  const claim = (id, visitId, receivedDate, amount) => ({ id, visits: [{ id: visitId, parts: ['treatment'] }], claimedDate: '2026-12-31', receivedDate, amount });
+  const own = { ...data, claims: [claim('c1', '1', '2027-02-01', 3000), claim('c2', '2', '2027-12-31', 500), claim('c3', '3', '2028-01-02', 9), claim('c4', '6', '2027-03-01', null)] };
+  assert.equal(validateData(own), null);
+  const year = medicalYear(own, '2027');
+  assert.deepEqual([year.total, year.treatment, year.medicine, year.received], [49210, 12010, 37200, 3500]);
+  assert.deepEqual(year.clinics.map(({ clinic: found, total, treatment, medicine }) => [found?.id ?? null, total, treatment, medicine]), [['b', 30000, 0, 30000], ['a', 18010, 11010, 7000], [null, 1200, 1000, 200]]);
+  assert.deepEqual(year.months.map(({ month, total, visits }) => [month, total, visits.length]), [['2027-01', 42010, 3], ['2027-02', 300, 1], ['2027-03', 6900, 2]]);
+  assert.deepEqual(year.missing.map(({ id }) => id), ['4']);
+  for (const list of [year.clinics, year.months]) assert.equal(list.reduce((sum, { total }) => sum + total, 0), year.total);
+  const empty = medicalYear(own, '2026');
+  assert.deepEqual([empty.total, empty.clinics, empty.months, empty.missing, empty.received], [0, [], [], [], null]);
+});
+
+test('표 파일에는 숨긴 이름을 쓰지 않고, 이름을 계산식으로 읽지 않게 한다', () => {
+  const named = dataWith(visit('1', 'a', '2027-01-10', 5000, 7000), visit('2', 'b', '2027-02-10', null, 0), visit('3', 's', '2027-03-10', 100));
+  named.clinics = [{ ...clinic('a'), name: '=가짜 "의원", 하나' }, { ...clinic('b'), name: '가짜 의원 b' }, clinic('s', true)];
+  assert.equal(medicalCsv(named, medicalYear(named, '2027')), [
+    '\ufeff"다녀온 날","병원","진료비","약값","합계"',
+    `"2027-01-10","'=가짜 ""의원"", 하나",5000,7000,12000`,
+    '"2027-02-10","가짜 의원 b","",0,0',
+    '"2027-03-10","병원 (이름 숨김)",100,"",100',
+    '"합계","",5100,7000,12100', '',
+  ].join('\r\n'));
 });

@@ -4,8 +4,8 @@ import { h } from './dom.js';
 
 const KEEP_MS = 60000;
 
-export function downloadText(fileName, text) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+export function downloadText(fileName, text, type = 'application/json') {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const link = h('a', { href: url, download: fileName });
   document.body.append(link);
   link.click();

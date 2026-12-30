@@ -299,6 +299,15 @@ export function confirmBackup({ folderName, fileName, isLocked }) {
   ], '파일 저장', { danger: false });
 }
 
+/** 의료비 표를 저장하기 전에 무엇이 들어 있는지 알린다. */
+export function confirmTable(fileName) {
+  return confirm('표 파일로 저장할까요?', [
+    h('p', {}, labeled('저장할 곳', '다운로드 폴더'), h('br'), labeled('파일 이름', fileName)),
+    '다녀온 날, 병원 이름, 진료비와 약값이 들어갑니다. 숨긴 병원은 이름을 쓰지 않습니다.',
+    '이 파일은 잠그지 않습니다. 엑셀이나 구글 스프레드시트로 열 수 있고, 백업 파일이 아니라 복원에는 쓸 수 없습니다.',
+  ], '파일 저장', { danger: false });
+}
+
 /** 백업 폴더를 정한다. folder는 지금 고른 폴더나 null이다. 답은 'pick', 'reset', 그만두면 null이다. */
 export function askBackupFolder(folder) {
   const guide = folder
