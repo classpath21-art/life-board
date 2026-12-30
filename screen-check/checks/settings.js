@@ -22,7 +22,7 @@ export default async function check(open) {
   // 처음에는 세 묶음이 접혀 있어 도구와 함께 한 화면에 들어온다.
   await app.menu('전체');
   const groups = page.locator('.settings .fold-button');
-  assert.deepEqual(await page.locator('.settings .fold-title').allInnerTexts(), ['하루챙김 관리 5개', '환경 설정 6개', '앱 정보 3개']);
+  assert.deepEqual(await page.locator('.settings .fold-title').allInnerTexts(), ['하루챙김 관리 5개', '환경 설정 7개', '앱 정보 3개']);
   assert.deepEqual(await groups.evaluateAll((all) => all.map((group) => group.getAttribute('aria-expanded'))), ['false', 'false', 'false']);
   const [last, nav] = [await groups.last().boundingBox(), await page.locator('.nav').boundingBox()];
   if (page.viewportSize().width < 600) assert.ok(last.y + last.height <= nav.y, '한 화면에 들어오지 않습니다');
@@ -31,7 +31,7 @@ export default async function check(open) {
   await app.look('1-settings');
   const pages = [
     ['병원 관리'], ['약 관리'], ['납부 대상 관리'], ['연금 관리'], ['복용 시간 정하기', '복용 시간'], ['복용 기록'], ['칼로리·당 찾기'],
-    ['화면 밝기'], ['글자체와 크기'], ['접기와 펼치기'], ['말로 등록'], ['읽어 주기'], ['앱 잠금'], ['백업과 복원'], ['사용 방법'], ['알아 두세요'], ['버전'],
+    ['화면 밝기'], ['글자체와 크기'], ['오늘 복용의 해 그림'], ['접기와 펼치기'], ['말로 등록'], ['읽어 주기'], ['앱 잠금'], ['백업과 복원'], ['사용 방법'], ['알아 두세요'], ['버전'],
   ];
   assert.equal(await page.locator('.settings .row, .settings .tool').count(), pages.length + 1);
   const drawing = (locator) => locator.locator('path').first().getAttribute('d');

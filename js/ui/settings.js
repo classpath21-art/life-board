@@ -13,17 +13,18 @@ import { lockLabel } from './lock-setting.js';
 import { storageProblem } from './problem.js';
 import { readLabel } from './read-aloud.js';
 import { row } from './row.js';
+import { sunLabel } from './sun-setting.js';
 import { themeLabel } from './theme.js';
 import { versionLabel } from './version.js';
 import { voiceLabel } from './voice-setting.js';
 
 const tool = (iconName, tone, title, note, onclick) => button([iconBadge(iconName, tone), h('strong', {}, title), h('span', { class: 'row-note' }, note)], onclick, { class: 'tool' });
 
-export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, loadFolds, loadDirectVoice, loadReadAloud, loadLock, foldMemory, actions }) {
+export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, loadSunStyle, loadFolds, loadDirectVoice, loadReadAloud, loadLock, foldMemory, actions }) {
   const status = h('div');
   const folds = foldMemory.state('settings');
   const group = (key, [picture, tone], title, line, ...rows) => foldGroup(folds, key, { picture, tone, title, line, count: `${rows.length}개` }, h('div', { class: 'fold-box' }, rows));
-  const [clinicNote, medicineNote, payeeNote, pensionNote, themeNote, lettersNote, foldsNote, voiceNote, readNote, backupNote, lockNote] = Array.from({ length: 11 }, () => h('span'));
+  const [clinicNote, medicineNote, payeeNote, pensionNote, themeNote, lettersNote, sunNote, foldsNote, voiceNote, readNote, backupNote, lockNote] = Array.from({ length: 12 }, () => h('span'));
 
   const element = h('div', { class: 'narrow' },
     menuHead('list', '전체'),
@@ -45,6 +46,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
         group('preferences', ['noon', 'morning'], '환경 설정', '화면 · 글자 · 소리 · 앱 잠금',
           row('noon', 'morning', '화면 밝기', themeNote, actions.theme),
           row('letters', 'evening', '글자체와 크기', lettersNote, actions.letters),
+          row('morning', 'noon', '오늘 복용의 해 그림', sunNote, actions.sun),
           row('folds', 'visit', '접기와 펼치기', foldsNote, actions.folds),
           row('mic', 'evening', '말로 등록', voiceNote, actions.voice),
           row('speaker', 'noon', '읽어 주기', readNote, actions.reading),
@@ -66,6 +68,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
     pensionNote.textContent = result.ok ? `${result.data.pensions.length}개 · 회사, 개시일, 보증 기간` : '회사, 개시일, 보증 기간';
     themeNote.textContent = themeLabel(loadTheme().mode);
     lettersNote.textContent = lettersLabel(loadLetters());
+    sunNote.textContent = sunLabel(loadSunStyle());
     foldsNote.textContent = foldsLabel(loadFolds());
     voiceNote.textContent = voiceLabel(loadDirectVoice());
     readNote.textContent = `약 설명 · ${readLabel(loadReadAloud())}`;

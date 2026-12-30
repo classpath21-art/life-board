@@ -63,6 +63,7 @@ import { createStoryPage } from './ui/story.js';
 import { createAboutPage, createBackupPage, createReadPage, createThemePage, createLettersPage, createVoicePage } from './ui/settings-pages.js';
 import { createFoldMemory } from './ui/fold.js';
 import { createFoldsPage } from './ui/fold-setting.js';
+import { createSunPage } from './ui/sun-setting.js';
 import { applyLetters } from './ui/letters.js';
 import { applyTheme } from './ui/theme.js';
 import { stopSpeaking } from './ui/speak.js';
@@ -424,6 +425,7 @@ const actions = {
     if (result.ok) applyLetters(letters);
     return result;
   },
+  changeSunStyle: store.saveSunStyle,
   /** 구글 음성 인식을 고를 때는 동의를 받는다. 그만두면 null을 돌려준다. */
   async changeDirectVoice(isOn) {
     if (isOn && !await confirmDirectVoice()) return null;
@@ -466,6 +468,7 @@ const actions = {
   theme: () => navigate('theme'),
   letters: () => navigate('letters'),
   folds: () => navigate('folds'),
+  sun: () => navigate('sun'),
   voice: () => navigate('voice'),
   reading: () => navigate('reading'),
   backup: () => navigate('backup'),
@@ -608,10 +611,10 @@ const actions = {
 
 let updates = null; // 새 버전 알림. 화면을 모두 만든 뒤에 시작한다.
 const foldMemory = createFoldMemory(store);
-const context = { load: store.load, loadFolds: store.loadFolds, foldMemory, loadLastBackup: store.loadLastBackup, getKeepState: keeper.state, getBackupFolder: () => backupFolder, getBackupLock, loadTheme: store.loadTheme, loadLetters: store.loadLetters, loadDirectVoice: store.loadDirectVoice, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
+const context = { load: store.load, loadFolds: store.loadFolds, foldMemory, loadLastBackup: store.loadLastBackup, getKeepState: keeper.state, getBackupFolder: () => backupFolder, getBackupLock, loadTheme: store.loadTheme, loadLetters: store.loadLetters, loadSunStyle: store.loadSunStyle, loadDirectVoice: store.loadDirectVoice, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
-  theme: createThemePage(context), letters: createLettersPage(context), folds: createFoldsPage(context), voice: createVoicePage(context), reading: createReadPage(context), backup: createBackupPage(context), backupLock: createBackupLockPage(context), about: createAboutPage(context), version: createVersionPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
+  theme: createThemePage(context), letters: createLettersPage(context), sun: createSunPage(context), folds: createFoldsPage(context), voice: createVoicePage(context), reading: createReadPage(context), backup: createBackupPage(context), backupLock: createBackupLockPage(context), about: createAboutPage(context), version: createVersionPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
   clinics: createClinicList(context), medicines: createMedicineList(context),
   payees: createPayeeList(context), payKinds: createPayKindList(context), payments: createPayments(context),
   pensions: createPensions(context), pensionList: createPensionList(context),
@@ -862,7 +865,7 @@ const ADD_BUTTON = {
 
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
-  theme: 'settings', letters: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', backupLock: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
+  theme: 'settings', letters: 'settings', sun: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', backupLock: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };

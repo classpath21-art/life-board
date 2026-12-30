@@ -5,6 +5,7 @@ import { isValidDate } from '../rules/dates.js';
 import { SCHEMA_VERSION, emptyData, upgradeData, validateData } from '../rules/items.js';
 import { DEFAULT_FOLDS, foldsProblem } from '../rules/folds.js';
 import { DEFAULT_LETTERS, lettersProblem } from '../rules/letters.js';
+import { SUN_STYLES } from '../rules/rays.js';
 import { isLock } from '../rules/lock.js';
 import { DEFAULT_THEME, themeProblem } from '../rules/theme.js';
 
@@ -14,6 +15,7 @@ export const LAST_BACKUP_KEY = 'lifeboard:last-backup';
 export const THEME_KEY = 'lifeboard:theme';
 export const LETTERS_KEY = 'lifeboard:letters';
 export const FOLDS_KEY = 'lifeboard:folds';
+export const SUN_KEY = 'lifeboard:sun';
 export const DIRECT_VOICE_KEY = 'lifeboard:direct-voice';
 export const READ_ALOUD_KEY = 'lifeboard:read-aloud';
 export const LOCK_KEY = 'lifeboard:lock';
@@ -228,6 +230,26 @@ export function createStore(backend = browserBackend) {
     }
   }
 
+  /** 오늘 복용의 해 그림의 모양. 없거나 잘못되었으면 기본이다. */
+  function loadSunStyle() {
+    try {
+      const style = backend.getItem(SUN_KEY);
+      return SUN_STYLES.includes(style) ? style : SUN_STYLES[0];
+    } catch {
+      return SUN_STYLES[0];
+    }
+  }
+
+  function saveSunStyle(style) {
+    if (!SUN_STYLES.includes(style)) return failure('invalid', '해 그림의 모양이 올바르지 않습니다.');
+    try {
+      backend.setItem(SUN_KEY, style);
+      return { ok: true };
+    } catch {
+      return failure('write-failed', '해 그림의 모양을 저장하지 못했습니다.');
+    }
+  }
+
   /** 구글 음성 인식에 동의하고 골랐는지. 없거나 읽을 수 없으면 고르지 않은 것이다. */
   function loadDirectVoice() {
     try {
@@ -307,7 +329,7 @@ export function createStore(backend = browserBackend) {
     }
   }
 
-  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadLetters, saveLetters, loadFolds, saveFolds, loadDirectVoice, saveDirectVoice, loadReadAloud, saveReadAloud, loadLock, saveLock, loadBackupLock, saveBackupLock };
+  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadLetters, saveLetters, loadFolds, saveFolds, loadSunStyle, saveSunStyle, loadDirectVoice, saveDirectVoice, loadReadAloud, saveReadAloud, loadLock, saveLock, loadBackupLock, saveBackupLock };
 }
 
 /**

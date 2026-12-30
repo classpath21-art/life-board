@@ -3,7 +3,7 @@
 import { timeLocal, todayLocal } from '../rules/dates.js';
 import { restingMedicines, todayDoses, weekDoses } from '../rules/doses.js';
 import { HIDDEN_RAY, rayColors, sunRays } from '../rules/rays.js';
-import { button, h, svg } from './dom.js';
+import { button, h } from './dom.js';
 import { SLOT_LABEL, formatDate, formatTime, formatWeekday } from './format.js';
 import { backTo, pageHead } from './heading.js';
 import { icon, iconBadge } from './icon.js';
@@ -12,6 +12,7 @@ import { medicineBadge } from './look.js';
 import { mustBadge } from './must.js';
 import { storageProblem } from './problem.js';
 import { rayDot } from './ray.js';
+import { sunPicture } from './sun.js';
 
 const nameOf = ({ medicine, hidden }) => (hidden ? '약 (이름 숨김)' : medicine.name);
 
@@ -61,33 +62,12 @@ function summaryLine(state, entries) {
   ]);
 }
 
-// 앱 아이콘(icons/icon.svg)의 언덕. 아이콘은 512, 해 그림은 80 크기라 줄여서 그린다.
-const HILLS = ['M0 300C130 240 300 250 512 320V512H0Z', 'M0 390C170 320 340 350 512 400V512H0Z', 'M0 460C180 410 350 420 512 465V512H0Z'];
-
-// 앱 아이콘을 닮은 해. 햇살을 약끼리 똑같이 나누고, 기록한 약의 햇살을 그 약의 햇살 색으로 켠다.
-function sun(all, colors) {
-  const done = all.filter(({ dose }) => dose).length;
-  const { rays, isWide } = sunRays(all.map(({ dose }) => Boolean(dose)));
-  const each = 360 / rays.length;
-  const isShared = rays.length > all.length;
-  const colorOf = (index) => {
-    const entry = all[index];
-    return entry && !entry.hidden ? colors.get(entry.medicine.id)?.color ?? HIDDEN_RAY : HIDDEN_RAY;
-  };
-  return svg('svg', { class: 'sun', viewBox: '0 0 80 80', role: 'img', 'aria-label': `${all.length}개 중 ${done}개 기록함` },
-    svg('rect', { class: 'sun-sky', width: '80', height: '80' }),
-    svg('g', { class: 'sun-hills', transform: 'scale(0.15625)' }, HILLS.map((d) => svg('path', { d }))),
-    rays.map(({ index, isOn }, order) => svg('path', {
-      class: isOn ? `sun-ray sun-${colorOf(index)}` : 'sun-ray sun-off',
-      d: isWide ? 'M40 5v4' : 'M40 5.5v8',
-      transform: `rotate(${(order + (isShared ? 0.5 : 0)) * each} 40 40)`,
-    })),
-    svg('circle', { class: 'sun-disc', cx: '40', cy: '40', r: isWide ? '24' : '19.5' }),
-    svg('text', { x: '40', y: '45.6' }, `${done}/${all.length}`));
-}
+// 기록한 약의 햇살을 그 약의 햇살 색으로 켠 해.
+const sun = (all, colors, style) => sunPicture(all.map(({ dose }) => Boolean(dose)),
+  (index) => (all[index].hidden ? HIDDEN_RAY : colors.get(all[index].medicine.id)?.color ?? HIDDEN_RAY), style);
 
 // 오늘 얼마나 기록했는지와 다음에 할 일. 누르면 아래의 때별 기록을 펴거나 접는다. missed는 어제 빠진 기록이다.
-function hero(slots, all, colors, doseTimes, missed, props) {
+function hero(slots, all, picture, doseTimes, missed, props) {
   const countMust = (entries) => entries.filter(({ medicine }) => medicine.must).length;
   const mustLeft = countMust(all.filter(({ dose }) => !dose));
   const mustMissed = countMust(missed);
@@ -97,7 +77,7 @@ function hero(slots, all, colors, doseTimes, missed, props) {
   if (all.length === 0) title = '오늘 먹을 약이 없어요';
   else if (done === all.length) title = '오늘 약을 모두 기록했어요';
   return h('button', { type: 'button', class: 'hero dose-hero', ...props },
-    all.length > 0 ? sun(all, colors) : iconBadge('check', 'medicine'),
+    picture,
     h('span', { class: 'fold-text' }, h('span', { class: 'fold-title' }, title),
     mustLeft > 0 ? h('span', { class: 'fold-line must-left' }, `꼭 챙길 약 ${mustLeft}개 남음`) : null,
     next
@@ -109,7 +89,7 @@ function hero(slots, all, colors, doseTimes, missed, props) {
 }
 
 /** 현황판의 오늘 복용. 맨 위 카드만 두고 접어 두며, 기록할 때가 되면 저절로 펼치고 기록을 마치면 접는다. 복용 기간인 약이 없으면 null을 돌려준다. */
-export function createTodayDoses(actions) {
+export function createTodayDoses({ loadSunStyle, actions }) {
   // 직접 펴거나 접은 것. 날이 바뀌면 잊는다.
   let toggled = new Map();
   let toggledDay = null;
@@ -156,7 +136,7 @@ export function createTodayDoses(actions) {
           return h('section', { class: 'fold' }, h('h3', {}, toggle), body);
         }),
         button([icon('calendar'), h('span', {}, missed.length > 0 ? `복용 기록 보기 · 어제 기록 없음 ${missed.length}건` : '복용 기록 보기'), icon('next', 'row-mark')], actions.doses, { class: 'sheet-link' })));
-    const top = hero(slots, all, colors, data.doseTimes, missed, { 'aria-controls': details.id, onclick: () => {
+    const top = hero(slots, all, all.length > 0 ? sun(all, colors, loadSunStyle()) : iconBadge('check', 'medicine'), data.doseTimes, missed, { 'aria-controls': details.id, onclick: () => {
       whole.open = details.hidden;
       setWhole(whole.open);
     } });
