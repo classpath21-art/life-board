@@ -69,11 +69,15 @@ export default async function check(open) {
   await app.has('© 2026 하루챙김 Life Board');
   assert.ok(await page.locator('.copyright img').evaluate((image) => image.complete && image.naturalWidth > 0));
   await app.look('2-version');
+  // 같은 날 여러 번 고쳐도 구분되도록 시각까지 보인다.
+  assert.match(await app.text(page.locator('.version .hint')), /^\d{4}년 \d+월 \d+일 (오전|오후) \d+:\d{2}에 고침$/);
   // 접혀 있어도 버전마다 바뀐 것이 한 줄로 보인다.
   await app.button(/^바뀐 내용 10개/).click();
   const summaries = page.locator('.help summary .row-note');
   assert.equal(await summaries.count(), 10);
   assert.ok((await summaries.evaluateAll((all) => all.map((note) => note.getBoundingClientRect().height))).every((height) => height < 30), '요약이 두 줄입니다');
+  const titles = await page.locator('.help summary').allInnerTexts();
+  assert.ok(titles.every((title) => /^버전 \d+ · \d+월 \d+일 (오전|오후) \d+:\d{2}/.test(title)), titles.join(', '));
   await app.look('2-version-list');
   await app.button('새 버전 확인').click();
   await status.getByText('✓ 최신 버전입니다').waitFor();
