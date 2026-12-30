@@ -468,6 +468,7 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .fixed-type { margin-bottom: 1rem; font-weight: 600; }
 input[type="radio"], input[type="checkbox"] { flex: none; width: 1.375rem; height: 1.375rem; margin: 0; accent-color: var(--accent); }
 .check { display: flex; align-items: center; gap: 0.75rem; min-height: 3rem; margin-bottom: 1rem; cursor: pointer; }
+.claims .sheet > .check { margin: 0; padding-block: 0.625rem; }
 .preview { margin-bottom: 1rem; padding: 0.75rem; border-radius: var(--round-button); background: var(--soft); font-weight: 600; }
 .form-actions { display: flex; flex-wrap: wrap; gap: 0.625rem; margin-top: 1rem; }
 .form-actions button { flex: 1 1 7rem; }
