@@ -88,7 +88,7 @@ export function createLettersPicker({ loadLetters, onChange }) {
     elements: [
       h('section', { class: 'sheet letters-sample', 'aria-label': '보기 글' }, h('div', { class: 'sheet-body' },
         h('p', { class: 'letters-amount' }, '관리비 264,000원'),
-        h('p', {}, '납부기한 12월 28일 (월) · 1일 뒤'),
+        h('p', {}, '납부기한 12월 28일 (월) · 1일 남음'),
         h('p', { class: 'row-note' }, '고르면 앱의 모든 글자가 바로 바뀝니다.'))),
       group('글자 크기', sizes),
       group('글자체', faces, 'letter-faces'),

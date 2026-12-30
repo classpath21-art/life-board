@@ -1,7 +1,7 @@
 // 흐름 화면: 약, 방문, 납부를 같은 날짜 눈금 위에 그린다. 그림의 내용은 모두 글자로도 보여준다.
 
 import { findEntry } from '../rules/catalog.js';
-import { medicineDaysLeft, todayLocal } from '../rules/dates.js';
+import { daysBetween, medicineDaysLeft, todayLocal } from '../rules/dates.js';
 import { buildFlow, flowPosition, inRange, medicineDay, monthStarts, pointDate } from '../rules/flow.js';
 import { isHidden, itemTitle } from '../rules/names.js';
 import { statusTag } from './card.js';
@@ -70,7 +70,7 @@ function medicineRow(item, data, range, today, actions) {
   if (isHidden(item, data)) title = `${TYPE_LABEL.medicine} (이름 숨김)`;
   const day = medicineDay(item, today);
   let progress = `${item.days}일 중 ${day}일째 · 남은 약 ${medicineDaysLeft(item, today)}일분`;
-  if (day === 0) progress = `${item.days}일분 · ${formatRelative(item.startDate, today)} 시작`;
+  if (day === 0) progress = `${item.days}일분 · ${daysBetween(today, item.startDate)}일 뒤 시작`;
   if (item.dueDate < today) progress = `${item.days}일분 · 소진일 ${formatRelative(item.dueDate, today)}`;
   return flowRow(title, item, [`${formatDate(item.startDate, today)} ~ ${formatDate(item.dueDate, today)}`, progress],
     medicineChart(item, range, today), data, today, actions);

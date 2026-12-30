@@ -93,7 +93,7 @@ export function formatShortDate(date, today) {
 export function formatRelative(date, today) {
   const days = daysBetween(today, date);
   if (days === 0) return '오늘';
-  return days < 0 ? `${-days}일 지남` : `${days}일 뒤`;
+  return days < 0 ? `${-days}일 지남` : `${days}일 남음`;
 }
 
 /** 이번 달보다 뒤인 날짜의 달. 다음 달이면 '다음 달(1월)', 그 뒤면 '2월'이고, 이번 달이거나 지났으면 null이다. */
