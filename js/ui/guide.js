@@ -5,6 +5,8 @@ import { createFoldState, foldLine, foldText, foldToggle } from './fold.js';
 import { backTo, pageHead } from './heading.js';
 import { icon } from './icon.js';
 import { ASK_LABEL, completeButton, kindBadge, kindIcon, statusText } from './kind.js';
+import { mustBadge } from './must.js';
+import { rayDot } from './ray.js';
 import { goTo, rowAction } from './row.js';
 
 const nothing = () => {};
@@ -44,6 +46,8 @@ const groups = () => [
     [kindBadge('medicine'), '초록 알약 그림', '초록은 약', '먹는 약과 복용 기록'],
     [kindBadge('payment'), '보라 카드 그림', '보라는 납부', '내야 할 돈과 지출'],
     [kindBadge('pension'), '노란 은행 그림', '노랑은 연금', '받는 돈'],
+    [mustBadge(), '이름 옆의 꼭 표시', '꼭 챙길 약', '약 관리에서 직접 켠 약입니다.'],
+    [rayDot('blue'), '이름 옆의 파란 점', '햇살 색', '현황판의 해 그림에서 그 약의 햇살 색입니다.'],
     [statusText('done', 'payment', '납부 완료'), '체크가 있는 초록 글자 납부 완료', '끝난 일', '체크는 끝났다는 뜻입니다. 종류와 관계없이 같은 색입니다.'],
     [statusText('planned', 'payment', '납부 예정'), '보라 글자 납부 예정', '아직 남은 일', '종류의 색으로 씁니다.'],
     [statusText('today', 'payment', '오늘 납부'), '주황 글자 오늘 납부', '오늘 할 일', '주황 글자입니다.'],

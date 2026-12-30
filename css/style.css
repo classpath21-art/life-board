@@ -271,7 +271,7 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .guide-sample { display: grid; }
 .guide-sample button { padding-inline: 0.5rem; }
 .sheet .guide-sample > * { margin: 0; }
-.guide-sample > :is(.back-to, .row-edit, .tag) { justify-self: start; }
+.guide-sample > :is(.back-to, .row-edit, .tag, .must-badge) { justify-self: start; }
 
 .help { padding-block: 0; }
 .help summary { padding-block: 0.875rem; }
