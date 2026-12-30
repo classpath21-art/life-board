@@ -2,12 +2,33 @@
 
 import { todayLocal } from '../rules/dates.js';
 import { currentMedicines } from '../rules/hospital.js';
+import { homeMeasures } from '../rules/measures.js';
 import { button, h } from './dom.js';
-import { createFoldState, foldGroup } from './fold.js';
-import { formatFullDate } from './format.js';
+import { createFoldState, foldDetails, foldGroup } from './fold.js';
+import { formatFullDate, formatShortDate } from './format.js';
 import { backTo, pageHead } from './heading.js';
+import { TIMING_LABEL, rangeText } from './measures.js';
 import { slotText } from './medicines.js';
 import { storageProblem } from './problem.js';
+
+const MEASURE_NAME = { pressure: '혈압', before: `혈당, ${TIMING_LABEL.before}`, after: `혈당, ${TIMING_LABEL.after}` };
+
+/** 집에서 잰 평균. 날짜별 표는 접어 둔다. 숫자만 보여주고 참고 범위, 맥박, 메모는 넣지 않는다. */
+function measureSection(data, today) {
+  const list = homeMeasures(data, today);
+  if (list.length === 0) return null;
+  const table = ({ name, days }) => h('table', { class: 'show-table' }, h('caption', {}, MEASURE_NAME[name]),
+    h('thead', {}, h('tr', {}, h('td', {}), h('th', { scope: 'col' }, '아침'), h('th', { scope: 'col' }, '저녁'))),
+    h('tbody', {}, days.map(({ date, morning, evening }) => h('tr', {}, h('th', { scope: 'row' }, formatShortDate(date, today)), [morning, evening].map((values) => h('td', {}, values === null ? '–' : values.join(' / ')))))));
+  const tables = list.filter(({ days }) => days.length > 0);
+  return h('section', { class: 'group' }, h('h2', { class: 'section-title' }, '집에서 잰 혈압·혈당 · 최근 30일 평균'), h('ul', { class: 'sheet show-list' },
+    list.map(({ name, totals, last }) => h('li', {},
+      h('p', { class: 'show-how' }, MEASURE_NAME[name]),
+      h('strong', { class: 'show-name' }, `${totals.map(({ average }) => average).join(' / ')}${name === 'pressure' ? '' : ' mg/dL'}`),
+      h('p', { class: 'hint' }, `최저~최고: ${totals.map(rangeText).join(' / ')}`),
+      h('p', { class: 'hint' }, `${totals[0].count}번 잼 · 마지막 ${formatShortDate(last, today)}`))),
+    tables.length > 0 ? h('li', { class: 'show-days' }, foldDetails('날짜별로 보기', h('p', { class: 'hint' }, '최근 7일, 낮 12시 전은 아침'), tables.map(table))) : null));
+}
 
 /** 열 때마다 새로 만들어, 나갔다 오면 이름을 다시 숨긴다. from은 연 화면(board, settings)이고, 그 밖이면 약 관리로 나간다. */
 export function createHospitalPage({ load, actions }, from) {
@@ -63,6 +84,7 @@ export function createHospitalPage({ load, actions }, from) {
       ...(others.length > 0 ? [foldGroup(folds, 'others', {
         picture: 'pill', tone: 'medicine', title: '영양제·그 밖의 약', line: '지금 먹는 것', count: `${others.length}개`,
       }, h('ul', { class: 'fold-box show-list' }, others.map(medicineRow)))] : []),
+      ...[measureSection(result.data, today)].filter(Boolean),
       h('p', { class: 'hint' }, '하루챙김에 적어 둔 것만 나옵니다. 적지 않은 약과 알레르기는 따로 말씀하세요.'));
   }
 

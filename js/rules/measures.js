@@ -116,6 +116,33 @@ export function summarize(entries, key, place) {
   return { count: values.length, average: Math.round(values.reduce((sum, value) => sum + value, 0) / values.length), min: Math.min(...values), max: Math.max(...values) };
 }
 
+/** 병원에서 보여 줄 때의 기간. 평균은 30일, 날짜별 표는 7일이다. */
+const SHOW_DAYS = 30;
+const TABLE_DAYS = 7;
+const SHOW_KINDS = [{ name: 'pressure', kind: 'pressure', keys: ['high', 'low'] }, { name: 'before', kind: 'sugar', timing: 'before', keys: ['value'] }, { name: 'after', kind: 'sugar', timing: 'after', keys: ['value'] }];
+
+/**
+ * 병원에서 보여 줄 것. 집에서 잰 것만 쓰고, 30일 동안 잰 것이 없는 종류는 뺀다.
+ * totals는 항목마다의 summarize, last는 마지막에 잰 날이다. days는 7일의 { date, morning, evening }이고 최근 날이 앞이다.
+ * 낮 12시 전을 아침, 그 뒤를 저녁으로 본다. 같은 때에 여러 번 쟀으면 평균이고, 시간을 비운 것은 넣지 않는다.
+ */
+export function homeMeasures(data, today) {
+  return SHOW_KINDS.flatMap(({ name, kind, timing, keys }) => {
+    const entries = measuresIn(data, { kind, timing, days: SHOW_DAYS }, today).filter(({ place }) => place === 'home');
+    if (entries.length === 0) return [];
+    const from = addDays(today, 1 - TABLE_DAYS);
+    const timed = entries.filter(({ date, time }) => date >= from && time !== null);
+    const half = (date, isMorning) => {
+      const list = timed.filter((entry) => entry.date === date && entry.time < '12:00' === isMorning);
+      return list.length > 0 ? keys.map((key) => summarize(list, key, 'home').average) : null;
+    };
+    return [{
+      name, totals: keys.map((key) => summarize(entries, key, 'home')), last: entries[0].date,
+      days: [...new Set(timed.map(({ date }) => date))].map((date) => ({ date, morning: half(date, true), evening: half(date, false) })),
+    }];
+  });
+}
+
 /** 보여줄 참고 범위. 의사가 알려 준 것을 적었으면 그것을 쓴다. min은 null일 수 있다. */
 export function rangeOf(data, name) {
   const own = data.measureRanges[name];

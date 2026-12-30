@@ -10,6 +10,10 @@ export default async function check(open) {
       draft.medicines.push({ ...entry, id, name, directions: '한 번에 1알, 식후 30분', ...extra });
       draft.items.push({ ...item, id: `item-${id}`, medicineId: id, ...period });
     };
+    draft.measures = [[27, '07:40', 128, 82], [26, '07:35', 129, 83], [26, '21:10', 133, 86], [12, '10:00', 160, 99, 'clinic'], [1, '07:40', 138, 89]].map(([day, time, high, low, place = 'home']) => ({
+      id: `m-${day}-${time}`, kind: 'pressure', date: `2026-12-${String(day).padStart(2, '0')}`, time, place, high, low, pulse: 70, memo: '예시 혈압 메모',
+    }));
+    draft.measures.push({ id: 's', kind: 'sugar', date: '2026-12-26', time: '07:30', place: 'home', value: 108, timing: 'before', memo: '' });
     add('m1', '예시약 나', {}, { clinicId: 'hidden' });
     add('m2', '예시약 다', {}, { startDate: '2026-12-01', days: 10, dueDate: '2026-12-10' });
     add('m3', '예시 영양제', { slots: ['morning'] }, { clinicId: null });
@@ -61,8 +65,19 @@ export default async function check(open) {
   await button(/^병원에서 보여 주기/).click();
   assert.equal(await app.title(), '병원에서 보여 주기');
   await app.has('2026년 12월 27일 (일) 기준');
-  assert.deepEqual(await page.locator('.show-name').allTextContents(), ['예시 조영제', '예시약 가', '이름 숨긴 약', '예시약 다', '예시 영양제']);
+  assert.deepEqual(await page.locator('.show-name').allTextContents(), ['예시 조영제', '예시약 가', '이름 숨긴 약', '예시약 다', '예시 영양제', '132 / 85', '108 mg/dL']);
   await app.has('지금 먹는 처방약 3개');
+  // 집에서 잰 평균만 숫자로 나온다. 날짜별 표는 누르면 펼쳐진다.
+  await app.has('집에서 잰 혈압·혈당 · 최근 30일 평균 혈압 132 / 85 최저~최고: 128~138 / 82~89 4번 잼 · 마지막 12월 27일 혈당, 먹기 전 108 mg/dL');
+  await app.hasNot('예시 혈압 메모');
+  await app.hasNot('12월 26일 129');
+  await page.getByText('날짜별로 보기').scrollIntoViewIfNeeded();
+  await app.look('4-measures');
+  await page.getByText('날짜별로 보기').click();
+  await app.has('혈압 아침 저녁 12월 27일 128 / 82 – 12월 26일 129 / 83 133 / 86');
+  await page.locator('.show-table').last().scrollIntoViewIfNeeded();
+  await app.look('4-days');
+  await page.getByText('날짜별로 보기').click();
   await app.has('적어 둔 기간이 2026년 12월 10일 (목)에 끝났습니다.');
   await app.hasNot('예시약 나');
   await app.hasNot('예시 병명');
