@@ -12,6 +12,7 @@ import {
 import { ASK_LABEL, completeButton, dueBadges, kindBadge, statusText } from './kind.js';
 import { medicineBadge } from './look.js';
 import { mustBadge } from './must.js';
+import { questionsButton } from './questions.js';
 import { rowAction } from './row.js';
 
 function detailText(item, data, today) {
@@ -82,7 +83,8 @@ export function boardCard(item, data, today, actions, { inFold = false } = {}) {
         extras.map((text) => h('p', {}, text)),
         h('p', {}, labeled(DUE_LABEL[item.type], h('span', { class: 'keep' }, date))),
         h('p', { class: 'card-detail' }, detailText(item, data, today)))),
-    doneButton(item, name, actions));
+    doneButton(item, name, actions),
+    item.type === 'visit' ? questionsButton(data, item.clinicId, name, actions) : null);
 }
 
 /** 일정 목록의 카드. 본문을 누르면 수정한다. 종류의 그림은 묶음의 제목에 있으므로 약의 그림만 넣는다. */
@@ -110,6 +112,7 @@ export function listCard(item, data, today, actions) {
             item.type === 'payment' && !item.skipped ? h('span', { class: 'card-detail' }, detailText(item, data, today)) : null,
             item.type === 'visit' ? h('span', {}, formatVisitCost(item)) : null]
           : h('span', { class: 'card-detail' }, detailText(item, data, today)),
+        item.type === 'visit' && item.advice ? h('span', { class: 'card-memo' }, labeled('들은 말', item.advice)) : null,
         item.memo ? h('span', { class: 'card-memo' }, item.memo) : null,
         rowAction('수정'))),
     done

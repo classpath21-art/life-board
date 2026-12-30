@@ -298,6 +298,8 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .card-main { grid-area: 1 / 1 / 3 / -1; display: grid; grid-template: subgrid / subgrid; }
 .card-meta { grid-column: 1 / -1; }
 .card > button:not(.card-main) { grid-row: 2; grid-column: 2; }
+.card > .card-more.go-to { grid-row: 4; grid-column: 1 / -1; margin: 0.75rem 0 0; background: var(--bg); }
+.fold-box .card-more.go-to { background: var(--surface); }
 .card-body { grid-row: 2; }
 .card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-bottom: 0.25rem; color: var(--muted); }
 .badge { color: var(--status); font-weight: 700; }
@@ -599,6 +601,19 @@ dialog .field textarea.short { min-height: 3rem; }
 .kind-medicine .fold-body > .go-to { margin: 0 0 0.75rem; }
 .allergy-add { padding-block: 0.75rem; }
 .allergy-add button { width: 100%; }
+/* 진료 때 물어볼 것. 진료실에서 보므로 글자를 크게 한다. */
+.question-list > li { display: flex; align-items: center; gap: 0.5rem; }
+.question-list > li + li { border-top: 1px solid var(--line); }
+.question-list > li > button:last-child { flex: none; padding-inline: 0.5rem; border-color: transparent; background: none; color: var(--muted); }
+.question { display: flex; flex: 1; align-items: center; gap: 0.75rem; min-width: 0; padding: 0.75rem 0; border: 0; background: none; font-size: 1.25rem; line-height: 1.4; text-align: left; }
+.question-box { flex: none; display: grid; place-items: center; width: 1.875rem; height: 1.875rem; border: 2px solid var(--accent); border-radius: 0.5625rem; color: var(--on-accent); }
+.question[aria-checked="true"] .question-box { background: var(--accent); }
+.question[aria-checked="true"] .question-text > :first-child { color: var(--muted); font-weight: 400; }
+.question-text { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.question-done { color: var(--accent); font-size: 1.0625rem; }
+.questions form { margin-block: 1.25rem 0.75rem; }
+.questions .group { margin-top: 1.5rem; }
+.advice { font-size: 1.1875rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* 그림이 글자 크기를 따라 커지므로 안의 숫자는 그림의 단위로 적는다. rem이면 두 번 커진다. */
 .sun text { fill: #17362b; font-size: 16px; font-weight: 700; text-anchor: middle; }
 .dose-row { padding-block: 0.75rem; border-bottom: 1px solid var(--line); }

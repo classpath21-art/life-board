@@ -4,6 +4,7 @@ import { countUsage, latestVisitDate } from '../rules/clinics.js';
 import { createCatalogList } from './catalog.js';
 import { button, h, labeled } from './dom.js';
 import { formatDate } from './format.js';
+import { questionsButton } from './questions.js';
 import { showToast } from './toast.js';
 import { kindBadge } from './kind.js';
 
@@ -16,7 +17,8 @@ async function copyAddress(address) {
   }
 }
 
-function clinicCard(clinic, { items }, today, actions) {
+function clinicCard(clinic, data, today, actions) {
+  const { items } = data;
   const { visits, medicines } = countUsage(items.filter((item) => item.clinicId === clinic.id));
   const lastVisit = latestVisitDate(items, clinic.id, today);
   const visited = labeled('최근 방문', lastVisit ? formatDate(lastVisit, today) : '없음');
@@ -26,6 +28,7 @@ function clinicCard(clinic, { items }, today, actions) {
     h('p', {}, labeled('주소', clinic.address ?? '없음')),
     h('p', {}, labeled('일정', `방문 ${visits}건 · 약 ${medicines}건`)),
     clinic.memo ? h('p', { class: 'card-memo' }, clinic.memo) : null,
+    questionsButton(data, clinic.id, clinic.name, actions),
     h('div', { class: 'entry-actions' },
       // 누르면 기기의 전화 앱이 번호를 채워 열린다. 바로 걸리지는 않는다.
       clinic.phone ? h('a', { class: 'link-button', href: `tel:${clinic.phone.replace(/[^\d+]/g, '')}`, 'aria-label': `${clinic.name} 전화` }, '전화') : null,

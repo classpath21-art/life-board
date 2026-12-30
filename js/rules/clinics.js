@@ -8,13 +8,31 @@ export function countUsage(items) {
   return { visits, medicines: items.length - visits };
 }
 
-export const clinicCatalog = createCatalog({
+const catalog = createCatalog({
   list: 'clinics', ref: 'clinicId', label: '병원',
   describeUsage(items) {
     const { visits, medicines } = countUsage(items);
     return `방문 ${visits}건, 약 ${medicines}건`;
   },
 });
+
+/** 병원을 지우면 그 병원에서 물어볼 것도 지우고, 되돌리면 함께 되돌린다. */
+export const clinicCatalog = {
+  ...catalog,
+  remove(data, id) {
+    const result = catalog.remove(data, id);
+    if (!result.ok) return result;
+    return {
+      ...result,
+      data: { ...result.data, questions: data.questions.filter((question) => question.clinicId !== id) },
+      questions: data.questions.filter((question) => question.clinicId === id),
+    };
+  },
+  restore(data, removal) {
+    const result = catalog.restore(data, removal);
+    return result.ok ? { ...result, data: { ...result.data, questions: [...data.questions, ...removal.questions] } } : result;
+  },
+};
 
 /** 숫자만 쓴 국내 번호에 하이픈을 넣는다. 다른 모양이면 쓴 그대로 둔다. */
 export function formatPhone(text) {

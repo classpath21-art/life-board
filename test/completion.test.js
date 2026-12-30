@@ -4,14 +4,14 @@ import { completeItem, undoComplete } from '../js/rules/completion.js';
 import { createItem, validateData } from '../js/rules/items.js';
 
 const payee = { id: 'p', name: '가짜 납부', kindId: null, organization: null, method: null, varies: false, endDate: null, memo: '', sensitive: false };
-const doseDefaults = { doseTimes: { morning: '08:00', noon: '12:30', evening: '19:00', bedtime: '22:00' }, doses: [], allergies: [], payees: [payee], payKinds: [], pensions: [], deposits: [] };
+const doseDefaults = { doseTimes: { morning: '08:00', noon: '12:30', evening: '19:00', bedtime: '22:00' }, doses: [], questions: [], allergies: [], payees: [payee], payKinds: [], pensions: [], deposits: [] };
 
 const medicineEntry = { id: 'x', name: '가짜 약', condition: null, directions: null, manufacturer: null, effects: null, dosage: null, memo: '', slots: [], schedule: { kind: 'daily' }, look: null, photo: null, ray: null, must: false, prescribed: true };
 
 const today = '2027-06-15';
 
 function dataWith(...items) {
-  return { schemaVersion: 17, ...doseDefaults, medicines: [medicineEntry], clinics: [{ id: 'c', name: '가짜 의원', phone: '02-000-0000', address: '가짜 주소', memo: '', sensitive: false }], items };
+  return { schemaVersion: 18, ...doseDefaults, medicines: [medicineEntry], clinics: [{ id: 'c', name: '가짜 의원', phone: '02-000-0000', address: '가짜 주소', memo: '', sensitive: false }], items };
 }
 
 function monthly(dueDate = '2027-01-31') {

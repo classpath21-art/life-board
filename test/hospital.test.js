@@ -24,7 +24,7 @@ test('버전 16의 약은 모두 처방약으로, 알레르기·부작용은 빈
   const data = upgradeData(before);
   assert.deepEqual(before, version16());
   assert.equal(validateData(data), null);
-  assert.deepEqual(data, { ...before, schemaVersion: 17, allergies: [], medicines: [medicine('a', '가짜 약 가')] });
+  assert.deepEqual(data, { ...before, schemaVersion: 18, allergies: [], medicines: [medicine('a', '가짜 약 가')] });
   assert.deepEqual(parseBackup(JSON.stringify(before)).data, data);
 });
 

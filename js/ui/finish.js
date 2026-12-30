@@ -49,8 +49,8 @@ function ask(title, label, { fields, parse, onSave, oninput }, ...content) {
 }
 
 /**
- * 다녀왔는지 확인하고 병원비와 다음 방문일을 함께 받는다. name은 병원 이름이고 숨긴 방문이면 null이다.
- * 답은 { changes: 병원비, hasCosts, added: 다음 방문이나 null, wantsMedicine }이다.
+ * 다녀왔는지 확인하고 병원비, 들은 말, 다음 방문일을 함께 받는다. name은 병원 이름이고 숨긴 방문이면 null이다.
+ * 답은 { changes: 병원비와 들은 말, hasCosts, added: 다음 방문이나 null, wantsMedicine }이다.
  */
 export function askVisitDone({ item, name }, onSave) {
   const today = todayLocal();
@@ -60,6 +60,9 @@ export function askVisitDone({ item, name }, onSave) {
   };
   for (const [key, field] of Object.entries(costs)) field.control.value = groupDigits(item[key] ?? '');
   costs.medicineCost.element.append(hint(MEDICINE_COST_HINT));
+  const advice = createField('visit-advice', '들은 말 (선택)', h('textarea', { rows: '2', class: 'short' }), 'note');
+  advice.control.value = item.advice;
+  advice.element.append(hint('다음 진료 전에 물어볼 것 화면에서 다시 볼 수 있습니다.'));
   const next = { dueDate: createField('next-dueDate', '다음 방문일', dateInput(), 'calendar'), time: createField('next-time', '시간 (선택)', timeInput(), 'clock') };
   const nextArea = h('div', {}, Object.values(next).map((field) => field.element));
   const hasNext = yesNo('has-next', '다음 방문일을 정했나요?', nextArea);
@@ -74,12 +77,13 @@ export function askVisitDone({ item, name }, onSave) {
       const follow = !item.repeat && hasNext.isYes()
         ? parseNext(item, { dueDate: next.dueDate.control.value, time: next.time.control.value, timeIncomplete: next.time.control.validity.badInput }) : null;
       if (!parsed.ok || follow?.ok === false) return { ok: false, errors: { ...parsed.errors, ...follow?.errors } };
-      return { ok: true, answer: { changes: parsed.fields, hasCosts: hasCost(parsed.fields), added: follow && buildItem(follow.fields), wantsMedicine: wantsMedicine.isYes() } };
+      return { ok: true, answer: { changes: { ...parsed.fields, advice: advice.control.value }, hasCosts: hasCost(parsed.fields), added: follow && buildItem(follow.fields), wantsMedicine: wantsMedicine.isYes() } };
     },
   },
   h('p', {}, `${DUE_LABEL.visit}: ${formatDate(item.dueDate, today)} · ${formatRelative(item.dueDate, today)}`),
   item.dueDate > today ? h('p', { class: 'warning' }, '아직 방문일이 되지 않았습니다.') : null,
   Object.values(costs).map((field) => field.element),
+  advice.element,
   item.repeat ? (nextDate && hint(`다음 방문: ${formatDate(nextDate, today)}`)) : [hasNext.element, nextArea],
   wantsMedicine.element);
 }

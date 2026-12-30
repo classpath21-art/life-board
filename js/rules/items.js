@@ -3,13 +3,13 @@
 import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 
-const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses'];
+const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses', 'questions'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
 const TYPE_KEYS = {
   payment: ['payeeId', 'amount', 'repeat', 'skipped'],
-  visit: ['clinicId', 'time', 'repeat', 'treatmentCost', 'medicineCost'],
+  visit: ['clinicId', 'time', 'repeat', 'treatmentCost', 'medicineCost', 'advice'],
   medicine: ['startDate', 'days', 'months', 'clinicId', 'medicineId'],
 };
 const REPEAT_KEYS = {
@@ -24,6 +24,7 @@ const CLINIC_KEYS = ['id', 'name', 'phone', 'address', 'memo', 'sensitive'];
 const MEDICINE_TEXTS = ['condition', 'directions', 'manufacturer', 'effects', 'dosage'];
 const MEDICINE_KEYS = ['id', 'name', ...MEDICINE_TEXTS, 'memo', 'slots', 'schedule', 'look', 'photo', 'ray', 'must', 'prescribed'];
 const ALLERGY_KEYS = ['id', 'name', 'symptom'];
+const QUESTION_KEYS = ['id', 'clinicId', 'text', 'asked'];
 
 const PAYEE_KEYS = ['id', 'name', 'kindId', 'organization', 'method', 'varies', 'endDate', 'memo', 'sensitive'];
 const PAY_KIND_KEYS = ['id', 'category', 'name'];
@@ -71,7 +72,7 @@ const DOSE_KEYS = ['medicineId', 'date', 'slot', 'status', 'time'];
 export function emptyData() {
   return {
     schemaVersion: SCHEMA_VERSION, clinics: [], medicines: [], allergies: [], payees: [], payKinds: defaultPayKinds(), pensions: [], deposits: [], items: [],
-    doseTimes: { ...DOSE_TIMES }, doses: [],
+    doseTimes: { ...DOSE_TIMES }, doses: [], questions: [],
   };
 }
 
@@ -230,6 +231,12 @@ function upgradeTo17(data) {
   return { allergies: [], ...data, schemaVersion: 17, medicines: data.medicines.map((medicine) => (isObject(medicine) ? { prescribed: true, ...medicine } : medicine)) };
 }
 
+// 17 → 18: 방문에 들은 말(advice)을, 데이터에 진료 때 물어볼 것(questions)을 더한다.
+function upgradeTo18(data) {
+  const items = data.items.map((item) => (isObject(item) && item.type === 'visit' ? { advice: '', ...item } : item));
+  return { questions: [], ...data, schemaVersion: 18, items };
+}
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -250,6 +257,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 14) upgraded = upgradeTo15(upgraded);
   if (upgraded.schemaVersion === 15) upgraded = upgradeTo16(upgraded);
   if (upgraded.schemaVersion === 16) upgraded = upgradeTo17(upgraded);
+  if (upgraded.schemaVersion === 17) upgraded = upgradeTo18(upgraded);
   return upgraded;
 }
 
@@ -283,6 +291,7 @@ export function createItem(fields, id = newId()) {
     item.time ??= null;
     item.treatmentCost ??= null;
     item.medicineCost ??= null;
+    item.advice ??= '';
   }
   item.repeat = item.repeat ? { anchorDate: item.dueDate, ...item.repeat } : null;
   return item;
@@ -333,6 +342,7 @@ export function validateItem(item) {
   if (!isValidDate(item.dueDate)) return '기한이 올바르지 않습니다.';
   if (typeof item.sensitive !== 'boolean') return '민감 여부가 올바르지 않습니다.';
   if (typeof item.memo !== 'string') return '메모가 올바르지 않습니다.';
+  if (item.type === 'visit' && typeof item.advice !== 'string') return '방문에서 들은 말이 올바르지 않습니다.';
   if (item.completedAt !== null && !isValidDate(item.completedAt)) return '완료일이 올바르지 않습니다.';
   if (item.nextId !== null && !isNonEmptyText(item.nextId)) return '다음 회차 id가 올바르지 않습니다.';
 
@@ -420,6 +430,12 @@ function validateAllergy(allergy) {
   if (!isObject(allergy) || !hasExactKeys(allergy, ALLERGY_KEYS)) return '알레르기·부작용의 항목이 빠졌거나 더 있습니다.';
   if (!isNonEmptyText(allergy.id) || !isNonEmptyText(allergy.name)) return '알레르기·부작용의 이름이나 id가 올바르지 않습니다.';
   if (allergy.symptom !== null && !isNonEmptyText(allergy.symptom)) return '알레르기·부작용의 증상이 올바르지 않습니다.';
+  return null;
+}
+
+function validateQuestion(question) {
+  if (!isObject(question) || !hasExactKeys(question, QUESTION_KEYS)) return '물어볼 것의 항목이 빠졌거나 더 있습니다.';
+  if (![question.id, question.clinicId, question.text].every(isNonEmptyText) || typeof question.asked !== 'boolean') return '물어볼 것의 내용이 올바르지 않습니다.';
   return null;
 }
 
@@ -530,12 +546,14 @@ export function validateData(data) {
     ?? validateList(data.pensions, validatePension, '연금', pensionIds)
     ?? validateList(data.deposits, validateDeposit, '입금 기록', new Set())
     ?? validateList(data.items, validateItem, '일정', new Set())
+    ?? validateList(data.questions, validateQuestion, '물어볼 것', new Set())
     ?? validateDoseTimes(data.doseTimes)
     ?? validateDoses(data.doses, medicineIds);
   if (problem) return problem;
   if (data.medicines.reduce((total, { photo }) => total + (photo?.length ?? 0), 0) > MAX_PHOTOS_LENGTH) {
     return '약 사진이 너무 많습니다. 쓰지 않는 약의 사진을 빼 주세요.';
   }
+  if (data.questions.some(({ clinicId }) => !clinicIds.has(clinicId))) return '물어볼 것에 적힌 병원이 목록에 없습니다.';
   if (data.payees.some(({ kindId }) => kindId !== null && !payKindIds.has(kindId))) return '납부 대상에 적힌 종류가 목록에 없습니다.';
   const months = new Set();
   for (const { pensionId, month } of data.deposits) {

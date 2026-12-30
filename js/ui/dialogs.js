@@ -318,7 +318,7 @@ export function askBackupFolder(folder) {
       ] : null)), { hasClose: true });
 }
 
-const COUNT_LABEL = { items: ['일정', '건'], clinics: ['병원', '곳'], medicines: ['약', '종'], allergies: ['알레르기·부작용', '개'], payees: ['납부 대상', '개'], pensions: ['연금', '개'], deposits: ['입금 기록', '건'], doses: ['복용 기록', '건'] };
+const COUNT_LABEL = { items: ['일정', '건'], clinics: ['병원', '곳'], medicines: ['약', '종'], allergies: ['알레르기·부작용', '개'], payees: ['납부 대상', '개'], pensions: ['연금', '개'], deposits: ['입금 기록', '건'], doses: ['복용 기록', '건'], questions: ['물어볼 것', '개'] };
 const countText = (counts) => Object.entries(counts).map(([name, count]) => `${COUNT_LABEL[name][0]} ${count}${COUNT_LABEL[name][1]}`).join(', ');
 
 /** "2026년 12월 26일 (토) · 2일 전". */
