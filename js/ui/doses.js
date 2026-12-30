@@ -59,14 +59,14 @@ function summaryLine(state, entries) {
 const RING_GAP = 3.5; // 원의 둘레를 100으로 본 칸 사이의 틈
 const RING_MAX = 8; // 이보다 많으면 칸이 너무 작아 이어진 원으로 그린다.
 
-// 기록한 수만큼 칠한 원. 약 하나에 한 칸이고, 모두 기록하면 틈 없는 원이 된다.
+// 기록한 수만큼 칠한 원. 약 하나에 한 칸이고, 모두 기록해도 몇 개를 먹었는지 보이게 칸을 나눈다.
 function ring(done, count) {
   const arc = (name, start, length) => svg('circle', {
     class: name, cx: '32', cy: '32', r: '27', pathLength: '100',
     ...(length < 100 ? { 'stroke-dasharray': `${length} 100`, 'stroke-dashoffset': String(-start) } : {}), // 온전한 원은 이은 자리가 보이지 않게 그대로 그린다.
   });
   const size = 100 / count;
-  const isSplit = count > 1 && count <= RING_MAX && done < count;
+  const isSplit = count > 1 && count <= RING_MAX;
   return svg('svg', { class: 'ring', viewBox: '0 0 64 64', role: 'img', 'aria-label': `${count}개 중 ${done}개 기록함` },
     isSplit
       ? Array.from({ length: count }, (_, index) => arc(index < done ? 'ring-done' : 'ring-left', index * size + RING_GAP / 2, size - RING_GAP))

@@ -37,5 +37,5 @@ export const statusText = (status, type, label) => h('span', { class: `tag tag-$
 /** 며칠 남았는지. 이번 달이 아니면 앞에 달을 붙인다. 달이 바뀌는 것을 날짜를 읽지 않아도 알게 한다. */
 export function dueBadges(date, today) {
   const month = formatLaterMonth(date, today);
-  return [month ? h('span', { class: 'month-badge' }, month) : null, h('span', { class: 'badge' }, formatRelative(date, today))];
+  return [month ? h('span', { class: 'due-month' }, h('span', { class: 'month-badge' }, month), '·') : null, h('span', { class: 'badge' }, formatRelative(date, today))];
 }
