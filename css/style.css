@@ -550,11 +550,37 @@ dialog .field textarea.short { min-height: 3rem; }
 .hero > .icon-badge { background: var(--surface); }
 .hero p { color: var(--muted); }
 .hero .soon { color: var(--today); font-weight: 700; }
-.ring { flex: none; width: 4.25rem; height: 4.25rem; }
-.ring circle { fill: none; stroke-width: 7; transform: rotate(-90deg); transform-origin: center; }
-.ring-left { stroke: var(--dose-left); }
-.ring-done { stroke: var(--dose-done); }
-.ring text { fill: var(--text); font-size: 1rem; font-weight: 700; text-anchor: middle; }
+/* 앱 아이콘을 닮은 해. 아이콘처럼 밝은 화면과 어두운 화면의 색이 같다. 켜지 않은 햇살은 가늘고 어둡다. */
+.sun { flex: none; width: 5rem; height: 5rem; }
+.sun-sky { fill: #237a5c; }
+.sun-disc { fill: #ffe08a; }
+.sun-ray { fill: none; stroke: var(--ray); stroke-width: 6.5; stroke-linecap: round; }
+.sun-off { stroke: #124232; stroke-width: 4; }
+/* 약 색을 초록 바탕에서 보이게 밝힌 것. */
+.sun-white { --ray: #ffffff; }
+.sun-yellow { --ray: #ffe08a; }
+.sun-orange { --ray: #ffb04d; }
+.sun-red { --ray: #ff8a78; }
+.sun-pink { --ray: #fbbdd6; }
+.sun-green { --ray: #b4ee9a; }
+.sun-blue { --ray: #9ccbff; }
+.sun-brown { --ray: #d0a37c; }
+/* 햇살과 같은 색의 점. 초록 테두리가 하얀 점도 바탕과 구분되게 한다. */
+.ray-dot { display: inline-block; flex: none; width: 1rem; height: 1rem; border: 3px solid #237a5c; border-radius: 50%; background: var(--ray); vertical-align: -0.0625rem; }
+.look-spot.ray-spot { background: #237a5c; }
+.ray-spot .ray-dot { width: 1.375rem; height: 1.375rem; border: 0; }
+.ray-status { display: flex; align-items: flex-start; gap: 0.5rem; margin-top: 0.75rem; color: var(--text); }
+.ray-status .ray-dot { margin-top: 0.25rem; }
+/* 꼭 챙길 약. 사용자가 켠 표시라 상태의 색(빨강, 주황)을 쓰지 않는다. */
+.must-badge { display: inline-block; padding: 0 0.5rem; border-radius: 0.5rem; background: var(--accent); color: var(--on-accent); font-size: 1rem; font-weight: 700; white-space: nowrap; }
+.must-left { color: var(--text); font-weight: 700; }
+.must-notice li { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.must-notice li p { flex-wrap: wrap; gap: 0 0.5rem; }
+.must-name { overflow-wrap: anywhere; }
+.must-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.625rem; }
+.must-notice .must-actions button { flex: 1 1 8rem; width: auto; margin-top: 0; }
+/* 그림이 글자 크기를 따라 커지므로 안의 숫자는 그림의 단위로 적는다. rem이면 두 번 커진다. */
+.sun text { fill: #17362b; font-size: 16px; font-weight: 700; text-anchor: middle; }
 .dose-row { padding-block: 0.75rem; border-bottom: 1px solid var(--line); }
 .dose-row:last-child { border-bottom: 0; }
 .dose-name { font-size: 1.125rem; font-weight: 700; overflow-wrap: anywhere; }

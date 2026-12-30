@@ -96,6 +96,17 @@ export function confirmNewDraft() {
   return confirm('쓰던 내용을 지울까요?', ['등록 화면에 쓰던 내용이 있습니다. 처방받은 약을 지금 등록하면 그 내용은 사라집니다.'], '지우고 약 등록', { stay: '그대로 두기' });
 }
 
+/** 꼭 챙길 약을 건너뛴 것으로 기록하기 전에 묻는다. names는 화면에 보이는 이름이다. */
+export function confirmSkipMust(names) {
+  return confirm('꼭 챙길 약입니다. 건너뛴 것으로 기록할까요?', [h('p', {}, h('strong', {}, names.join(', '))), '기록한 뒤에도 실행 취소나 기록 취소로 되돌릴 수 있습니다.'],
+    '건너뛴 것으로 기록', { danger: false });
+}
+
+/** 꼭 챙길 약을 저장했는데 복용 기간이 없을 때 묻는다. */
+export function confirmPlan(name) {
+  return confirm('복용 일정도 등록할까요?', [h('p', {}, h('strong', {}, name)), '복용 기간이 없으면 현황판의 오늘 복용에 나오지 않습니다.'], '복용 일정 등록', { danger: false, stay: '나중에' });
+}
+
 export function confirmDeleteEntry(label, name) {
   return confirm(`이 ${particle(label, '을', '를')} 삭제할까요?`, [h('p', {}, h('strong', {}, name)), UNDO_HINT], '삭제');
 }

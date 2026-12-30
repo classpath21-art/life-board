@@ -5,6 +5,7 @@ import { button, h, labeled } from './dom.js';
 import { COLOR_LABEL, SHAPE_LABEL, SLOT_LABEL, formatSchedule } from './format.js';
 import { foldDetails } from './fold.js';
 import { medicineBadge } from './look.js';
+import { mustBadge } from './must.js';
 import { DOSAGE_INTRO, readableText } from './read-aloud.js';
 
 const DETAILS = [['effects', '효능·효과'], ['dosage', '용법·용량'], ['manufacturer', '제조사'], ['memo', '메모']];
@@ -33,7 +34,7 @@ export function medicineInfo(medicine, allowReading = null) {
 }
 
 function medicineCard(medicine, { items }, today, actions) {
-  return { badge: medicineBadge(medicine), line: slotText(medicine) ?? medicine.directions ?? '먹는 때를 고르지 않음', body: [
+  return { badge: medicineBadge(medicine), mark: medicine.must ? mustBadge() : null, line: slotText(medicine) ?? medicine.directions ?? '먹는 때를 고르지 않음', body: [
     // 접힌 줄은 통째로 버튼이라 사진을 크게 보는 버튼은 펼친 곳에 둔다.
     medicine.photo ? button('사진 크게 보기', () => actions.showPhoto(medicine), { 'aria-label': `${medicine.name} 사진 크게 보기` }) : null,
     ...medicineInfo(medicine, actions.allowReading),

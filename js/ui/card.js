@@ -11,6 +11,7 @@ import {
 } from './format.js';
 import { ASK_LABEL, completeButton, dueBadges, kindBadge, statusText } from './kind.js';
 import { medicineBadge } from './look.js';
+import { mustBadge } from './must.js';
 import { rowAction } from './row.js';
 
 function detailText(item, data, today) {
@@ -37,6 +38,9 @@ function badgeOf(item, data, hidden = false) {
   if (item.type !== 'medicine') return kindBadge(item.type);
   return medicineBadge(hidden ? null : findEntry(data.medicines, item.medicineId));
 }
+
+// 꼭 챙길 약이면 이름 옆에 표시한다. 이름을 숨긴 약에도 붙인다.
+const mustOf = (item, data) => (findEntry(data.medicines, item.medicineId)?.must ? mustBadge() : null);
 
 function doneButton(item, name, actions) {
   const label = ASK_LABEL[item.type];
@@ -74,7 +78,7 @@ export function boardCard(item, data, today, actions, { inFold = false } = {}) {
         showsStatus ? relativeText(item, today) : dueBadges(item.dueDate, today),
         showsStatus ? statusTag(item, data, today) : null),
       h('div', { class: 'card-body' },
-        h('h3', { class: 'card-title' }, inFold && !isMedicine ? null : badgeOf(item, data, hidden), h('span', {}, name)),
+        h('h3', { class: 'card-title' }, inFold && !isMedicine ? null : badgeOf(item, data, hidden), h('span', {}, name), mustOf(item, data)),
         extras.map((text) => h('p', {}, text)),
         h('p', {}, labeled(DUE_LABEL[item.type], h('span', { class: 'keep' }, date))),
         h('p', { class: 'card-detail' }, detailText(item, data, today)))),
@@ -96,7 +100,7 @@ export function listCard(item, data, today, actions) {
         item.repeat ? h('span', {}, formatRepeat(item.repeat)) : null,
         isHidden(item, data) ? h('span', {}, '민감') : null),
       h('span', { class: 'card-body' },
-        h('span', { class: 'card-title' }, item.type === 'medicine' ? badgeOf(item, data) : null, h('span', {}, name)),
+        h('span', { class: 'card-title' }, item.type === 'medicine' ? badgeOf(item, data) : null, h('span', {}, name), mustOf(item, data)),
         condition ? h('span', {}, labeled('관련 병명', condition)) : null,
         kind ? h('span', {}, labeled('종류', `${CATEGORY_LABEL[kind.category]} › ${kind.name}`)) : null,
         extras.map((text) => h('span', {}, text)),

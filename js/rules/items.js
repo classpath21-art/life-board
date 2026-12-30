@@ -3,7 +3,7 @@
 import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
@@ -22,7 +22,7 @@ const REPEAT_KEYS = {
 const CLINIC_KEYS = ['id', 'name', 'phone', 'address', 'memo', 'sensitive'];
 // 비어 있으면 null인 약의 글자 항목: 병명, 복용 방법, 제조사, 효능·효과, 용법·용량.
 const MEDICINE_TEXTS = ['condition', 'directions', 'manufacturer', 'effects', 'dosage'];
-const MEDICINE_KEYS = ['id', 'name', ...MEDICINE_TEXTS, 'memo', 'slots', 'schedule', 'look', 'photo'];
+const MEDICINE_KEYS = ['id', 'name', ...MEDICINE_TEXTS, 'memo', 'slots', 'schedule', 'look', 'photo', 'ray', 'must'];
 
 const PAYEE_KEYS = ['id', 'name', 'kindId', 'organization', 'method', 'varies', 'endDate', 'memo', 'sensitive'];
 const PAY_KIND_KEYS = ['id', 'category', 'name'];
@@ -217,6 +217,12 @@ function upgradeTo15(data) {
   return { ...data, schemaVersion: 15, pensions: data.pensions.map((pension) => (isObject(pension) ? { ...pension, coverage: '' } : pension)) };
 }
 
+// 15 → 16: 약에 직접 고른 햇살 색(ray)과 꼭 챙길 약인지(must)를 더한다. 햇살 색은 추천을 쓰고 표시는 끈 것으로 둔다.
+function upgradeTo16(data) {
+  if (!Array.isArray(data.medicines)) return data;
+  return { ...data, schemaVersion: 16, medicines: data.medicines.map((medicine) => (isObject(medicine) ? { ray: null, must: false, ...medicine } : medicine)) };
+}
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -235,6 +241,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 12) upgraded = upgradeTo13(upgraded);
   if (upgraded.schemaVersion === 13) upgraded = upgradeTo14(upgraded);
   if (upgraded.schemaVersion === 14) upgraded = upgradeTo15(upgraded);
+  if (upgraded.schemaVersion === 15) upgraded = upgradeTo16(upgraded);
   return upgraded;
 }
 
@@ -395,6 +402,8 @@ function validateMedicine(medicine) {
   if (!isSchedule(medicine.schedule)) return '약을 먹는 간격이 올바르지 않습니다.';
   if (medicine.look !== null && !isLook(medicine.look)) return '약의 모양이나 색이 올바르지 않습니다.';
   if (medicine.photo !== null && !isPhoto(medicine.photo)) return '약 사진이 올바르지 않습니다.';
+  if (medicine.ray !== null && !MEDICINE_COLORS.includes(medicine.ray)) return '약의 햇살 색이 올바르지 않습니다.';
+  if (typeof medicine.must !== 'boolean') return '꼭 챙길 약인지가 올바르지 않습니다.';
   return null;
 }
 

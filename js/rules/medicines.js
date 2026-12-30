@@ -1,6 +1,6 @@
 // 약 정보: 입력 검사, 추가·수정·삭제와 복사한 글자 나누기.
 
-import { createCatalog } from './catalog.js';
+import { createCatalog, findEntry } from './catalog.js';
 import { isValidDate } from './dates.js';
 import { MAX_INTERVAL_DAYS } from './items.js';
 
@@ -19,6 +19,13 @@ export const medicineCatalog = {
       data: { ...result.data, doses: data.doses.filter((dose) => dose.medicineId !== id) },
       doses: data.doses.filter((dose) => dose.medicineId === id),
     };
+  },
+  /** 꼭 챙길 약인지만 바꾼다. */
+  setMust(data, id, must) {
+    const medicine = findEntry(data.medicines, id);
+    if (!medicine) return catalog.update(data, id, {});
+    const { id: _, ...fields } = medicine;
+    return catalog.update(data, id, { ...fields, must });
   },
   restore(data, removal) {
     const result = catalog.restore(data, removal);
@@ -66,6 +73,8 @@ export function parseMedicineForm(values, today) {
       schedule,
       look: values.look,
       photo: values.photo,
+      ray: values.ray,
+      must: values.must,
     },
   };
 }
