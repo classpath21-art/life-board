@@ -16,7 +16,7 @@ export const lettersLabel = ({ face, size }) => `${FACES[face].label} · ${size 
 const loading = new Map(); // 글자체마다 받는 약속. 실패하면 지워 다시 받을 수 있게 한다.
 
 /** 글꼴을 받는다. 받았는지 돌려준다. */
-export function loadFace(face) {
+function loadFace(face) {
   const { family, files } = FACES[face];
   if (!files) return Promise.resolve(true);
   if (!loading.has(face)) {

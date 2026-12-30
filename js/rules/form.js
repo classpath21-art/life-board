@@ -5,7 +5,7 @@ import { daysForMonths, isValidDate, medicineEndDate } from './dates.js';
 const DUE_MESSAGE = { payment: '납부기한을 골라 주세요.', visit: '방문일을 골라 주세요.' };
 
 /** 성공: { date }, 실패: { error } */
-export function parsePaidDate(text, today) {
+function parsePaidDate(text, today) {
   if (!isValidDate(text)) return { error: '실제로 낸 날을 골라 주세요.' };
   return text > today ? { error: '낸 날은 오늘이나 지난 날짜여야 합니다.' } : { date: text };
 }

@@ -6,7 +6,7 @@ const UNDO_MS = 10000;
 const NOTICE_MS = 4000;
 let timer;
 
-export function hideToast() {
+function hideToast() {
   clearTimeout(timer);
   document.getElementById('toast').hidden = true;
 }

@@ -9,7 +9,8 @@ const stateOf = (page) => page.evaluate(() => ({
 }));
 
 export default async function check(open) {
-  const app = await open({ data: sampleData(), offline: true });
+  // 물어볼 것이 있는 방문 카드에는 버튼이 둘이다. 글자를 키워도 겹치지 않아야 한다.
+  const app = await open({ data: sampleData((data) => { data.questions = [{ id: 'q', clinicId: 'a', text: '예시 질문', asked: false }]; }), offline: true });
   const { page, context, button } = app;
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
@@ -55,6 +56,8 @@ export default async function check(open) {
 
   // 가장 큰 글자로 주요 화면을 본다.
   await app.look('4-board');
+  await page.locator('main').getByRole('button', { name: '예시 의원 다녀왔어요?', exact: true }).click();
+  await app.dialog.getByRole('button', { name: '닫기' }).click();
   for (const name of [/^지출과 연금 현황/, /^납부 예정/]) await button(name).click();
   await button(/^지출과 연금 현황/).evaluate((fold) => fold.scrollIntoView());
   await app.look('4-totals');

@@ -3,8 +3,7 @@
 import { buildItem } from '../rules/changes.js';
 import { addDays, medicineDaysLeft, nextDueDate, todayLocal } from '../rules/dates.js';
 import { parseCosts, parseForm } from '../rules/form.js';
-import { visitDate } from '../rules/clinics.js';
-import { parseVisitMeasures } from '../rules/measures.js';
+import { parseVisitMeasures, visitMoment } from '../rules/measures.js';
 import { hasCost } from '../rules/medical.js';
 import { open } from './dialogs.js';
 import { h } from './dom.js';
@@ -89,8 +88,7 @@ export function askVisitDone({ item, name }, onSave) {
       const parsed = parseCosts({ treatmentCost: costs.treatmentCost.control.value, medicineCost: costs.medicineCost.control.value });
       const follow = !item.repeat && hasNext.isYes()
         ? parseNext(item, { dueDate: next.dueDate.control.value, time: next.time.control.value, timeIncomplete: next.time.control.validity.badInput }) : null;
-      const time = item.time;
-      const measured = parseVisitMeasures({ ...Object.fromEntries(Object.entries(measures).map(([key, field]) => [key, field.control.value])), timing: timing.control.value }, { date: visitDate({ ...item, completedAt: today }), time });
+      const measured = parseVisitMeasures({ ...Object.fromEntries(Object.entries(measures).map(([key, field]) => [key, field.control.value])), timing: timing.control.value }, visitMoment(item, today));
       if (!measured.ok) more.open();
       if (!parsed.ok || follow?.ok === false || !measured.ok) return { ok: false, errors: { ...parsed.errors, ...follow?.errors, ...measured.errors } };
       return { ok: true, answer: { changes: { ...parsed.fields, advice: advice.control.value }, hasCosts: hasCost(parsed.fields), added: follow && buildItem(follow.fields), wantsMedicine: wantsMedicine.isYes(), measures: measured.fields } };
