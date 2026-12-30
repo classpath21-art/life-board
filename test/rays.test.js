@@ -7,7 +7,7 @@ import { SUN_KEY, createStore } from '../js/storage/store.js';
 
 const medicine = (id, color = null, ray = null) => ({
   id, name: `가짜 약 ${id}`, condition: null, directions: null, manufacturer: null, effects: null, dosage: null, memo: '', slots: ['morning'],
-  schedule: { kind: 'daily' }, look: color && { shape: 'tablet', color }, photo: null, ray, must: false,
+  schedule: { kind: 'daily' }, look: color && { shape: 'tablet', color }, photo: null, ray, must: false, prescribed: true,
 });
 const item = (medicineId, extra = {}) => ({ ...createItem({ type: 'medicine', medicineId, startDate: '2026-12-01', days: 60 }), ...extra });
 const make = (medicines, items = medicines.map(({ id }) => item(id))) => ({ ...emptyData(), medicines, items });
@@ -80,12 +80,12 @@ test('입력 중인 약의 색도 추천한다', () => {
 
 test('버전 15 약은 햇살 색을 추천으로, 꼭 챙길 약 표시를 끈 것으로 읽는다', () => {
   const data = make([medicine('a', 'white')]);
-  const old = { ...data, schemaVersion: 15, medicines: data.medicines.map(({ ray, must, ...entry }) => entry) };
+  const old = { ...data, schemaVersion: 15, medicines: data.medicines.map(({ ray, must, prescribed, ...entry }) => entry) };
   assert.deepEqual(upgradeData(old), data);
   assert.equal(validateData(data), null);
   for (const patch of [{ ray: 'black' }, { ray: undefined }, { must: null }]) assert.ok(validateData({ ...data, medicines: [{ ...data.medicines[0], ...patch }] }));
   const changed = medicineCatalog.setMust(data, 'a', true);
-  assert.deepEqual(changed.data.medicines, [{ ...data.medicines[0], must: true }]);
+  assert.deepEqual(changed.data.medicines, [{ ...data.medicines[0], must: true, prescribed: true }]);
   assert.equal(validateData(changed.data), null);
   assert.equal(medicineCatalog.setMust(data, 'x', true).ok, false);
 });

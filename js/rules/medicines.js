@@ -75,6 +75,7 @@ export function parseMedicineForm(values, today) {
       photo: values.photo,
       ray: values.ray,
       must: values.must,
+      prescribed: values.prescribed,
     },
   };
 }

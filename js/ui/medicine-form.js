@@ -7,7 +7,8 @@ import { rayColors } from '../rules/rays.js';
 import { button, h } from './dom.js';
 import { createSlotField } from './dose-times.js';
 import { createEntryForm } from './entry-form.js';
-import { createField, textInput } from './field.js';
+import { createChoiceField, createField, textInput } from './field.js';
+import { PRESCRIBED_LABEL } from './format.js';
 import { createLookField } from './look.js';
 import { createMustField } from './must.js';
 import { createPhotoField } from './photo.js';
@@ -54,6 +55,7 @@ export function createMedicineForm({ data, allowReading = null, ...options }) {
   const id = options.previous?.id ?? null;
   const fields = {
     name: createField('medicine-name', '약 이름', textInput(), 'pill'),
+    prescribed: createChoiceField('medicine-prescribed', '약 구분', Object.entries(PRESCRIBED_LABEL), 'list'),
     photo: createPhotoField(),
     look: createLookField(),
     ray: createRayField((ray) => {
@@ -71,13 +73,18 @@ export function createMedicineForm({ data, allowReading = null, ...options }) {
     memo: createField('medicine-memo', '메모 (선택)', h('textarea', { rows: '2' }), 'note'),
   };
   fields.ray.refresh();
+  fields.prescribed.control.value = 'true';
+  fields.prescribed.element.append(h('p', { class: 'hint' }, '병원에서 보여 주기에는 처방약이 먼저 나오고, 영양제·그 밖의 약은 접혀서 나옵니다.'));
   fields.look.element.addEventListener('change', fields.ray.refresh);
   fields.name.element.append(...createPaste(fields.name));
   fields.condition.element.append(h('p', { class: 'hint' }, '현황판과 흐름에는 나오지 않습니다.'));
   fields.directions.element.append(h('p', { class: 'hint' }, '처방받은 대로 짧게 적으세요. 예: 식사와 관계없이 1일 1회. 현황판에도 나옵니다.'));
   fields.effects.element.append(h('p', { class: 'hint' }, '약봉투나 복약안내문의 설명을 옮겨 적으세요.'));
   fields.dosage.element.append(h('p', { class: 'hint' }, '안내문의 일반적인 설명입니다. 처방과 다르면 의사나 약사의 안내를 따르세요.'));
-  const form = createEntryForm({ ...options, fields, parse: (values) => parseMedicineForm(values, todayLocal()), addLabel: '약 추가' });
+  const form = createEntryForm({
+    ...options, previous: options.previous && { ...options.previous, prescribed: String(options.previous.prescribed) }, fields,
+    parse: (values) => parseMedicineForm({ ...values, prescribed: values.prescribed === 'true' }, todayLocal()), addLabel: '약 추가',
+  });
   if (allowReading) {
     addReader(fields.effects, { label: '효능·효과', allow: allowReading });
     addReader(fields.dosage, { label: '용법·용량', intro: DOSAGE_INTRO, allow: allowReading });

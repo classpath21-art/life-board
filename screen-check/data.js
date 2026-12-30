@@ -12,7 +12,7 @@ const monthly = (anchorDate) => ({ kind: 'monthly', anchorDate });
 const clinic = (id, name, extra = {}) => ({ id, name, phone: '02-000-0000', address: '예시시 예시로 1', memo: '', sensitive: false, ...extra });
 const medicine = (id, name, slots) => ({
   id, name, condition: '예시 병명', directions: '하루 한 번', manufacturer: null, effects: null, dosage: null, memo: '',
-  slots, schedule: { kind: 'daily' }, look: null, photo: null, ray: null, must: false,
+  slots, schedule: { kind: 'daily' }, look: null, photo: null, ray: null, must: false, prescribed: true,
 });
 const payee = (id, name, kindId, extra = {}) => ({
   id, name, kindId, organization: null, method: null, varies: false, endDate: null, memo: '', sensitive: false, ...extra,
