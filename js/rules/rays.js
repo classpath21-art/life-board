@@ -3,22 +3,26 @@
 import { hiddenIn } from './doses.js';
 import { MEDICINE_COLORS } from './items.js';
 
-const SUN_RAYS = 8; // 해로 보이는 가장 적은 햇살 수. 이보다 약이 많으면 약마다 나누지 않는다.
-const MANY_RAYS = 12;
+/** 해 그림의 모양. one은 약 하나에 햇살 하나, full은 해로 보이게 햇살을 가득 그린다. 첫째가 기본이다. */
+export const SUN_STYLES = ['one', 'full'];
+
+const FULL_RAYS = 8; // 해로 보이는 가장 적은 햇살 수. 색도 여덟이라 이보다 약이 많으면 약마다 색을 나누지 않는다.
+const MANY_RAYS = 12; // 숫자와 겹치지 않게 그릴 수 있는 가장 많은 햇살 수
 
 /**
  * 오늘 복용의 해에 그릴 햇살. recorded는 먹을 약의 순서대로 기록했는지이다.
- * 여덟까지는 햇살을 약끼리 똑같이 나누고 index로 몇째 약의 것인지 알린다. 더 많으면 index 없이 기록한 만큼 앞에서부터 켠다.
+ * 여덟까지는 index로 몇째 약의 햇살인지 알린다. 더 많으면 isWide이고 index가 없다.
+ * one은 열둘까지 약의 수만큼 그린다. 그 밖에는 열두 개를 기록한 만큼 앞에서부터 켠다.
  */
-export function sunRays(recorded) {
+export function sunRays(recorded, style = SUN_STYLES[0]) {
   const count = recorded.length;
-  if (count === 0) return { rays: [], isWide: false };
-  if (count > SUN_RAYS) {
+  if (count > FULL_RAYS) {
+    if (style === 'one' && count <= MANY_RAYS) return { rays: recorded.map((isOn) => ({ index: null, isOn })), isWide: true };
     const done = recorded.filter(Boolean).length;
     const on = done > 0 ? Math.max(1, Math.floor((done * MANY_RAYS) / count)) : 0;
     return { rays: Array.from({ length: MANY_RAYS }, (_, order) => ({ index: null, isOn: order < on })), isWide: true };
   }
-  const each = Math.ceil(SUN_RAYS / count);
+  const each = style === 'full' ? Math.ceil(FULL_RAYS / count) : 1;
   return { rays: recorded.flatMap((isOn, index) => Array.from({ length: each }, () => ({ index, isOn }))), isWide: false };
 }
 

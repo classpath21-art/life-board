@@ -40,10 +40,10 @@ function createWelcome(actions) {
       row('restore', 'visit', '백업 파일에서 가져오기', '다른 휴대폰에서 쓰던 내용이 있을 때', actions.backup)));
 }
 
-export function createBoard({ load, loadLastBackup, foldMemory, actions }) {
+export function createBoard({ load, loadLastBackup, loadSunStyle, foldMemory, actions }) {
   const element = h('div', { class: 'board' });
   const { fold: createFold } = foldMemory.state('board');
-  const todayDoses = createTodayDoses(actions);
+  const todayDoses = createTodayDoses({ loadSunStyle, actions });
   // 다가오는 일정을 이번 달만 볼지 모두 볼지. 앱을 새로 열면 이번 달이다.
   let showAll = false;
 

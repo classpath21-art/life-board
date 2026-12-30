@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createItem, emptyData, upgradeData, validateData } from '../js/rules/items.js';
 import { medicineCatalog } from '../js/rules/medicines.js';
 import { rayColors, sunRays } from '../js/rules/rays.js';
+import { SUN_KEY, createStore } from '../js/storage/store.js';
 
 const medicine = (id, color = null, ray = null) => ({
   id, name: `가짜 약 ${id}`, condition: null, directions: null, manufacturer: null, effects: null, dosage: null, memo: '', slots: ['morning'],
@@ -12,14 +13,38 @@ const item = (medicineId, extra = {}) => ({ ...createItem({ type: 'medicine', me
 const make = (medicines, items = medicines.map(({ id }) => item(id))) => ({ ...emptyData(), medicines, items });
 const colorsOf = (data, draft) => [...rayColors(data, draft).values()].map(({ color }) => color);
 
-test('해의 햇살을 약끼리 나누고 기록한 약의 것만 켠다', () => {
-  const lit = (recorded) => sunRays(recorded).rays.map(({ index, isOn }) => `${index}${isOn ? '+' : '-'}`).join(' ');
-  assert.equal(lit([false, true]), '0- 0- 0- 0- 1+ 1+ 1+ 1+');
-  assert.equal(lit([true, false, true]), '0+ 0+ 0+ 1- 1- 1- 2+ 2+ 2+');
-  for (let count = 1; count <= 8; count += 1) assert.ok(sunRays(Array(count).fill(true)).rays.length >= 8);
-  assert.deepEqual(sunRays([]), { rays: [], isWide: false });
-  const on = (done, count) => sunRays(Array.from({ length: count }, (_, index) => index < done)).rays.filter(({ isOn }) => isOn).length;
-  assert.deepEqual([on(0, 9), on(1, 20), on(19, 20), on(20, 20)], [0, 1, 11, 12]);
+const lit = (recorded, style) => sunRays(recorded, style).rays.map(({ index, isOn }) => `${index ?? ''}${isOn ? '+' : '-'}`).join(' ');
+const firstOnes = (done, count) => Array.from({ length: count }, (_, index) => index < done);
+
+test('햇살은 약 하나에 하나이고 기록한 약의 것만 켠다', () => {
+  assert.equal(lit([false, true]), '0- 1+');
+  for (let count = 0; count <= 12; count += 1) assert.equal(sunRays(firstOnes(count, count)).rays.length, count);
+  assert.equal(lit([true, false, ...Array(7).fill(true)]), '+ - + + + + + + +', '아홉부터는 약마다의 색이 없다');
+  assert.deepEqual([sunRays(firstOnes(8, 8)).isWide, sunRays(firstOnes(9, 9)).isWide], [false, true]);
+  const on = (done, count) => sunRays(firstOnes(done, count)).rays.filter(({ isOn }) => isOn).length;
+  assert.deepEqual([sunRays(firstOnes(0, 20)).rays.length, on(0, 20), on(1, 20), on(19, 20), on(20, 20)], [12, 0, 1, 11, 12]);
+});
+
+test('햇살을 가득 그리면 여덟 개 이상을 약끼리 나눈다', () => {
+  assert.equal(lit([false, true], 'full'), '0- 0- 0- 0- 1+ 1+ 1+ 1+');
+  assert.equal(lit([true, false, true], 'full'), '0+ 0+ 0+ 1- 1- 1- 2+ 2+ 2+');
+  for (let count = 1; count <= 8; count += 1) assert.ok(sunRays(firstOnes(count, count), 'full').rays.length >= 8);
+  assert.deepEqual([sunRays(firstOnes(9, 9), 'full').rays.length, sunRays([], 'full').rays.length], [12, 0]);
+});
+
+test('해 그림의 모양은 고르지 않았거나 잘못되었으면 약 하나에 햇살 하나다', () => {
+  const saved = new Map();
+  const backend = { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value), removeItem: (key) => saved.delete(key) };
+  const store = createStore(backend);
+  assert.equal(store.loadSunStyle(), 'one');
+  assert.equal(store.saveSunStyle('full').ok, true);
+  assert.equal(store.loadSunStyle(), 'full');
+  store.clearAll();
+  assert.equal(store.loadSunStyle(), 'full', '모두 지워도 보기 설정은 남는다');
+  assert.equal(store.saveSunStyle('many').ok, false);
+  saved.set(SUN_KEY, 'many');
+  assert.equal(store.loadSunStyle(), 'one');
+  assert.equal(createStore({ ...backend, setItem() { throw new Error('가득 참'); } }).saveSunStyle('full').error.code, 'write-failed');
 });
 
 test('약 색을 먼저 추천하고 다른 약이 쓰는 색이면 구분되는 색을 추천한다', () => {

@@ -471,6 +471,8 @@ input[type="radio"], input[type="checkbox"] { flex: none; width: 1.375rem; heigh
 .letter-choice { display: grid; }
 .letter-choice small { color: var(--muted); font-size: 1rem; font-weight: 400; }
 .letter-faces { grid-template-columns: minmax(0, 1fr); }
+.sun-choices { margin-top: 0.75rem; }
+.sun-choices button { justify-content: flex-start; gap: 0.75rem; padding: 0.75rem; text-align: left; }
 .letters-amount { font-size: 1.5rem; font-weight: 700; }
 .letters-reset { width: 100%; }
 .theme-choices + .hint { margin-top: 0.75rem; }

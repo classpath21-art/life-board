@@ -10,9 +10,9 @@ export default async function check(open) {
   const isOpen = async () => (await top.getAttribute('aria-expanded')) === 'true' && await button(/^복용 기록 보기/).isVisible();
   const doses = async () => (await app.stored()).doses.map(({ slot, status, time }) => [slot, status, time]);
   await app.has('오늘 먹을 약 2개 남았어요');
-  // 해의 햇살 여덟 개를 약 둘이 네 개씩 나누고, 기록한 약의 것만 켠다.
+  // 약 하나에 햇살 하나이고, 기록한 약의 것만 켠다.
   const sun = async () => [await page.locator('.sun-ray:not(.sun-off)').count(), await page.locator('.sun-off').count(), await page.locator('.sun').getAttribute('aria-label')];
-  assert.deepEqual(await sun(), [0, 8, '2개 중 0개 기록함']);
+  assert.deepEqual(await sun(), [0, 2, '2개 중 0개 기록함']);
   const icon = readFileSync(new URL('../../icons/icon.svg', import.meta.url), 'utf8');
   const hills = await page.locator('.sun-hills path').evaluateAll((all) => all.map((path) => path.getAttribute('d')));
   assert.deepEqual(hills, [...icon.matchAll(/<path d="([^"]+)" fill/g)].map((found) => found[1]), '해 그림의 언덕은 앱 아이콘과 같다');
@@ -24,7 +24,7 @@ export default async function check(open) {
   await button('예시약 가 먹었어요?').first().click();
   assert.deepEqual(await doses(), [['morning', 'taken', '11:30']]);
   await app.has('오늘 먹을 약 1개 남았어요');
-  assert.deepEqual(await sun(), [4, 4, '2개 중 1개 기록함']);
+  assert.deepEqual(await sun(), [1, 1, '2개 중 1개 기록함']);
   assert.ok(!(await isOpen()), '기록을 마치면 접힌다');
   await app.look('1-taken');
   await app.undo();
@@ -43,8 +43,8 @@ export default async function check(open) {
   await button('예시약 가 먹었어요?').click();
   await app.has('오늘 약을 모두 기록했어요');
   assert.ok(!(await isOpen()));
-  assert.deepEqual(await sun(), [8, 0, '2개 중 2개 기록함']);
-  assert.equal(await page.locator('.sun-ray.sun-blue').count(), 8, '약 색을 고르지 않아도 색을 추천한다');
+  assert.deepEqual(await sun(), [2, 0, '2개 중 2개 기록함']);
+  assert.equal(await page.locator('.sun-ray.sun-blue').count(), 2, '약 색을 고르지 않아도 색을 추천한다');
   await app.look('1-all-done');
   // 연 곳으로 돌아간다.
   await top.click();
@@ -78,7 +78,32 @@ export default async function check(open) {
     return rays;
   };
   assert.deepEqual(await many(8), colors);
-  assert.deepEqual(await many(3, { recorded: 1 }), [...Array(6).fill('off'), ...Array(3).fill('orange')]);
-  assert.deepEqual(await many(4, { hidden: 3 }), ['white', 'white', 'yellow', 'yellow', 'orange', 'orange', 'yellow', 'yellow']);
-  assert.deepEqual(await many(12, { recorded: 10 }), [...Array(10).fill('yellow'), 'off', 'off']);
+  assert.deepEqual(await many(3, { recorded: 1 }), ['off', 'off', 'orange']);
+  assert.deepEqual(await many(4, { hidden: 3 }), ['white', 'yellow', 'orange', 'yellow']);
+  assert.deepEqual(await many(12, { recorded: 10 }), ['off', 'off', ...Array(10).fill('yellow')]);
+
+  // 전체에서 햇살을 가득 그리게 바꾸면 현황판에 바로 나오고, 새로 열어도 그대로다.
+  const styled = await open({ data: sampleData() });
+  const rays = () => styled.page.locator('main .sun-ray').count();
+  await styled.openAll();
+  await styled.has('약 하나에 햇살 하나', styled.button(/^오늘 복용의 해 그림/));
+  await styled.button(/^오늘 복용의 해 그림/).click();
+  const picked = async () => [await styled.button(/^약 하나에 햇살 하나/).getAttribute('aria-pressed'), await styled.button(/^햇살을 가득/).getAttribute('aria-pressed')];
+  assert.deepEqual(await picked(), ['true', 'false']);
+  assert.equal(await rays(), 2 + 8, '두 모양을 견주어 보여준다');
+  await styled.button(/^햇살을 가득/).click();
+  assert.deepEqual(await picked(), ['false', 'true']);
+  await styled.look('4-style');
+  await styled.menu('현황판');
+  assert.equal(await rays(), 8);
+  await styled.page.reload();
+  assert.equal(await rays(), 8);
+  await styled.openAll();
+  await styled.has('햇살을 가득', styled.button(/^오늘 복용의 해 그림/));
+  // 저장하지 못하면 까닭을 알리고 고른 것은 그대로다.
+  await styled.button(/^오늘 복용의 해 그림/).click();
+  await styled.page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('가득 참'); }; });
+  await styled.button(/^약 하나에 햇살 하나/).click();
+  await styled.has('확인: 해 그림의 모양을 저장하지 못했습니다.');
+  assert.deepEqual(await picked(), ['false', 'true']);
 }
