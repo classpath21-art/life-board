@@ -134,3 +134,26 @@ test('종류를 알 수 없으면 비우고, 약은 약이라고 알린다', () 
   assert.equal(read('내일 예약').isMedicine, false);
   assert.deepEqual([read('').type, read('').date], [null, null]);
 });
+
+test('달의 마지막 날과 우리말 날수를 읽는다', () => {
+  for (const text of ['1월 말일', '1월 말일까지 관리비', '1월 말까지', '일월 말에 예시의원', '1월 말 예시의원', '1월 마지막 날', '다음 달 말']) assert.equal(date(text), '2027-01-31', text);
+  assert.deepEqual([date('12월 말일'), date('이번 달 말'), date('월말까지')], ['2026-12-31', '2026-12-31', '2026-12-31']);
+  assert.deepEqual([date('내년 2월 말일'), date('2028년 2월 말일'), date('2월 말일', '2028-01-05')], ['2027-02-28', '2028-02-29', '2028-02-29']);
+  assert.deepEqual([date('11월 말일에 예시의원 다녀왔어'), date('작년 12월 말일에 예시의원 다녀왔어')], ['2026-11-30', '2025-12-31']);
+  assert.equal(date('1월 말고 2월 5일'), '2027-02-05');
+  assert.deepEqual(['이틀 뒤', '사흘 후', '열흘 뒤', '보름 뒤', '반년 뒤', '1년 뒤', '일 년 뒤'].map((text) => date(text)), ['2026-12-30', '2026-12-31', '2027-01-07', '2027-01-12', '2027-06-28', '2027-12-28', '2027-12-28']);
+  assert.deepEqual(repeat('격월로'), { kind: 'everyNMonths', months: 2 });
+  assert.deepEqual([amount('이십만'), amount('십이만 삼천')], [200000, 123000]);
+});
+
+test('요금, 세, 비, 료를 붙여 말해도 등록한 납부 대상을 찾는다', () => {
+  const own = { ...data, payees: ['예시 보험', '예시 휴대폰', '예시 전기', '예시 관리비', '예시도시가스'].map((name, index) => ({ id: String(index), name, kindId: null })) };
+  const payee = (text) => readSpeech(text, own, today).payee.id;
+  for (const text of ['보험료 5만 원', '보험료를 5만 원', '보험비 5만 원', '보험 5만 원']) assert.equal(payee(text), '0', text);
+  for (const text of ['핸드폰 요금 5만 원', '휴대폰 요금 5만 원', '휴대 전화 요금 5만 원']) assert.equal(payee(text), '1', text);
+  for (const text of ['전기세 3만 원', '전기료 3만 원', '전기 요금 3만 원']) assert.equal(payee(text), '2', text);
+  assert.deepEqual([payee('관리비 20만 원'), payee('가스 요금 2만 원'), payee('가스비 2만 원')], ['3', '4', '4']);
+  assert.equal(payee('요금 3만 원'), null);
+  // 뗀 말로 병원을 찾지는 않는다.
+  assert.equal(readSpeech('샘플비 3만 원', data, today).clinic.id, null);
+});
