@@ -1,6 +1,7 @@
 // 종류를 구분하는 색과 아이콘. 모든 화면이 함께 쓴다. 색은 kind- 클래스가 정한다.
 
 import { button, h } from './dom.js';
+import { formatLaterMonth, formatRelative } from './format.js';
 import { icon, iconBadge } from './icon.js';
 
 /** 화면에 보여주는 종류의 순서. */
@@ -32,3 +33,9 @@ export const completeMark = (label) => h('span', { class: 'complete-mark' }, lab
 /** 상태 글자. 예정은 종류의 색이고, 끝난 것은 종류와 관계없이 체크와 같은 색이다. */
 export const statusText = (status, type, label) => h('span', { class: `tag tag-${status}${status === 'planned' ? ` tag-${type}` : ''}` },
   status === 'done' ? icon('check') : null, label);
+
+/** 며칠 남았는지. 이번 달이 아니면 앞에 달을 붙인다. 달이 바뀌는 것을 날짜를 읽지 않아도 알게 한다. */
+export function dueBadges(date, today) {
+  const month = formatLaterMonth(date, today);
+  return [month ? h('span', { class: 'keep' }, h('span', { class: 'month-badge' }, month), ',') : null, h('span', { class: 'badge' }, formatRelative(date, today))];
+}

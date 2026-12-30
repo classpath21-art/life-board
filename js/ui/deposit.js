@@ -5,9 +5,9 @@ import { findDeposit, nextPendingMonth, parseDepositForm, previousDeposit } from
 import { open } from './dialogs.js';
 import { button, h, labeled } from './dom.js';
 import { createField, dateInput, moneyInput, showErrors, textInput } from './field.js';
-import { formatDate, formatMoney, formatRelative, groupDigits } from './format.js';
+import { formatDate, formatMoney, groupDigits } from './format.js';
 import { icon } from './icon.js';
-import { ASK_LABEL, completeButton, kindBadge, statusText } from './kind.js';
+import { ASK_LABEL, completeButton, dueBadges, kindBadge, statusText } from './kind.js';
 
 const STATE_LABEL = { planned: '입금 예정', today: '오늘 입금', check: '입금 확인 필요', done: '입금 완료', skipped: '건너뜀' };
 const CHANGE_MARK = { more: '▲', less: '▼' };
@@ -56,7 +56,7 @@ export function depositCard(entry, today, actions, { inFold = false } = {}) {
   const { pension } = entry;
   return h('li', { class: `card kind-pension ${classifyDueDate(entry.date, today)}` },
     h('div', { class: 'card-main' },
-      h('p', { class: 'card-meta' }, entry.state === 'today' && !inFold ? null : h('span', { class: 'badge' }, formatRelative(entry.date, today)), inFold ? null : depositTag(entry)),
+      h('p', { class: 'card-meta' }, entry.state === 'today' && !inFold ? null : dueBadges(entry.date, today), inFold ? null : depositTag(entry)),
       h('h3', { class: 'card-title' }, inFold ? null : kindBadge('pension'), h('span', {}, title)),
       pension.sensitive || !pension.company ? null : h('p', {}, pension.company),
       h('p', {}, labeled('입금 예정일', h('span', { class: 'keep' }, formatDate(entry.date, inFold ? entry.date : today)))),

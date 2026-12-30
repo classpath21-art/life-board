@@ -295,6 +295,8 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 }
 .card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-bottom: 0.25rem; color: var(--muted); }
 .badge { color: var(--status); font-weight: 700; }
+/* 이번 달이 아닌 날짜의 달. 급한 일이 아니므로 색을 쓰지 않고 바탕만 칠한다. */
+.month-badge { display: inline-block; padding: 0 0.5rem; border-radius: 0.5rem; background: var(--track); color: var(--text); font-weight: 700; white-space: nowrap; }
 .tag { font-weight: 700; }
 .tag-check { color: var(--overdue); }
 .tag-today { color: var(--today); }

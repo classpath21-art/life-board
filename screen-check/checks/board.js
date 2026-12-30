@@ -157,4 +157,36 @@ export default async function check(open) {
   await alone.hasNot('받은 연금');
   await alone.hasNot('안 들어온 연금');
   await alone.look('6-no-pension');
+
+  // 이번 달이 아닌 일정에는 며칠 남았는지 앞에 달을 붙인다. 이번 달과 지난 일정에는 붙이지 않는다.
+  const later = await open({
+    data: sampleData((data) => {
+      const visit = data.items.find(({ id }) => id === 'visit-today');
+      data.items.push({ ...visit, id: 'visit-far', clinicId: 'a', dueDate: '2027-02-10' });
+      data.items.find(({ id }) => id === 'visit-secret').sensitive = false;
+    }),
+  });
+  const months = (area) => later.page.locator(`${area} .month-badge`).allInnerTexts();
+  await later.button('모두').click();
+  for (const name of [/^방문 예정/, /^복용 중/, /^납부 예정/, /^연금 입금/]) await later.button(name).click();
+  assert.deepEqual(await months('main'), ['다음 달(1월)', '2월', '다음 달(1월)', '다음 달(1월)']);
+  await later.look('7-later-month');
+  await later.menu('일정');
+  assert.deepEqual(await months('main'), ['다음 달(1월)', '2월', '다음 달(1월)']);
+  await later.has('12일 남음');
+  await later.hasNot('일 뒤');
+  assert.equal(await later.page.locator('.card-meta:has(.month-badge)').first().evaluate((line) => line.textContent), '다음 달(1월),12일 남음방문 예정민감');
+  await later.look('8-later-list');
+
+  // 아직 시작하지 않은 약은 흐름에서 며칠 뒤 시작인지, 다른 일정은 며칠 남았는지 알린다.
+  const flow = await open({
+    data: sampleData((data) => {
+      Object.assign(data.items.find(({ id }) => id === 'medicine-now'), { startDate: '2026-12-30', days: 20 });
+    }),
+  });
+  await flow.menu('일정');
+  await flow.button('흐름').click();
+  await flow.has('20일분 · 3일 뒤 시작');
+  await flow.has('1월 8일 (금) · 12일 남음');
+  await flow.look('9-flow');
 }
