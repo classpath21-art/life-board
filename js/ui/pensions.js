@@ -40,9 +40,9 @@ const rowChange = ({ change }, before) => ({
   none: () => `${before} 기록 없음`, missing: () => '금액을 적지 않은 입금이 있어 비교하지 않음', open: () => null,
 }[change.state]());
 
-/** 연금마다: 색, 이름, 받은 금액, 비율. noteOf는 줄마다 덧붙일 글이다. */
-function pensionRows(folds, key, rows, paid, noteOf) {
-  return foldGroup(folds, key, { picture: 'list', tone: 'pension', title: '연금마다', count: `${rows.length}개`, line: paid > 0 ? formatMoney(paid) : `입금 예정 ${formatMoney(rows.reduce((sum, { left }) => sum + left, 0))}` },
+/** 연금마다: period는 제목에 쓸 달이나 해, 색, 이름, 받은 금액, 비율. noteOf는 줄마다 덧붙일 글이다. */
+function pensionRows(folds, key, period, rows, paid, noteOf) {
+  return foldGroup(folds, key, { picture: 'list', tone: 'pension', title: `${period} 연금마다`, count: `${rows.length}개`, line: paid > 0 ? formatMoney(paid) : `입금 예정 ${formatMoney(rows.reduce((sum, { left }) => sum + left, 0))}` },
     h('div', { class: 'fold-box' }, rows.map((row) => {
       const percent = paid > 0 ? (row.paid / paid) * 100 : 0;
       const share = percent > 0 && percent < 1 ? '1% 미만' : `${Math.round(percent)}%`;
@@ -98,7 +98,7 @@ export function createPensions({ load, foldMemory, actions }) {
         h('h2', { class: 'section-title overdue' }, `앞선 달에 확인하지 않은 입금 ${earlier.length}건`), h('p', { class: 'hint group-note' }, '달을 함께 확인하세요. 위의 합계에는 없습니다.'),
         h('div', { class: 'sheet' }, earlier.map((entry) => h('div', {}, h('p', { class: 'earlier-month' }, portion(entry.month, today)), depositRow(entry, today, actions))))) : null,
       // 하나뿐이면 아래의 입금과 같은 내용이다.
-      byPension.length > 1 ? pensionRows(folds, 'month-pensions', byPension, paid, (row) => rowChange(row, `${Number(before.slice(5))}월`)) : null,
+      byPension.length > 1 ? pensionRows(folds, 'month-pensions', `${Number(month.slice(5))}월`, byPension, paid, (row) => rowChange(row, `${Number(before.slice(5))}월`)) : null,
       // 확인할 것이 있으면 펼쳐 둔다. 다 확인한 달에 접은 것이 확인할 달까지 이어지지 않게 이름을 나눈다.
       entries.length > 0 ? foldGroup(folds, waiting > 0 ? 'deposits-waiting' : 'deposits', {
         picture: waiting > 0 ? 'clock' : 'check', tone: 'pension', title: '입금', count: `${entries.length}건`, startsOpen: waiting > 0, remembers: waiting === 0,
@@ -129,10 +129,10 @@ export function createPensions({ load, foldMemory, actions }) {
         left > 0 ? h('p', {}, `입금 예정 ${formatMoney(left)}`) : null,
         missingNote(missing),
         paid + left > 0 ? h('div', {}, yearChart(months, {
-          split: { months, parts: parts.map((part) => ({ ...part, name: pensionTitle(part) })) }, words: { paid: '받은 금액', left: '입금 예정' },
+          split: { months, parts: parts.map((part) => ({ ...part, name: pensionTitle(part) })) }, words: { name: '연금', paid: '받은 금액', left: '입금 예정' },
         })) : null),
       yearSection(folds, 'pension', totals, year, yearView, rowOf).element,
-      rows.length > 0 ? pensionRows(folds, 'year-pensions', rows, paid, ({ pension }) => PENSION_KIND_LABEL[pension.kind]) : null,
+      rows.length > 0 ? pensionRows(folds, 'year-pensions', `${Number(year)}년`, rows, paid, ({ pension }) => PENSION_KIND_LABEL[pension.kind]) : null,
       monthList(folds, months, {
         tone: 'pension', leftName: '입금 예정', rowsOf: (month) => month.parts.map((part, index) => ({ series: parts[index].series, paid: part.paid })),
         onOpen: (month) => openAt(month, 'month'),

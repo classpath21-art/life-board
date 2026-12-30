@@ -5,7 +5,7 @@ import { sampleData } from '../data.js';
 export default async function check(open) {
   const app = await open({ data: sampleData() });
   const { page, button } = app;
-  const ranks = page.locator('section[aria-label="금액이 큰 순서"]');
+  const ranks = page.locator('section[aria-label$="금액이 큰 순서"]');
   const years = page.locator('section[aria-label="해마다"]');
   const compare = page.locator('.month-compare');
   const openRank = (name) => ranks.locator('.row').filter({ hasText: name }).click();
@@ -25,6 +25,7 @@ export default async function check(open) {
   const fold = (name) => page.locator('main .fold-group h2 button', { hasText: name });
   const isOpen = async (name) => await fold(name).getAttribute('aria-expanded') === 'true';
   assert.deepEqual([await isOpen('금액이 큰 순서'), await isOpen('납부 예정'), await isOpen('납부 완료')], [false, true, false]);
+  await app.has('12월 금액이 큰 순서', fold('금액이 큰 순서'));
   await app.has('1위 관리비 264,000원 · 85%', fold('금액이 큰 순서'));
   await app.has('47,000원', fold('납부 완료'));
   await app.look('1-folded');
@@ -51,10 +52,10 @@ export default async function check(open) {
   await fold('해마다').click();
   await fold('금액이 큰 순서').click();
   await app.has('관리비 2,706,000원', ranks);
-  await app.has('2026년 한 해를 모두 더한 금액입니다.', ranks);
-  // 고른 달에 없는 몫은 어느 달에 있는지 알린다. 자동차세는 3월에만 있다.
+  // 한 달의 금액과 한 해의 금액에 기간을 쓴다. 자동차세는 3월에만 있다.
+  await app.has('2026년 금액이 큰 순서', ranks);
   await pickMonth(5);
-  await app.has('자동차세 없음 (3월에 있음)', page.locator('.pay-chart-detail'));
+  assert.match(await app.text(page.locator('.pay-chart-detail')), /^5월 지출 .*자동차세 없음 /);
   await pickMonth(3);
   await app.has('자동차세 640,000원', page.locator('.pay-chart-detail'));
   await app.look('2-year');
