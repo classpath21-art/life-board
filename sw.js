@@ -50,7 +50,7 @@ const FILES = [
   './js/ui/catalog.js',
   './js/ui/clinic-form.js',
   './js/ui/clinics.js',
-  './js/ui/dialogs.js', './js/ui/deposit.js',
+  './js/ui/dialogs.js', './js/ui/double-tap.js', './js/ui/deposit.js',
   './js/ui/dom.js',
   './js/ui/dose-times.js',
   './js/ui/doses.js',

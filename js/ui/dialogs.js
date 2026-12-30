@@ -9,6 +9,7 @@ import { button, h, labeled } from './dom.js';
 import { DUE_LABEL, TYPE_LABEL, formatAmount, formatDate, formatFullDate, formatMoney, formatRelative, formatRepeat, formatTime, groupDigits } from './format.js';
 import { createClinicForm } from './clinic-form.js';
 import { createField, dateInput, moneyInput, showErrors, textInput } from './field.js';
+import { placeChanged } from './double-tap.js';
 import { icon } from './icon.js';
 import { untilOpen } from './lock.js';
 import { createMedicineForm } from './medicine-form.js';
@@ -41,10 +42,12 @@ export async function open(title, build, { hasClose = false } = {}) {
         return;
       }
       dialog.remove();
+      placeChanged();
       resolve(answer);
     });
     document.body.append(dialog);
     dialog.showModal();
+    placeChanged();
     // 제목 옆의 닫기보다 내용의 첫 칸을 먼저 고른다.
     if (hasClose && !content.querySelector('[autofocus]')) content.querySelector('input, select, textarea, button')?.focus();
   });

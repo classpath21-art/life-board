@@ -112,10 +112,16 @@ export function yearChart(months, { split = null, picked: start = null, onPick =
     value.textContent = ((tallest - paid - left) / max) * PLOT.height > 6 ? '' : text;
   }
 
+  // 고른 달에 없는 몫은 어느 달에 있는지 함께 써서, 그래프나 한 해의 합계와 다른 것으로 보이지 않게 한다.
+  function noneText(slot) {
+    const others = split.months.flatMap(({ parts }, index) => (parts[slot].count > 0 ? [`${monthNumber(index)}월`] : []));
+    return others.length > 0 && others.length <= 2 ? `없음 (${others.join(', ')}에 있음)` : '이 달은 없음';
+  }
+
   function partLine(part, { paid, left, count, missing }, slot) {
     let note = '';
     if (left > 0) note = paid > 0 ? ` (${words.left} ${formatMoney(left)} 포함)` : ` (${words.left})`;
-    return h('p', { class: 'pay-line' }, h('span', { class: `series-name ${colorOf(slot)}` }, h('span', {}, `${partName(part)}${note}`)), h('span', { class: 'pay-amount' }, amountText({ paid, left, count, missing }, '없음')));
+    return h('p', { class: 'pay-line' }, h('span', { class: `series-name ${colorOf(slot)}` }, h('span', {}, `${partName(part)}${note}`)), h('span', { class: 'pay-amount' }, amountText({ paid, left, count, missing }, noneText(slot))));
   }
 
   function pick(index) {
@@ -237,6 +243,7 @@ export function rankSection(folds, data, period, today, view, { onOpen, onFill, 
     if (ranks.length > 0) line.textContent = `1위 ${partName(ranks[0])} ${rankAmount(ranks[0], all)}`;
     element.replaceChildren(
       h('div', { class: 'choices rank-modes', role: 'group', 'aria-label': '묶는 방법' }, pick('kind', '종류별'), pick('category', '분류별')),
+      isYear ? h('p', { class: 'hint' }, `${Number(period)}년 한 해를 모두 더한 금액입니다.`) : '',
       // 숨긴 납부는 어느 분류인지 알리지 않으므로 열 곳이 없다.
       h('div', { class: 'fold-box' }, shown.map((rank, index) => rankRow(rank, index, all, {
         series: slots.get(rank.key), leftName, change: rankChange(rank.change, before), onOpen: rank.hidden ? null : () => onOpen(rank),

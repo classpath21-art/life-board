@@ -10,6 +10,7 @@ export default async function check(open) {
   const compare = page.locator('.month-compare');
   const openRank = (name) => ranks.locator('.row').filter({ hasText: name }).click();
   async function pickMonth(month) {
+    await page.locator('.pay-chart').scrollIntoViewIfNeeded();
     const { x, y, width } = await page.locator('.pay-chart').boundingBox();
     await page.mouse.click(x + (width * (month * 2 - 1)) / 24, y + 80);
   }
@@ -50,6 +51,12 @@ export default async function check(open) {
   await fold('해마다').click();
   await fold('금액이 큰 순서').click();
   await app.has('관리비 2,706,000원', ranks);
+  await app.has('2026년 한 해를 모두 더한 금액입니다.', ranks);
+  // 고른 달에 없는 몫은 어느 달에 있는지 알린다. 자동차세는 3월에만 있다.
+  await pickMonth(5);
+  await app.has('자동차세 없음 (3월에 있음)', page.locator('.pay-chart-detail'));
+  await pickMonth(3);
+  await app.has('자동차세 640,000원', page.locator('.pay-chart-detail'));
   await app.look('2-year');
   // 달마다는 접혀 있고 누르면 펼쳐진다.
   const months = button(/^달마다/);

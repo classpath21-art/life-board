@@ -8,6 +8,21 @@ import { startServer } from './server.js';
 
 const squeeze = (text) => text.replace(/\s+/g, ' ').trim();
 
+// 사람은 화면이 바뀐 것을 보고 누른다. 앱이 빠르게 두 번 누른 것으로 보지 않도록 누르기 전에 시계를 조금 돌린다.
+// 빠르게 두 번 누르는 시험은 page.mouse나 page.touchscreen으로 직접 누른다.
+function clickLikePerson(page) {
+  const locator = Object.getPrototypeOf(page.locator('html'));
+  if (locator.likePerson) return;
+  locator.likePerson = true;
+  for (const name of ['click', 'check']) {
+    const original = locator[name];
+    locator[name] = async function pressed(...options) {
+      await this.page().clock.runFor(500);
+      return original.apply(this, options);
+    };
+  }
+}
+
 /**
  * data는 저장해 둘 데이터(null이면 처음 연 앱), init은 앱보다 먼저 브라우저에서 돌릴 함수,
  * offline이면 서비스 워커를 켠다. shots가 있으면 그 폴더에 화면을 남긴다.
@@ -31,6 +46,7 @@ export async function openApp(browser, { width, height, scheme, name, shots }, {
   });
   const page = await context.newPage();
   await page.clock.install({ time: new Date(now) });
+  clickLikePerson(page);
   if (init) await page.addInitScript(init);
   await page.goto(server.url);
   if (data) {

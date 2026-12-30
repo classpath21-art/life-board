@@ -72,16 +72,30 @@ export function mergeFields(existing, item) {
   };
 }
 
+/** 이어서 등록하려는 것과 같은 미완료 일정. 방문은 병원과 날짜, 약은 약과 기간이 같고, 시간을 둘 다 적었으면 시간도 같아야 한다. */
+function findSame(items, added) {
+  return items.find((item) => item.type === added.type && item.completedAt === null && item.dueDate === added.dueDate
+    && (added.type === 'visit'
+      ? added.clinicId !== null && item.clinicId === added.clinicId && (item.time === added.time || item.time === null || added.time === null)
+      : added.medicineId !== null && item.medicineId === added.medicineId && item.startDate === added.startDate)) ?? null;
+}
+
 /**
  * 방문이나 약을 끝낸 것으로 한 번에 기록한다. changes는 함께 적은 병원비, added는 이어서 등록할 일정이다.
  * isNew이면 이미 다녀온 방문을 등록하는 것이라 방문일에 끝낸 것으로 하고, 반복이면 다음 회차도 만든다.
+ * 완료 이력에서 취소하고 다시 끝내면 앞서 이어서 등록한 것이 남아 있다. 같은 것이 있으면 새로 만들지 않고 existing으로 돌려준다.
+ * 그때 시간이 비어 있었으면 새로 적은 시간을 채운다.
  * 돌려주는 모양은 completeItem과 같다. 하나라도 할 수 없으면 아무것도 바꾸지 않는다.
  */
 export function finishItem(data, item, { changes = {}, added = null, isNew = false, ...options } = {}) {
   const result = isNew
     ? completeItem(addItem(data, item).data, item.id, { today: item.dueDate, changes, ...options })
     : completeItem(data, item.id, { changes, ...options });
-  return result.ok && result.changed && added ? { ...result, data: addItem(result.data, added).data } : result;
+  if (!result.ok || !result.changed || !added) return result;
+  const same = findSame(result.data.items, added);
+  if (!same) return { ...result, data: addItem(result.data, added).data };
+  const existing = same.type === 'visit' && same.time === null ? { ...same, time: added.time } : same;
+  return { ...result, existing, data: { ...result.data, items: result.data.items.map((candidate) => (candidate === same ? existing : candidate)) } };
 }
 
 export function updateItem(data, id, fields) {
