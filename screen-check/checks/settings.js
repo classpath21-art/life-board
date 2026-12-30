@@ -109,7 +109,7 @@ export default async function check(open) {
   await app.look('4-guide');
   for (const index of [1, 2, 3]) await folds.nth(index).click();
   // 보기는 누를 수 없다.
-  assert.equal(await page.getByRole('img', { name: /^보기: / }).count(), 22);
+  assert.equal(await page.getByRole('img', { name: /^보기: / }).count(), 24);
   assert.deepEqual(await page.locator('.guide-sample :is(button, input)').evaluateAll((all) => all.filter((sample) => {
     sample.focus();
     const { left, top, width, height } = sample.getBoundingClientRect();
@@ -121,7 +121,7 @@ export default async function check(open) {
   await app.look('4-guide-colors');
   await button('사용 방법 화면으로 돌아가기').click();
   await app.look('4-help');
-  assert.deepEqual(await page.locator('main .fold-title').allInnerTexts(), ['일정과 약 12개', '지출과 연금 12개', '화면과 설정 5개', '백업과 보안 9개']);
+  assert.deepEqual(await page.locator('main .fold-title').allInnerTexts(), ['일정과 약 14개', '지출과 연금 12개', '화면과 설정 5개', '백업과 보안 9개']);
   for (const group of await page.locator('main .fold-button').all()) await group.click();
   const questions = page.locator('.help details');
   for (let index = 0; index < await questions.count(); index += 1) {
