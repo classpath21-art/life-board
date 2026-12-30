@@ -119,7 +119,7 @@ export default async function check(open) {
   assert.equal(await later.locator('h1').innerText(), '지출');
   // 음식 자료도 인터넷 없이 읽는다.
   await later.locator('.nav').getByRole('button', { name: '전체' }).click();
-  await later.getByRole('button', { name: /^칼로리·당 찾기/ }).click();
+  await later.getByRole('button', { name: /^칼로리·당 찾기/ }).first().click();
   await later.getByText('자료: 식품의약품안전처').waitFor();
 
   // 콘텐츠 보안 정책이 밖으로 나가는 연결을 막는다. 막은 것도 요청과 오류로 남으므로 여기서만 지운다.

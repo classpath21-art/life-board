@@ -9,13 +9,13 @@ import { backTo, pageHead } from './heading.js';
 import { slotText } from './medicines.js';
 import { storageProblem } from './problem.js';
 
-/** 열 때마다 새로 만들어, 나갔다 오면 이름을 다시 숨긴다. fromBoard이면 현황판으로, 아니면 약 관리로 나간다. */
-export function createHospitalPage({ load, actions }, fromBoard) {
+/** 열 때마다 새로 만들어, 나갔다 오면 이름을 다시 숨긴다. from은 연 화면(board, settings)이고, 그 밖이면 약 관리로 나간다. */
+export function createHospitalPage({ load, actions }, from) {
   const results = h('div', { class: 'to-show' });
   const folds = createFoldState();
   const shown = new Set(); // 이름 보기를 누른 약
   const element = h('div', { class: 'narrow' },
-    backTo(...(fromBoard ? ['현황판', actions.board] : ['약 관리', actions.medicines])),
+    backTo(...({ board: ['현황판', actions.board], settings: ['전체', actions.settings] }[from] ?? ['약 관리', actions.medicines])),
     pageHead(['hospital', 'visit'], '병원에서 보여 주기'),
     results);
 

@@ -606,6 +606,10 @@ dialog .field textarea.short { min-height: 3rem; }
 .kind-medicine .fold-body > .go-to { margin: 0 0 0.75rem; }
 .allergy-add { padding-block: 0.75rem; }
 .allergy-add button { width: 100%; }
+/* 자주 쓰는 것 고르기. */
+.favorite { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.625rem 0; border: 0; border-radius: 0; background: none; text-align: left; }
+.favorite strong { flex: 1; min-width: 0; font-size: 1.125rem; }
+.favorite[aria-checked="true"] .question-box { background: var(--accent); font-weight: 700; }
 /* 진료 때 물어볼 것. 진료실에서 보므로 글자를 크게 한다. */
 .question-list > li { display: flex; align-items: center; gap: 0.5rem; }
 .question-list > li + li { border-top: 1px solid var(--line); }

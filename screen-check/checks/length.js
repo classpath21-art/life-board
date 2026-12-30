@@ -32,7 +32,7 @@ export default async function check(open) {
   await page.locator('.more-toggle').scrollIntoViewIfNeeded();
   await app.look('2-medicine');
   await app.openAll();
-  await button(/^백업과 복원/).click();
+  await button(/^백업과 복원/).first().click();
   await measure('backup');
   assert.deepEqual(long, [], '정한 길이를 넘은 화면');
 }
