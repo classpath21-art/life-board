@@ -29,7 +29,7 @@ node screen-check/run.js
 - `js/rules/catalog.js` 병원, 약, 납부 대상, 납부 종류, 연금 목록의 공통 추가·수정·삭제
 - `js/rules/clinics.js` 병원 입력 검사, 최근 방문일
 - `js/rules/medical.js` 의료비(방문의 진료비와 약값) 합계, 병원별 묶음
-- `js/rules/claims.js` 실손보험 청구 표시: 청구할 방문, 청구·입금·목록에서 빼기와 되돌리기, 날짜와 금액의 검사
+- `js/rules/claims.js` 실손보험 청구 표시: 청구할 방문의 진료비와 약값, 청구·입금·목록에서 빼기와 되돌리기, 날짜와 금액의 검사
 - `js/rules/hospital.js` 병원에서 보여 줄 것: 알레르기와 부작용의 목록과 입력 검사, 지금 먹는 약
 - `js/rules/questions.js` 진료 때 물어볼 것의 추가·표시·삭제, 지난번에 들은 말
 - `js/rules/measures.js` 혈압과 혈당의 입력 검사, 추가·수정·삭제, 평균과 최저·최고, 참고 범위와 출처, 그래프 자리, 병원에서 보여 줄 평균, 지난 방문 앞뒤의 비교

@@ -3,7 +3,7 @@
 import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 20;
+export const SCHEMA_VERSION = 21;
 
 const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses', 'questions', 'measures', 'measureRanges', 'claims'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
@@ -24,7 +24,7 @@ const CLINIC_KEYS = ['id', 'name', 'phone', 'address', 'memo', 'sensitive'];
 const MEDICINE_TEXTS = ['condition', 'directions', 'manufacturer', 'effects', 'dosage'];
 const MEDICINE_KEYS = ['id', 'name', ...MEDICINE_TEXTS, 'memo', 'slots', 'schedule', 'look', 'photo', 'ray', 'must', 'prescribed'];
 const ALLERGY_KEYS = ['id', 'name', 'symptom'];
-const CLAIM_KEYS = ['id', 'visitIds', 'claimedDate', 'receivedDate', 'amount'];
+const CLAIM_KEYS = ['id', 'visits', 'claimedDate', 'receivedDate', 'amount'];
 const QUESTION_KEYS = ['id', 'clinicId', 'text', 'asked'];
 const MEASURE_KEYS = {
   pressure: ['id', 'kind', 'date', 'time', 'place', 'high', 'low', 'pulse', 'memo'],
@@ -252,6 +252,17 @@ const upgradeTo19 = (data) => ({ measures: [], measureRanges: { high: null, low:
 // 19 → 20: 실손보험 청구 표시(claims)를 더한다.
 const upgradeTo20 = (data) => ({ claims: [], ...data, schemaVersion: 20 });
 
+// 20 → 21: 청구한 방문마다 진료비와 약값 가운데 무엇을 청구했는지(parts) 적는다. 전에는 나누지 않았으므로 둘 다이다.
+const upgradeTo21 = ({ claims, ...data }) => ({
+  ...data,
+  claims: Array.isArray(claims) ? claims.map((claim) => {
+    if (!Array.isArray(claim?.visitIds)) return claim;
+    const { visitIds, ...rest } = claim;
+    return { ...rest, visits: visitIds.map((id) => ({ id, parts: ['treatment', 'medicine'] })) };
+  }) : claims,
+  schemaVersion: 21,
+});
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -275,6 +286,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 17) upgraded = upgradeTo18(upgraded);
   if (upgraded.schemaVersion === 18) upgraded = upgradeTo19(upgraded);
   if (upgraded.schemaVersion === 19) upgraded = upgradeTo20(upgraded);
+  if (upgraded.schemaVersion === 20) upgraded = upgradeTo21(upgraded);
   return upgraded;
 }
 
@@ -459,7 +471,9 @@ function validateQuestion(question) {
 /** 청구한 날이 null이면 목록에서 뺀 방문이다. 방문을 지워도 청구한 기록은 남으므로 방문이 있는지는 보지 않는다. */
 function validateClaim(claim) {
   if (!isObject(claim) || !hasExactKeys(claim, CLAIM_KEYS)) return '실손보험 청구 표시의 항목이 빠졌거나 더 있습니다.';
-  if (!isNonEmptyText(claim.id) || !Array.isArray(claim.visitIds) || claim.visitIds.length === 0 || !claim.visitIds.every(isNonEmptyText)) return '실손보험 청구 표시의 id가 올바르지 않습니다.';
+  const isVisit = (visit) => isObject(visit) && hasExactKeys(visit, ['id', 'parts']) && isNonEmptyText(visit.id) && Array.isArray(visit.parts) && visit.parts.length > 0
+    && visit.parts.every((part) => ['treatment', 'medicine'].includes(part));
+  if (!isNonEmptyText(claim.id) || !Array.isArray(claim.visits) || claim.visits.length === 0 || !claim.visits.every(isVisit)) return '실손보험 청구 표시의 방문이 올바르지 않습니다.';
   const { claimedDate, receivedDate, amount } = claim;
   if ((claimedDate !== null && !isValidDate(claimedDate)) || (receivedDate !== null && (claimedDate === null || !isValidDate(receivedDate) || receivedDate < claimedDate))) return '실손보험 청구 표시의 날짜가 올바르지 않습니다.';
   if (amount !== null && (receivedDate === null || !Number.isSafeInteger(amount) || amount < 0)) return '받은 보험금이 올바르지 않습니다.';
@@ -601,8 +615,8 @@ export function validateData(data) {
   if (data.medicines.reduce((total, { photo }) => total + (photo?.length ?? 0), 0) > MAX_PHOTOS_LENGTH) {
     return '약 사진이 너무 많습니다. 쓰지 않는 약의 사진을 빼 주세요.';
   }
-  const claimed = data.claims.flatMap(({ visitIds }) => visitIds);
-  if (new Set(claimed).size !== claimed.length) return '같은 방문을 두 번 넘게 청구한 것으로 적었습니다.';
+  const claimed = data.claims.flatMap(({ visits }) => visits.flatMap(({ id, parts }) => parts.map((part) => JSON.stringify([id, part]))));
+  if (new Set(claimed).size !== claimed.length) return '같은 병원비를 두 번 넘게 청구한 것으로 적었습니다.';
   if (data.questions.some(({ clinicId }) => !clinicIds.has(clinicId))) return '물어볼 것에 적힌 병원이 목록에 없습니다.';
   if (data.payees.some(({ kindId }) => kindId !== null && !payKindIds.has(kindId))) return '납부 대상에 적힌 종류가 목록에 없습니다.';
   const months = new Set();

@@ -11,7 +11,7 @@ import { withRemember } from './rules/folds.js';
 import { allergyCatalog } from './rules/hospital.js';
 import { emptyData } from './rules/items.js';
 import { medicineCatalog } from './rules/medicines.js';
-import { addClaim, dropVisits, removeClaim, restoreClaims, setReceipt } from './rules/claims.js';
+import { addClaim, dropVisits, entriesTotal, removeClaim, restoreClaims, setReceipt } from './rules/claims.js';
 import { addMeasures, hasVisitMeasures, removeMeasure, restoreMeasure, setRanges, updateMeasure, visitedClinics } from './rules/measures.js';
 import { addQuestion, removeQuestion, restoreQuestion, setAsked } from './rules/questions.js';
 import { payKindCatalog, payeeCatalog } from './rules/payees.js';
@@ -573,16 +573,21 @@ const actions = {
   notify: (message) => afterChange(message),
   payCategory: (period, category) => navigate('payCategory', { period, category }),
   claims: () => navigate('claims'),
-  async claimVisits(visits) {
+  /** entries는 청구할 것에서 고른 것이다. 창에서 진료비나 약값만 고르면 나머지는 청구할 것에 남는다. */
+  async claimVisits(entries) {
     if (isDoubleTap()) return;
-    const step = claimChange((data, { claimedDate }) => addClaim(data, visits.map(({ id }) => id), claimedDate));
-    if (await askClaim(visits, step.run) === 'saved') afterClaim(step, `${visits.length}건을 청구 완료로 기록했습니다. 입금되면 입금됐어요?를 누르세요.`);
+    let left = false;
+    const step = claimChange((data, { claimedDate, entries: chosen }) => {
+      left = entriesTotal(chosen) < entriesTotal(entries);
+      return addClaim(data, chosen, claimedDate);
+    });
+    if (await askClaim(entries, step.run) === 'saved') afterClaim(step, `청구 완료로 기록했습니다. ${left ? '청구하지 않은 것은 청구할 것에 남아 있습니다.' : '입금되면 입금됐어요?를 누르세요.'}`);
   },
-  dropVisits(visits) {
+  dropVisits(entries) {
     if (isDoubleTap()) return;
-    const step = claimChange((data) => dropVisits(data, visits.map(({ id }) => id)));
+    const step = claimChange((data) => dropVisits(data, entries));
     step.run();
-    afterClaim(step, `${visits.length}건을 목록에서 뺐습니다.`);
+    afterClaim(step, `${entries.length}건을 목록에서 뺐습니다.`);
   },
   returnVisit(id) {
     if (isDoubleTap()) return;

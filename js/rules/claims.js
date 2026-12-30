@@ -4,7 +4,6 @@ import { visitDate } from './clinics.js';
 import { addMonths, isValidDate } from './dates.js';
 import { parseAmount } from './form.js';
 import { newId } from './items.js';
-import { medicalTotal, visitCost } from './medical.js';
 
 /** 이보다 오래된 방문은 청구할 것에 넣지 않는다. */
 const CLAIM_MONTHS = 36;
@@ -14,18 +13,52 @@ const notFound = () => failure('not-found', '청구한 기록을 찾을 수 없�
 const newest = (a, b) => (visitDate(a) < visitDate(b) ? 1 : -1);
 const later = (key) => (a, b) => (a[key] < b[key] ? 1 : -1);
 
-/** 병원비를 적었고 아직 청구하지도 목록에서 빼지도 않은, 다녀온 지 3년이 지나지 않은 방문. 최근 것이 앞이다. */
+/** 따로 청구할 수 있는 것과 방문에서 그 금액의 이름. */
+const COST_KEYS = { treatment: 'treatmentCost', medicine: 'medicineCost' };
+export const CLAIM_PARTS = Object.keys(COST_KEYS);
+
+const partCost = (visit, part) => visit[COST_KEYS[part]] ?? 0;
+const paidParts = (visit) => CLAIM_PARTS.filter((part) => partCost(visit, part) > 0);
+/** 방문 하나에서 parts에 든 것의 금액. */
+const entryOf = (visit, parts) => ({ visit, parts, total: parts.reduce((sum, part) => sum + partCost(visit, part), 0) });
+export const entriesTotal = (entries) => entries.reduce((sum, { total }) => sum + total, 0);
+/** 고른 것들에서 진료비나 약값 하나의 합계. */
+export const partTotal = (entries, part) => entries.reduce((sum, { visit, parts }) => sum + (parts.includes(part) ? partCost(visit, part) : 0), 0);
+
+/** 방문의 진료비나 약값 하나가 든 청구. 없으면 undefined이다. */
+const claimOf = (data, visitId, part) => data.claims.find(({ visits }) => visits.some(({ id, parts }) => id === visitId && parts.includes(part)));
+
+/**
+ * 다녀온 지 3년이 지나지 않은 방문의 진료비와 약값 가운데 아직 청구하지도 목록에서 빼지도 않은 것. 방문마다 하나로 모으고 최근 것이 앞이다.
+ * { visit, parts, total, handled: [{ part, isClaimed }] }. handled는 그 방문에서 먼저 청구했거나 목록에서 뺀 것이다.
+ */
 export function unclaimedVisits(data, today) {
-  const used = new Set(data.claims.flatMap(({ visitIds }) => visitIds));
   const from = addMonths(today, -CLAIM_MONTHS);
-  return data.items.filter((item) => item.type === 'visit' && item.completedAt !== null && visitCost(item) > 0 && visitDate(item) >= from && !used.has(item.id))
-    .sort(newest);
+  return data.items.filter((item) => item.type === 'visit' && item.completedAt !== null && visitDate(item) >= from)
+    .sort(newest)
+    .map((visit) => {
+      const found = paidParts(visit).map((part) => ({ part, claim: claimOf(data, visit.id, part) }));
+      return {
+        ...entryOf(visit, found.filter(({ claim }) => !claim).map(({ part }) => part)),
+        handled: found.filter(({ claim }) => claim).map(({ part, claim }) => ({ part, isClaimed: claim.claimedDate !== null })),
+      };
+    })
+    .filter(({ parts }) => parts.length > 0);
 }
 
-/** 청구 하나에 든 방문과 병원비의 합계. 그 뒤에 지운 방문은 수만 missing으로 알린다. */
+/** 고른 것 가운데 진료비나 약값만 남긴다. 그것이 없는 방문은 빠진다. part가 'all'이면 그대로이다. */
+export function pickPart(entries, part) {
+  if (part === 'all') return entries;
+  return entries.filter(({ parts }) => parts.includes(part)).map(({ visit }) => entryOf(visit, [part]));
+}
+
+/** 청구 하나에 든 방문과 금액의 합계. isPart는 그 방문의 병원비 가운데 일부만 들었는지이다. 그 뒤에 지운 방문은 수만 missing으로 알린다. */
 function describe(data, claim) {
-  const visits = data.items.filter(({ id }) => claim.visitIds.includes(id)).sort(newest);
-  return { claim, visits, total: medicalTotal(visits), missing: claim.visitIds.length - visits.length };
+  const entries = claim.visits.flatMap(({ id, parts }) => {
+    const visit = data.items.find((item) => item.id === id);
+    return visit ? [{ ...entryOf(visit, parts), isPart: paidParts(visit).some((part) => !parts.includes(part)) }] : [];
+  }).sort((a, b) => newest(a.visit, b.visit));
+  return { claim, entries, total: entriesTotal(entries), missing: claim.visits.length - entries.length };
 }
 
 /**
@@ -42,7 +75,7 @@ export function claimGroups(data, today) {
     todo: unclaimedVisits(data, today),
     waiting: sent.filter(({ claim }) => claim.receivedDate === null).sort(by('claimedDate')),
     done,
-    dropped: claims.filter(({ claim, visits }) => claim.claimedDate === null && visits.length > 0).map(({ claim, visits }) => ({ claim, visit: visits[0] }))
+    dropped: claims.filter(({ claim, entries }) => claim.claimedDate === null && entries.length > 0).map(({ claim, entries }) => ({ claim, ...entries[0] }))
       .sort((a, b) => newest(a.visit, b.visit)),
     received: amounts.length > 0 ? amounts.reduce((sum, amount) => sum + amount, 0) : null,
   };
@@ -50,23 +83,22 @@ export function claimGroups(data, today) {
 
 const withClaims = (data, claims) => ({ ok: true, data: { ...data, claims } });
 
-// 다른 탭에서 이미 청구했거나 뺀 방문이 섞여 있으면 아무것도 바꾸지 않는다.
-function isTaken(data, visitIds) {
-  const used = new Set(data.claims.flatMap((claim) => claim.visitIds));
-  return visitIds.length === 0 || visitIds.some((id) => used.has(id) || !data.items.some((item) => item.id === id));
-}
+// 다른 탭에서 이미 청구했거나 뺀 것이 섞여 있으면 아무것도 바꾸지 않는다.
+const isTaken = (data, entries) => entries.length === 0
+  || entries.some(({ visit, parts }) => !data.items.some(({ id }) => id === visit.id) || parts.some((part) => claimOf(data, visit.id, part)));
 const taken = () => failure('changed', '그 사이에 목록이 바뀌었습니다. 다시 골라 주세요.');
+const stored = ({ visit, parts }) => ({ id: visit.id, parts });
 
-/** 고른 방문을 한 번에 청구한 것으로 적는다. */
-export function addClaim(data, visitIds, claimedDate, id = newId()) {
-  if (isTaken(data, visitIds)) return taken();
-  return withClaims(data, [...data.claims, { id, visitIds, claimedDate, receivedDate: null, amount: null }]);
+/** 고른 것을 한 번에 청구한 것으로 적는다. entries는 unclaimedVisits나 pickPart의 결과에서 고른 것이다. */
+export function addClaim(data, entries, claimedDate, id = newId()) {
+  if (isTaken(data, entries)) return taken();
+  return withClaims(data, [...data.claims, { id, visits: entries.map(stored), claimedDate, receivedDate: null, amount: null }]);
 }
 
-/** 고른 방문을 청구할 것에서 뺀다. 하나씩 다시 넣을 수 있게 방문마다 따로 적는다. */
-export function dropVisits(data, visitIds, createId = newId) {
-  if (isTaken(data, visitIds)) return taken();
-  return withClaims(data, [...data.claims, ...visitIds.map((visitId) => ({ id: createId(), visitIds: [visitId], claimedDate: null, receivedDate: null, amount: null }))]);
+/** 고른 것을 청구할 것에서 뺀다. 하나씩 다시 넣을 수 있게 방문마다 따로 적는다. */
+export function dropVisits(data, entries, createId = newId) {
+  if (isTaken(data, entries)) return taken();
+  return withClaims(data, [...data.claims, ...entries.map((entry) => ({ id: createId(), visits: [stored(entry)], claimedDate: null, receivedDate: null, amount: null }))]);
 }
 
 /** 입금을 적거나 고친다. 받은 날이 null이면 입금을 취소하고 다시 기다리는 것으로 둔다. */

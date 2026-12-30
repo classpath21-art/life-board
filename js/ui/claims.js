@@ -1,13 +1,13 @@
 // 실손보험 청구 화면: 청구할 것을 골라 청구한 것으로 적고, 들어온 보험금을 적는다. 보험회사로 보내는 것은 없다.
 
-import { claimGroups, parseClaimForm, parseReceiptForm } from '../rules/claims.js';
+import { CLAIM_PARTS, claimGroups, entriesTotal, parseClaimForm, parseReceiptForm, partTotal, pickPart } from '../rules/claims.js';
 import { visitDate } from '../rules/clinics.js';
 import { todayLocal } from '../rules/dates.js';
-import { medicalTotal, visitCost } from '../rules/medical.js';
 import { isHidden, itemTitle } from '../rules/names.js';
+import { particle } from '../rules/words.js';
 import { open } from './dialogs.js';
 import { button, h } from './dom.js';
-import { createField, dateInput, moneyInput, showErrors } from './field.js';
+import { createChoiceField, createField, dateInput, moneyInput, showErrors } from './field.js';
 import { createFoldState, foldGroup } from './fold.js';
 import { formatDate, formatMoney, formatVisitCost, groupDigits } from './format.js';
 import { backTo, pageHead } from './heading.js';
@@ -16,35 +16,43 @@ import { storageProblem } from './problem.js';
 import { showToast } from './toast.js';
 
 const line = (left, right) => h('span', { class: 'pay-line' }, h('strong', {}, left), right ? h('strong', { class: 'pay-amount' }, right) : null);
+const PART_LABEL = { treatment: '진료비', medicine: '약값' };
+const partsText = (parts) => parts.map((part) => PART_LABEL[part]).join('와 ');
+/** 그 방문의 진료비와 약값 가운데 든 것의 금액. 먼저 청구했거나 뺀 것은 뒤에 알린다. */
+const costText = ({ visit, parts, handled = [] }) => [
+  formatVisitCost({ treatmentCost: parts.includes('treatment') ? visit.treatmentCost : null, medicineCost: parts.includes('medicine') ? visit.medicineCost : null }),
+  ...handled.map(({ part, isClaimed }) => `${particle(PART_LABEL[part], '은', '는')} ${isClaimed ? '청구함' : '목록에서 뺌'}`),
+].join(' · ');
 const note = (text) => h('span', { class: 'row-note' }, text);
 
 export function createClaims({ load, actions }) {
   const element = h('div', { class: 'narrow claims' });
   const folds = createFoldState();
-  const picked = new Set(); // 고른 방문의 id
+  const picked = new Set(); // 고른 것의 keyOf. 일부만 청구하면 남은 것은 다른 것이 되어 고르지 않은 모습으로 나온다.
+  const keyOf = ({ visit, parts }) => [visit.id, ...parts].join(' ');
   let names = null; // 병원 이름을 찾을 데이터
 
   const clinicName = (visit) => (isHidden(visit, names) ? '병원 (이름 숨김)' : itemTitle(visit, names));
-  const visitLines = (visit, today) => h('span', { class: 'row-text' },
-    line(clinicName(visit), formatMoney(visitCost(visit))), note(formatDate(visitDate(visit), today)), note(formatVisitCost(visit)));
+  const visitLines = (entry, today) => h('span', { class: 'row-text' },
+    line(clinicName(entry.visit), formatMoney(entry.total)), note(formatDate(visitDate(entry.visit), today)), note(costText(entry)));
   /** 청구 하나에 든 방문들. */
-  const contents = ({ visits, missing }, today) => [
-    ...visits.map((visit) => h('p', { class: 'row-note' }, `${clinicName(visit)} ${formatDate(visitDate(visit), today)}`)),
+  const contents = ({ entries, missing }, today) => [
+    ...entries.map(({ visit, parts, isPart }) => h('p', { class: 'row-note' }, `${clinicName(visit)} ${formatDate(visitDate(visit), today)}${isPart ? ` · ${partsText(parts)}` : ''}`)),
     missing > 0 ? h('p', { class: 'row-note' }, `지운 방문 ${missing}건은 금액에서 뺐습니다.`) : null,
   ];
 
   function todoGroup(todo, today) {
     const ask = button('', () => usePicked(actions.claimVisits), { class: 'primary wide' });
-    const boxes = todo.map((visit) => h('input', { type: 'checkbox', checked: picked.has(visit.id), onchange: ({ target }) => {
-      if (target.checked) picked.add(visit.id);
-      else picked.delete(visit.id);
+    const boxes = todo.map((entry) => h('input', { type: 'checkbox', checked: picked.has(keyOf(entry)), onchange: ({ target }) => {
+      if (target.checked) picked.add(keyOf(entry));
+      else picked.delete(keyOf(entry));
       update();
     } }));
     const all = h('input', { type: 'checkbox', onchange: () => {
       for (const [index, box] of boxes.entries()) {
         box.checked = all.checked;
-        if (all.checked) picked.add(todo[index].id);
-        else picked.delete(todo[index].id);
+        if (all.checked) picked.add(keyOf(todo[index]));
+        else picked.delete(keyOf(todo[index]));
       }
       update();
     } });
@@ -54,13 +62,13 @@ export function createClaims({ load, actions }) {
     }
     function usePicked(action) {
       if (picked.size === 0) showToast('방문을 먼저 골라 주세요.');
-      else action(todo.filter(({ id }) => picked.has(id)));
+      else action(todo.filter((entry) => picked.has(keyOf(entry))));
     }
     update();
-    return h('section', { class: 'group' }, h('h2', { class: 'section-title' }, `청구할 것 ${todo.length}건 · ${formatMoney(medicalTotal(todo))}`),
+    return h('section', { class: 'group' }, h('h2', { class: 'section-title' }, `청구할 것 ${todo.length}건 · ${formatMoney(entriesTotal(todo))}`),
       h('div', { class: 'sheet' },
         todo.length > 1 ? h('label', { class: 'check' }, all, h('span', {}, '모두 고르기')) : null,
-        todo.map((visit, index) => h('label', { class: 'check' }, boxes[index], visitLines(visit, today)))),
+        todo.map((entry, index) => h('label', { class: 'check' }, boxes[index], visitLines(entry, today)))),
       h('div', { class: 'form-actions' }, ask, button('목록에서 빼기', () => usePicked(actions.dropVisits), { class: 'wide' })));
   }
 
@@ -82,7 +90,7 @@ export function createClaims({ load, actions }) {
 
   const droppedGroup = (dropped, today) => foldGroup(folds, 'dropped', {
     picture: 'list', tone: 'payment', title: '목록에서 뺀 것', count: `${dropped.length}건`, line: '다시 넣을 수 있음',
-  }, h('div', { class: 'fold-box' }, dropped.map(({ claim, visit }) => h('div', { class: 'entry-box' }, visitLines(visit, today),
+  }, h('div', { class: 'fold-box' }, dropped.map(({ claim, visit, ...entry }) => h('div', { class: 'entry-box' }, visitLines({ visit, ...entry }, today),
     h('div', { class: 'entry-actions' }, button('다시 넣기', () => actions.returnVisit(claim.id), { 'aria-label': `${clinicName(visit)} ${formatDate(visitDate(visit), today)} 다시 넣기` }))))));
 
   function refresh() {
@@ -95,7 +103,7 @@ export function createClaims({ load, actions }) {
     }
     names = result.data;
     const { todo, waiting, done, dropped, received } = claimGroups(names, today);
-    for (const id of picked) if (!todo.some((visit) => visit.id === id)) picked.delete(id);
+    for (const key of picked) if (!todo.some((entry) => keyOf(entry) === key)) picked.delete(key);
     element.replaceChildren(...head, ...[
       todo.length > 0 ? todoGroup(todo, today) : h('p', { class: 'none' }, '청구할 것이 없습니다. 방문에 병원비를 적으면 여기에 나옵니다.'),
       waiting.length > 0 ? waitingGroup(waiting, today) : null,
@@ -131,18 +139,28 @@ function ask(title, about, fields, parse, onSave, label, others = () => []) {
   h('div', { class: 'form-actions' }, h('button', { type: 'submit', class: 'primary wide' }, label), others(close))), { hasClose: true });
 }
 
-/** 고른 방문을 청구한 날을 받는다. 저장하면 'saved', 그만두면 null이다. */
-export function askClaim(visits, onSave) {
+/**
+ * 고른 것 가운데 무엇을 언제 청구했는지 받는다. 진료비와 약값이 모두 있을 때만 나누어 고르게 한다.
+ * onSave({ claimedDate, entries })의 entries는 청구한 것만 남긴 것이다. 저장하면 'saved', 그만두면 null이다.
+ */
+export function askClaim(entries, onSave) {
   const today = todayLocal();
   const claimedDate = createField('claim-date', '청구한 날', dateInput(), 'calendar');
   claimedDate.control.value = today;
-  const latest = visits.map(visitDate).reduce((a, b) => (a > b ? a : b));
-  return ask('보험금 청구', `방문 ${visits.length}건 · 병원비 ${formatMoney(medicalTotal(visits))}`, { claimedDate },
-    (values) => parseClaimForm(values, latest, today), onSave, '청구 완료로 기록');
+  const kinds = CLAIM_PARTS.filter((part) => partTotal(entries, part) > 0);
+  const part = createChoiceField('claim-part', '무엇을 청구했나요?', [['all', '모두'], ...CLAIM_PARTS.map((name) => [name, `${PART_LABEL[name]}만`])]);
+  part.control.value = 'all';
+  const about = [`방문 ${entries.length}건`, ...kinds.map((name) => `${PART_LABEL[name]} ${formatMoney(partTotal(entries, name))}`)].join(' · ');
+  return ask('보험금 청구', about, { ...(kinds.length > 1 && { part }), claimedDate }, (values) => {
+    const chosen = pickPart(entries, values.part ?? 'all');
+    const latest = chosen.map(({ visit }) => visitDate(visit)).reduce((a, b) => (a > b ? a : b));
+    const parsed = parseClaimForm(values, latest, today);
+    return parsed.ok ? { ok: true, fields: { ...parsed.fields, entries: chosen } } : parsed;
+  }, onSave, '청구 완료로 기록');
 }
 
 /** 받은 날과 금액을 받거나 고친다. 'saved', 'cancel'(청구나 입금 취소)이나 null을 돌려준다. */
-export function askReceipt({ claim, visits, total }, onSave) {
+export function askReceipt({ claim, entries, total }, onSave) {
   const today = todayLocal();
   const isDone = claim.receivedDate !== null;
   const fields = {
@@ -152,7 +170,7 @@ export function askReceipt({ claim, visits, total }, onSave) {
   fields.receivedDate.control.value = claim.receivedDate ?? today;
   fields.amount.control.value = groupDigits(claim.amount ?? '');
   fields.amount.element.append(h('p', { class: 'hint' }, '받지 못했으면 0을 적으세요.'));
-  return ask('보험금 입금', `${formatDate(claim.claimedDate, today)} 청구 · 방문 ${visits.length}건 · 병원비 ${formatMoney(total)}`, fields,
+  return ask('보험금 입금', `${formatDate(claim.claimedDate, today)} 청구 · 방문 ${entries.length}건 · 병원비 ${formatMoney(total)}`, fields,
     (values) => parseReceiptForm(values, claim.claimedDate, today), onSave, isDone ? '수정 저장' : '입금 완료로 기록',
     (close) => [button(isDone ? '입금 완료 취소' : '청구 취소', () => close('cancel'))]);
 }

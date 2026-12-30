@@ -1,4 +1,4 @@
-// 실손보험 청구: 골라서 청구, 입금, 고치기와 취소, 목록에서 빼기, 이름 숨기기, 되돌리기.
+// 실손보험 청구: 골라서 청구, 진료비와 약값 따로 청구, 입금, 고치기와 취소, 목록에서 빼기, 이름 숨기기, 되돌리기.
 import assert from 'node:assert/strict';
 import { sampleData } from '../data.js';
 
@@ -44,7 +44,7 @@ export default async function check(open) {
   await app.has('다녀온 날보다 빠를 수 없습니다', dialog);
   await page.locator('#claim-date').fill('2026-12-10');
   await dialog.locator('button[type=submit]').click();
-  await app.toasted('2건을 청구 완료로 기록했습니다');
+  await app.toasted('청구 완료로 기록했습니다. 입금되면');
   await app.has('입금 기다리는 것 1건 12월 10일 (목) 청구 59,000원');
 
   // 입금을 적고, 고치고, 취소한다.
@@ -80,6 +80,26 @@ export default async function check(open) {
   await button(/다시 넣기$/).click();
   await app.has('청구할 것 1건 · 23,000원');
 
+  // 진료비만 청구하면 약값이 청구할 것에 남고, 약값은 따로 청구한다.
+  await app.settle();
+  await checkbox(/^병원 \(이름 숨김\)/).check();
+  await button('고른 1건 청구했어요?').click();
+  await dialog.getByRole('button', { name: '진료비만' }).click();
+  await app.look('9-part');
+  await dialog.locator('button[type=submit]').click();
+  await app.toasted('청구하지 않은 것은 청구할 것에 남아 있습니다');
+  await app.has('청구할 것 1건 · 12,000원');
+  await app.has('약값 12,000원 · 진료비는 청구함');
+  await app.has('병원 (이름 숨김) 10월 17일 (토) · 진료비');
+  assert.equal(await checkbox(/^병원 \(이름 숨김\)/).isChecked(), false);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await app.look('10-left');
+  await app.settle();
+  await checkbox(/^병원 \(이름 숨김\)/).check();
+  await button('고른 1건 청구했어요?').click();
+  assert.equal(await dialog.getByRole('button', { name: '진료비만' }).count(), 0); // 하나뿐이면 묻지 않는다.
+  await dialog.getByRole('button', { name: '닫기' }).click();
+
   // 나가면 의료비로 돌아가고, 지출 합계에서 받은 보험금을 빼지 않는다.
   await page.locator('.back-to').click();
   await app.has('실손보험 청구 (청구할 것 1건)');
@@ -103,6 +123,6 @@ export default async function check(open) {
   await button('고른 3건 청구했어요?').click();
   await app.look('8-largest-claim');
   await dialog.locator('button[type=submit]').click();
-  await app.toasted('3건을 청구 완료로 기록했습니다');
-  assert.equal((await claims())[0].visitIds.length, 3);
+  await app.toasted('청구 완료로 기록했습니다');
+  assert.equal((await claims())[0].visits.length, 3);
 }
