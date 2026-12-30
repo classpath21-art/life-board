@@ -75,8 +75,8 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
     clinicNote.textContent = result.ok ? `${result.data.clinics.length}곳 · 전화번호, 주소` : '전화번호, 주소';
     medicineNote.textContent = result.ok ? `${result.data.medicines.length}종 · 복용 방법, 먹는 때` : '복용 방법, 먹는 때';
     measureNote.textContent = result.ok ? `${result.data.measures.length}건 · 평균, 흐름` : '평균, 흐름';
-    payeeNote.textContent = result.ok ? `${result.data.payees.length}개 · 종류, 기관, 납입 만기` : '종류, 기관, 납입 만기';
-    pensionNote.textContent = result.ok ? `${result.data.pensions.length}개 · 회사, 개시일, 보증 기간` : '회사, 개시일, 보증 기간';
+    payeeNote.textContent = result.ok ? `${result.data.payees.length}개 · 기관, 납입 만기` : '기관, 납입 만기';
+    pensionNote.textContent = result.ok ? `${result.data.pensions.length}개 · 회사, 보증 기간` : '회사, 보증 기간';
     themeNote.textContent = themeLabel(loadTheme().mode);
     lettersNote.textContent = lettersLabel(loadLetters());
     sunNote.textContent = sunLabel(loadSunStyle());

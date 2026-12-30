@@ -89,11 +89,15 @@ export function boardCard(item, data, today, actions, { inFold = false } = {}) {
     item.type === 'visit' && (inFold || clinicQuestions(data, item.clinicId).length > 0) ? questionsButton(data, item.clinicId, name, actions) : null);
 }
 
-/** 일정 목록의 카드. 본문을 누르면 수정한다. 종류의 그림은 묶음의 제목에 있으므로 약의 그림만 넣는다. */
-export function listCard(item, data, today, actions) {
+/**
+ * 일정 목록의 카드. 본문을 누르면 수정한다. 종류의 그림은 묶음의 제목에 있으므로 약의 그림만 넣는다.
+ * 약의 병명, 복용 방법, 처방 병원은 약 관리에 있으므로 목록이 길어지지 않게 빼고, 왜 찾았는지 알 수 있게 찾을 때(isFound)만 보여준다.
+ */
+export function listCard(item, data, today, actions, { isFound = false } = {}) {
   const name = itemTitle(item, data);
-  const extras = subtitles(item, data);
-  const condition = findEntry(data.medicines, item.medicineId)?.condition;
+  const isShort = item.type === 'medicine' && !isFound;
+  const extras = isShort ? [] : subtitles(item, data);
+  const condition = isShort ? null : findEntry(data.medicines, item.medicineId)?.condition;
   const done = item.completedAt !== null;
   const kind = payKindOf(data, findEntry(data.payees, item.payeeId));
   return h('li', { class: `card kind-${item.type} ${done ? 'done' : classifyDueDate(item.dueDate, today)}` },

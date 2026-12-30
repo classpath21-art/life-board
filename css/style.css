@@ -311,6 +311,9 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .card > .card-more.go-to { grid-row: 4; grid-column: 1 / -1; margin: 0.75rem 0 0; background: var(--bg); }
 .fold-box .card-more.go-to { background: var(--surface); }
 .card-body { grid-row: 2; }
+/* 일정 목록의 카드. 글자가 버튼에 밀려 꺾이지 않게 내용은 폭을 모두 쓰고, 버튼은 마지막 줄의 수정 옆에 둔다. */
+.card-open > .card-body { grid-column: 1 / -1; }
+.card > .card-open + button:not(.card-more) { grid-row: 2; grid-column: 1 / -1; place-self: end; margin: 0; }
 .card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-bottom: 0.25rem; color: var(--muted); }
 .badge { color: var(--status); font-weight: 700; }
 /* 달과 남은 날 사이의 가운뎃점. 양쪽의 간격을 같게 한다. */
@@ -340,8 +343,9 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .card-open .card-body { display: grid; }
 /* 묻는 버튼 옆의 빈 곳을 눌러도 수정 화면이 열리지 않게 한다. */
 .card-open { pointer-events: none; }
-.card-open > * { pointer-events: auto; }
-.card-open .row-edit { margin-top: 0.25rem; }
+.card-open > .card-meta, .card-open > .card-body > * { pointer-events: auto; }
+.card-open .row-edit { justify-self: start; min-height: 3rem; margin-top: 0.5rem; }
+.older-list { padding-top: 0.25rem; }
 
 /* 흐름: 오늘 선과 달 선은 모든 줄 뒤에 한 번만 그린다. 글자는 바탕색을 깔아 선과 겹치지 않게 한다. */
 .flow { position: relative; margin-top: 0.75rem; }
@@ -1013,7 +1017,7 @@ dialog.lock { width: 100%; max-width: none; height: 100dvh; max-height: none; ma
     main { padding-inline: 0.625rem; }
     .fold-box { margin-inline: -0.375rem; padding-inline: 0.625rem; }
     .card { grid-template-columns: minmax(0, 1fr); }
-    .card > button:not(.card-main, .card-more) { grid-row: 3; grid-column: 1; margin-top: 0.75rem; }
+    .card > :not(.card-open) + button:not(.card-more) { grid-row: 3; grid-column: 1; margin-top: 0.75rem; }
     .guide-line { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
     .tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .tools button { padding-inline: 0.25rem; }

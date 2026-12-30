@@ -20,7 +20,7 @@ export const FAVORITE_ITEMS = {
   help: ['help', 'morning', '사용 방법'],
 };
 
-export const favoritesLabel = (names) => (names.length > 0 ? names.map((name) => FAVORITE_ITEMS[name][2]).join(', ') : '고르지 않음');
+export const favoritesLabel = (names) => (names.length > 0 ? `${names.length}개 고름` : '고르지 않음');
 
 export function createFavoritesPage({ loadFavorites, actions }) {
   const rows = FAVORITES.map((name) => {

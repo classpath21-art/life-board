@@ -8,19 +8,21 @@ import { particle } from '../rules/words.js';
 import { open } from './dialogs.js';
 import { button, h } from './dom.js';
 import { createChoiceField, createField, dateInput, moneyInput, showErrors } from './field.js';
-import { createFoldState, foldGroup } from './fold.js';
-import { formatDate, formatMoney, formatVisitCost, groupDigits } from './format.js';
+import { createFoldState, foldDetails, foldGroup } from './fold.js';
+import { formatDate, formatMoney, groupDigits } from './format.js';
 import { backTo, pageHead } from './heading.js';
 import { ASK_LABEL, completeButton } from './kind.js';
 import { storageProblem } from './problem.js';
 import { showToast } from './toast.js';
 
+const SHOWN = 5; // 이보다 많으면 앞의 것은 접어, 아래의 버튼이 멀어지지 않게 한다.
+
 const line = (left, right) => h('span', { class: 'pay-line' }, h('strong', {}, left), right ? h('strong', { class: 'pay-amount' }, right) : null);
 const PART_LABEL = { treatment: '진료비', medicine: '약값' };
 const partsText = (parts) => parts.map((part) => PART_LABEL[part]).join('와 ');
-/** 그 방문의 진료비와 약값 가운데 든 것의 금액. 먼저 청구했거나 뺀 것은 뒤에 알린다. */
-const costText = ({ visit, parts, handled = [] }) => [
-  formatVisitCost({ treatmentCost: parts.includes('treatment') ? visit.treatmentCost : null, medicineCost: parts.includes('medicine') ? visit.medicineCost : null }),
+/** 그 방문의 진료비와 약값 가운데 무엇이 들었는지. 하나만 적은 방문은 빠뜨린 것이 없는지 알 수 있게 진료비만이라고 쓴다. 먼저 청구했거나 뺀 것은 뒤에 알린다. */
+const costText = ({ parts, handled = [] }) => [
+  `${partsText(parts)}${parts.length === 1 && handled.length === 0 ? '만' : ''}`,
   ...handled.map(({ part, isClaimed }) => `${particle(PART_LABEL[part], '은', '는')} ${isClaimed ? '청구함' : '목록에서 뺌'}`),
 ].join(' · ');
 const note = (text) => h('span', { class: 'row-note' }, text);
@@ -34,7 +36,7 @@ export function createClaims({ load, actions }) {
 
   const clinicName = (visit) => (isHidden(visit, names) ? '병원 (이름 숨김)' : itemTitle(visit, names));
   const visitLines = (entry, today) => h('span', { class: 'row-text' },
-    line(clinicName(entry.visit), formatMoney(entry.total)), note(formatDate(visitDate(entry.visit), today)), note(costText(entry)));
+    line(clinicName(entry.visit), formatMoney(entry.total)), note(`${formatDate(visitDate(entry.visit), today)} · ${costText(entry)}`));
   /** 청구 하나에 든 방문들. */
   const contents = ({ entries, missing }, today) => [
     ...entries.map(({ visit, parts, isPart }) => h('p', { class: 'row-note' }, `${clinicName(visit)} ${formatDate(visitDate(visit), today)}${isPart ? ` · ${partsText(parts)}` : ''}`)),
@@ -65,10 +67,11 @@ export function createClaims({ load, actions }) {
       else action(todo.filter((entry) => picked.has(keyOf(entry))));
     }
     update();
+    const rows = todo.map((entry, index) => h('label', { class: 'check' }, boxes[index], visitLines(entry, today)));
     return h('section', { class: 'group' }, h('h2', { class: 'section-title' }, `청구할 것 ${todo.length}건 · ${formatMoney(entriesTotal(todo))}`),
       h('div', { class: 'sheet' },
-        todo.length > 1 ? h('label', { class: 'check' }, all, h('span', {}, '모두 고르기')) : null,
-        todo.map((entry, index) => h('label', { class: 'check' }, boxes[index], visitLines(entry, today)))),
+        todo.length > 1 ? h('label', { class: 'check' }, all, h('span', {}, `모두 고르기 (${todo.length}건)`)) : null,
+        rows.slice(0, SHOWN), rows.length > SHOWN ? foldDetails(`그 앞의 방문 ${rows.length - SHOWN}건`, ...rows.slice(SHOWN)) : null),
       h('div', { class: 'form-actions' }, ask, button('목록에서 빼기', () => usePicked(actions.dropVisits), { class: 'wide' })));
   }
 
