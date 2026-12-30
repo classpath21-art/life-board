@@ -11,7 +11,7 @@ import { withRemember } from './rules/folds.js';
 import { allergyCatalog } from './rules/hospital.js';
 import { emptyData } from './rules/items.js';
 import { medicineCatalog } from './rules/medicines.js';
-import { addMeasures, removeMeasure, restoreMeasure, setRanges, updateMeasure } from './rules/measures.js';
+import { addMeasures, removeMeasure, restoreMeasure, setRanges, updateMeasure, visitedClinics } from './rules/measures.js';
 import { addQuestion, removeQuestion, restoreQuestion, setAsked } from './rules/questions.js';
 import { payKindCatalog, payeeCatalog } from './rules/payees.js';
 import { isHidden, itemTitle } from './rules/names.js';
@@ -68,7 +68,8 @@ import { createQuestionsPage } from './ui/questions.js';
 import { createSettings } from './ui/settings.js';
 import { createStoryPage } from './ui/story.js';
 import { createAboutPage, createBackupPage, createReadPage, createThemePage, createLettersPage, createVoicePage } from './ui/settings-pages.js';
-import { askMeasure, askMeasurePlace, askOwnRanges, showRanges } from './ui/measure-form.js';
+import { askMeasure, askMeasurePlace, askOwnRanges, askVisitClinic, showRanges } from './ui/measure-form.js';
+import { createMeasureCompare } from './ui/measure-compare.js';
 import { createMeasuresPage, measureText } from './ui/measures.js';
 import { createFavoritesPage } from './ui/favorites.js';
 import { createFoldMemory } from './ui/fold.js';
@@ -633,6 +634,14 @@ const actions = {
     if (result.ok) refresh();
     else reportFailure(result);
   },
+  compareVisits: (kind, timing) => navigate('measureCompare', { kind, timing }),
+  async chooseVisitClinic(current) {
+    const id = await askVisitClinic(visitedClinics(loadData(), todayLocal()), current, todayLocal());
+    if (id === null) return;
+    const result = store.saveMeasureClinic(id);
+    if (result.ok) refresh();
+    else reportFailure(result);
+  },
   /** 참고 범위를 보여주고, 의사가 알려 준 범위를 적게 한다. */
   async openRanges(kind) {
     if (await showRanges(kind, loadData()) !== 'edit') return;
@@ -717,7 +726,7 @@ const actions = {
 
 let updates = null; // 새 버전 알림. 화면을 모두 만든 뒤에 시작한다.
 const foldMemory = createFoldMemory(store);
-const context = { load: store.load, loadFolds: store.loadFolds, foldMemory, loadLastBackup: store.loadLastBackup, loadBackupCycle: store.loadBackupCycle, getKeepState: keeper.state, getBackupFolder: () => backupFolder, getBackupLock, loadTheme: store.loadTheme, loadLetters: store.loadLetters, loadSunStyle: store.loadSunStyle, loadFavorites: store.loadFavorites, loadMeasurePlace: store.loadMeasurePlace, loadDirectVoice: store.loadDirectVoice, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
+const context = { load: store.load, loadFolds: store.loadFolds, foldMemory, loadLastBackup: store.loadLastBackup, loadBackupCycle: store.loadBackupCycle, getKeepState: keeper.state, getBackupFolder: () => backupFolder, getBackupLock, loadTheme: store.loadTheme, loadLetters: store.loadLetters, loadSunStyle: store.loadSunStyle, loadFavorites: store.loadFavorites, loadMeasurePlace: store.loadMeasurePlace, loadMeasureClinic: store.loadMeasureClinic, loadDirectVoice: store.loadDirectVoice, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
   theme: createThemePage(context), letters: createLettersPage(context), sun: createSunPage(context), measures: createMeasuresPage(context), favorites: createFavoritesPage(context), folds: createFoldsPage(context), voice: createVoicePage(context), reading: createReadPage(context), backup: createBackupPage(context), backupLock: createBackupLockPage(context), backupCycle: createBackupCyclePage(context), about: createAboutPage(context), version: createVersionPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
@@ -973,7 +982,7 @@ const ADD_BUTTON = {
 
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
-  theme: 'settings', letters: 'settings', sun: 'settings', favorites: 'settings', measures: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', backupLock: 'settings', backupCycle: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
+  theme: 'settings', letters: 'settings', sun: 'settings', favorites: 'settings', measures: 'settings', measureCompare: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', backupLock: 'settings', backupCycle: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', allergy: 'settings', hospital: 'settings', questions: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };
@@ -993,6 +1002,7 @@ function show(name, id) {
   if (name === 'payTrend') view = createPayTrend(context, id);
   if (name === 'doses') view = createDoseHistory(context, id === 'board');
   if (name === 'hospital') view = createHospitalPage(context, id);
+  if (name === 'measureCompare') view = createMeasureCompare(context, id);
   if (name === 'questions') view = createQuestionsPage(context, id);
   if (name === 'doseTimes') view = createDoseTimesEditor();
   if (EDITORS[name]) view = createEntryEditor(EDITORS[name], id);

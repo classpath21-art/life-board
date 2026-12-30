@@ -5,7 +5,7 @@ import { parseBackup, serializeBackup } from '../js/rules/backup.js';
 import { finishItem, undoCompleteAndAdded } from '../js/rules/changes.js';
 import { createItem, emptyData, upgradeData, validateData } from '../js/rules/items.js';
 import {
-  BASE_RANGES, addMeasures, homeMeasures, measuresIn, measuresOf, parseMeasure, parseRanges, parseVisitMeasures, plotMeasures, rangeOf, removeMeasure, restoreMeasure, setRanges, summarize, updateMeasure,
+  BASE_RANGES, addMeasures, compareVisit, homeMeasures, measuresIn, measuresOf, parseMeasure, parseRanges, parseVisitMeasures, plotCompare, plotMeasures, rangeOf, removeMeasure, restoreMeasure, setRanges, summarize, updateMeasure, visitedClinics,
 } from '../js/rules/measures.js';
 import { MEASURE_PLACE_KEY, createStore } from '../js/storage/store.js';
 
@@ -146,4 +146,30 @@ test('병원에서는 집에서 잰 30일 평균과 7일의 아침, 저녁을 �
   assert.equal(shown.last, TODAY);
   assert.deepEqual(shown.days, [{ date: TODAY, morning: [130, 84], evening: [126, 80] }, { date: '2026-12-21', morning: null, evening: [134, 87] }]);
   assert.deepEqual(rest.map(({ name, totals, days }) => [name, totals[0].average, days]), [['after', 146, []]]);
+});
+
+test('지난 방문 앞뒤로 집에서 잰 평균을 견준다', () => {
+  const clinic = (id) => ({ id, name: `가짜 의원 ${id}`, phone: null, address: null, memo: '', sensitive: false });
+  const visit = (id, clinicId, dueDate, completedAt = dueDate) => ({ ...createItem({ type: 'visit', clinicId, dueDate }, id), completedAt });
+  const data = {
+    ...dataWith(
+      pressure('x', '2026-10-01', 170, 100), pressure('a', '2026-10-02', 140, 90), pressure('b', '2026-11-14', 136, 86), pressure('c', '2026-11-15', 130, 84), pressure('d', TODAY, 134, 85),
+      pressure('e', '2026-12-01', 180, 110, { place: 'clinic' }), sugar('s', '2026-11-01', 120),
+    ),
+    clinics: [clinic('a'), clinic('b'), clinic('c')],
+    items: [visit('1', 'a', '2026-10-01'), visit('2', 'a', '2026-11-14'), visit('3', 'a', '2026-12-30', null), visit('4', 'b', '2026-12-20')],
+  };
+  assert.equal(validateData(data), null);
+  const visited = visitedClinics(data, TODAY);
+  assert.deepEqual(visited.map(({ clinic: { id }, date, previous }) => [id, date, previous]), [['b', '2026-12-20', null], ['a', '2026-11-14', '2026-10-01']]);
+  const result = compareVisit(data, { kind: 'pressure' }, visited[1], TODAY);
+  assert.equal(result.from, '2026-10-02');
+  assert.deepEqual(result.parts.map(({ key, before, after, change }) => [key, before.average, after.average, change]), [['high', 138, 132, -6], ['low', 88, 85, -3]]);
+  assert.equal(result.isFew, true);
+  // 앞 방문이 없으면 방문한 날까지 90일을 전으로 본다.
+  assert.equal(compareVisit(data, { kind: 'pressure' }, visited[0], TODAY).from, '2026-09-22');
+  const [part] = compareVisit(data, { kind: 'sugar', timing: 'before' }, visited[1], TODAY).parts;
+  assert.deepEqual([part.before.count, part.after, part.change], [1, null, null]);
+  assert.deepEqual(plotCompare({ before: { min: 130, average: 140, max: 150 }, after: { min: 100, average: 125, max: 140 } }, { min: 50, max: 100 }),
+    { rows: [{ min: 0.8, average: 0.9, max: 1 }, { min: 0.5, average: 0.75, max: 0.9 }], band: { min: 0, max: 0.5 } });
 });

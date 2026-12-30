@@ -6,7 +6,7 @@ const pressure = (day, high, low, extra = {}) => ({ id: `p-${day}`, kind: 'press
 
 export default async function check(open) {
   const app = await open({ data: sampleData((data) => {
-    data.measures = [pressure(1, 138, 89), pressure(5, 135, 87), pressure(9, 136, 88), pressure(12, 140, 90, { place: 'clinic' }), pressure(16, 132, 85), pressure(20, 131, 84, { pulse: 72, memo: '예시 메모' }), pressure(24, 133, 86), pressure(26, 129, 83)];
+    data.measures = [pressure(1, 138, 89), pressure(5, 135, 87), pressure(9, 136, 88), pressure(12, 140, 90, { place: 'clinic' }), pressure(16, 132, 85), pressure(20, 131, 84), pressure(24, 133, 86, { pulse: 72, memo: '예시 메모' }), pressure(26, 129, 83)];
   }) });
   const { page, button, dialog } = app;
   const main = page.locator('main');
@@ -74,7 +74,7 @@ export default async function check(open) {
   await fill('measure-low', '80');
   await save('수정 저장');
   await app.toasted('기록을 고쳤습니다');
-  assert.equal((await measures()).find(({ id }) => id === 'p-20').low, 80);
+  assert.equal((await measures()).find(({ id }) => id === 'p-24').low, 80);
   await app.undo();
   await app.settle();
   const before = await measures();
@@ -86,7 +86,7 @@ export default async function check(open) {
   assert.equal((await measures()).length, 7);
   await app.undo();
   assert.deepEqual(await measures(), before);
-  await main.getByText('그 앞에 적은 것 5번').click();
+  await main.getByText('그 앞에 적은 것 6번').click();
   await main.getByText('138 / 89').waitFor();
   await main.getByText('138 / 89').scrollIntoViewIfNeeded();
   await app.look('5-list');

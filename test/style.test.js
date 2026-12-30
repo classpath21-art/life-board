@@ -20,7 +20,7 @@ test('정한 크기는 디자인 문서의 표와 같다', () => {
 
 test('글자 크기는 정한 것만 쓴다', () => {
   // 글자를 키우는 설정, 커지지 않는 그림 안의 글자는 따로 정한다.
-  const others = ['[data-size="large"] 110%', '[data-size="larger"] 120%', '[data-size="largest"] 130%', '.measure-chart text min(var(--size-note), 18px)', '.sun text 16px', '.pay-chart text min(var(--size-note), 18px)'];
+  const others = ['[data-size="large"] 110%', '[data-size="larger"] 120%', '[data-size="largest"] 130%', '.measure-chart text min(var(--size-note), 18px)', '.compare-chart text min(var(--size-note), 18px)', '.sun text 16px', '.pay-chart text min(var(--size-note), 18px)'];
   const found = uses('font-size');
   assert.ok(found.length > 30);
   const named = (value) => /^var\(--size-[a-z]+\)$/.test(value) && value.slice(4, -1) in tokens;
