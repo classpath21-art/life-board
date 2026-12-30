@@ -22,7 +22,7 @@ test('버전 17 데이터에 빈 들은 말과 물어볼 것을 더한다', () =
   const data = upgradeData(before);
   assert.deepEqual(before, version17());
   assert.equal(validateData(data), null);
-  assert.deepEqual(data, { ...before, schemaVersion: 20, questions: [], items: [visit('v', 'a', '2026-12-27')] });
+  assert.deepEqual(data, { ...before, schemaVersion: 21, questions: [], items: [visit('v', 'a', '2026-12-27')] });
 });
 
 test('물어볼 것을 넣고, 표시하고, 지우고, 되돌리며 백업에도 남긴다', () => {
