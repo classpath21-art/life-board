@@ -13,7 +13,7 @@ export const FAVORITE_ITEMS = {
   doses: ['calendar', 'bedtime', '복용 기록'],
   backup: ['save', 'medicine', '백업과 복원'],
   hospital: ['hospital', 'visit', '병원에서 보여 주기'],
-  measures: ['heart', 'visit', '혈압·혈당'],
+  measures: ['heart', 'visit', '혈압·혈당·검사'],
   payees: ['card', 'payment', '납부 대상 관리'],
   claims: ['card', 'payment', '실손보험 청구'],
   pensionList: ['bank', 'pension', '연금 관리'],

@@ -51,6 +51,9 @@ export const yearData = () => sampleData((data) => {
   for (let index = 0; index < 40; index += 1) {
     data.measures.push({ id: `measure-${index}`, kind: 'pressure', date: `${month(index < 20 ? 11 : 12)}-${String(1 + index % 20).padStart(2, '0')}`, time: index % 2 ? '07:40' : '21:00', place: 'home', high: 125 + index % 9, low: 80, pulse: null, memo: '' });
   }
+  data.labTests = [['hba1c', '당화혈색소', '%'], ['ldl', 'LDL 콜레스테롤', 'mg/dL'], ['triglyceride', '중성지방', 'mg/dL'], ['creatinine', '크레아티닌', 'mg/dL'], ['ast', 'AST', 'U/L']]
+    .map(([id, name, unit]) => ({ id, name, unit, range: null, isShown: true }));
+  data.labs = [2, 4, 6, 8, 9, 10, 11].map((number) => ({ id: `lab-${number}`, date: `${month(number)}-05`, clinicId: 'a', values: { hba1c: 6 + number / 10, ldl: 90 + number, triglyceride: 140, creatinine: 0.9, ast: 20 + number } }));
   data.questions.push({ id: 'question', clinicId: 'a', text: '예시 질문', asked: false });
 });
 

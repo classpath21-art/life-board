@@ -1,4 +1,4 @@
-// 혈압·혈당 화면: 최근에 잰 것, 기간의 평균과 최저·최고, 흐름 그래프, 적은 것. 높거나 낮다는 말과 경고하는 색을 쓰지 않는다.
+// 혈압·혈당·검사 화면: 최근에 잰 것, 기간의 평균과 최저·최고, 흐름 그래프, 적은 것. 높거나 낮다는 말과 경고하는 색을 쓰지 않는다.
 
 import { todayLocal, addDays } from '../rules/dates.js';
 import { DEFAULT_PERIOD, MEASURE_PERIODS, measuresIn, measuresOf, plotMeasures, rangeOf, summarize, visitedClinics } from '../rules/measures.js';
@@ -6,6 +6,7 @@ import { button, h, svg } from './dom.js';
 import { foldDetails } from './fold.js';
 import { formatDate, formatTime } from './format.js';
 import { storageProblem } from './problem.js';
+import { createLabs } from './labs.js';
 import { goTo, rowAction } from './row.js';
 import { page } from './settings-pages.js';
 
@@ -51,6 +52,7 @@ function chart({ entries, key, range, days, today, name, series, hasDates }) {
 
 export function createMeasuresPage({ load, loadMeasurePlace, actions }) {
   const results = h('div', { class: 'measures' });
+  const labs = createLabs(actions);
   const picked = { kind: 'pressure', timing: 'before', days: DEFAULT_PERIOD };
 
   /** 하나를 고르는 줄. 고른 값은 picked에 두고 화면을 다시 그린 뒤 같은 버튼에 초점을 돌려준다. */
@@ -103,10 +105,15 @@ export function createMeasuresPage({ load, loadMeasurePlace, actions }) {
     }
     const today = todayLocal();
     const { kind } = picked;
+    const kinds = tabs('kind', '종류', [...Object.entries(KIND_LABEL), ['lab', '검사 수치']]);
+    if (kind === 'lab') {
+      results.replaceChildren(kinds, ...labs.content(result.data, today));
+      return;
+    }
     const entries = measuresOf(result.data, kind);
     const [latest] = entries;
     results.replaceChildren(
-      tabs('kind', '종류', Object.entries(KIND_LABEL)),
+      kinds,
       latest
         ? h('div', { class: 'sheet' }, h('div', { class: 'sheet-body' }, h('p', { class: 'hint' }, whenText(latest, today)), h('p', { class: 'measure-latest' }, valueText(latest))))
         : h('p', { class: 'none' }, `적어 둔 ${KIND_LABEL[kind]}이 없습니다.`),
@@ -117,5 +124,5 @@ export function createMeasuresPage({ load, loadMeasurePlace, actions }) {
         entries.length > SHOWN ? foldDetails(`그 앞에 적은 것 ${entries.length - SHOWN}번`, entries.slice(SHOWN).map((entry) => entryRow(entry, today))) : null))] : []));
   }
 
-  return { element: page(['heart', 'visit'], '혈압·혈당', actions, results), refresh };
+  return { element: page(['heart', 'visit'], '혈압·혈당·검사', actions, results), refresh };
 }

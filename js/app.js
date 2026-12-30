@@ -13,6 +13,7 @@ import { emptyData } from './rules/items.js';
 import { medicineCatalog } from './rules/medicines.js';
 import { medicalCsv, medicalYear } from './rules/medical.js';
 import { addClaim, dropVisits, entriesTotal, removeClaim, restoreClaims, setReceipt } from './rules/claims.js';
+import { addLab, removeLab, restoreLab, setLabRange, setLabTests, shownTests, updateLab } from './rules/labs.js';
 import { addMeasures, hasVisitMeasures, removeMeasure, restoreMeasure, setRanges, updateMeasure, visitedClinics } from './rules/measures.js';
 import { addQuestion, removeQuestion, restoreQuestion, setAsked } from './rules/questions.js';
 import { payKindCatalog, payeeCatalog } from './rules/payees.js';
@@ -36,7 +37,7 @@ import { createClinicForm } from './ui/clinic-form.js';
 import { createClinicList } from './ui/clinics.js';
 import { askDeposit, askPension } from './ui/deposit.js';
 import {
-  askBackupFolder, askExisting, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisited, confirmBackup, confirmTable, confirmBackupUnlock, confirmClear, confirmDelete, confirmDeleteMeasure, confirmPlan, confirmSkipMust,
+  askBackupFolder, askExisting, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisited, confirmBackup, confirmTable, confirmBackupUnlock, confirmClear, confirmDelete, confirmDeleteLab, confirmDeleteMeasure, confirmPlan, confirmSkipMust,
   confirmDeleteEntry, confirmDirectVoice, confirmLeave, confirmNewDraft, confirmReadAloud, confirmRestore, showPhoto,
 } from './ui/dialogs.js';
 import { createDoseTimesScreen } from './ui/dose-times.js';
@@ -71,6 +72,7 @@ import { createQuestionsPage } from './ui/questions.js';
 import { createSettings } from './ui/settings.js';
 import { createStoryPage } from './ui/story.js';
 import { createAboutPage, createBackupPage, createReadPage, createThemePage, createLettersPage, createVoicePage } from './ui/settings-pages.js';
+import { askLab, askLabRange, askLabTests } from './ui/labs.js';
 import { askMeasure, askMeasurePlace, askOwnRanges, askVisitClinic, showRanges } from './ui/measure-form.js';
 import { createMeasureCompare } from './ui/measure-compare.js';
 import { createMedicalYear } from './ui/medical-year.js';
@@ -283,7 +285,7 @@ async function settleItem(item, { isNew = false, onSaved = refresh } = {}) {
   afterRecord([
     isVisit ? '방문 완료로 기록했습니다.' : '복용 완료로 기록했습니다.',
     next && (isVisit ? `다음 방문은 ${formatDate(next.dueDate, todayLocal())}입니다.` : (result.existing ? '새로 받은 약은 이미 등록되어 있습니다.' : '새로 받은 약도 등록했습니다.')),
-    answer.measures?.length > 0 && '잰 것은 혈압·혈당에서 볼 수 있습니다.',
+    answer.measures?.length > 0 && '잰 것은 혈압·혈당·검사에서 볼 수 있습니다.',
     answer.hasCosts && '병원비는 지출에서 볼 수 있습니다.',
   ].filter(Boolean).join(' '), () => undoCompletion(item.id, result.existing ? null : answer.added, item, isNew, result.taken, result.measured));
   return result;
@@ -713,6 +715,69 @@ const actions = {
       const restored = change((data) => restoreMeasure(data, result));
       if (restored.ok) afterChange('기록을 다시 넣었습니다.');
       else reportFailure(restored);
+    });
+  },
+  /** 살펴볼 검사 항목을 고른다. */
+  async chooseLabTests() {
+    const answer = await askLabTests(loadData(), (picked, added) => change((data) => setLabTests(data, picked, added)));
+    if (answer === 'saved') refresh();
+  },
+  /** 결과지 한 장을 적거나 고친다. 처음이면 살펴볼 항목부터 고른다. */
+  async openLab(lab = null) {
+    if (isDoubleTap()) return;
+    const isPicked = () => shownTests(loadData()).length > 0;
+    if (!lab && !isPicked()) await actions.chooseLabTests();
+    if (!lab && !isPicked()) return;
+    let result = null;
+    let answer = null;
+    let draft = null;
+    do {
+      answer = await askLab(lab, loadData(), draft, (fields) => {
+        result = change((data) => (lab ? updateLab(data, lab.id, fields) : addLab(data, fields)));
+        return result;
+      });
+      draft = answer?.draft ?? null;
+      if (draft) await actions.chooseLabTests();
+    } while (draft && isPicked());
+    if (answer === 'delete') {
+      if (await confirmDeleteLab(formatDate(lab.date, todayLocal()))) actions.deleteLab(lab.id);
+      return;
+    }
+    if (answer !== 'saved') return;
+    afterChange(lab ? '검사 결과를 고쳤습니다.' : '검사 결과를 적었습니다.', () => {
+      const undone = change((data) => {
+        if (!lab) return removeLab(data, result.added);
+        const { id, ...fields } = result.previous;
+        return updateLab(data, id, fields);
+      });
+      if (undone.ok) afterChange(lab ? '고치기 전으로 되돌렸습니다.' : '적은 것을 취소했습니다.');
+      else reportFailure(undone);
+    });
+  },
+  deleteLab(id) {
+    const result = change((data) => removeLab(data, id));
+    if (!result.ok) {
+      reportFailure(result);
+      return;
+    }
+    afterChange('검사 결과를 삭제했습니다.', () => {
+      const restored = change((data) => restoreLab(data, result));
+      if (restored.ok) afterChange('검사 결과를 다시 넣었습니다.');
+      else reportFailure(restored);
+    });
+  },
+  async openLabRange(test) {
+    if (isDoubleTap()) return;
+    let result = null;
+    const answer = await askLabRange(test, ({ range }) => {
+      result = change((data) => setLabRange(data, test.id, range));
+      return result;
+    });
+    if (answer !== 'saved') return;
+    afterChange('범위를 저장했습니다.', () => {
+      const undone = change((data) => setLabRange(data, test.id, result.previous));
+      if (undone.ok) afterChange('전의 범위로 되돌렸습니다.');
+      else reportFailure(undone);
     });
   },
   async chooseMeasurePlace() {

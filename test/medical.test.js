@@ -28,7 +28,7 @@ test('버전 11 방문에 병원비 항목을 더하고 나머지는 그대로 �
   const { treatmentCost, medicineCost, ...old } = visit('v', 'a', '2027-01-10');
   const before = { ...dataWith(old), schemaVersion: 11 };
   const upgraded = upgradeData(before);
-  assert.deepEqual(upgraded, { ...before, schemaVersion: 21, items: [{ ...old, treatmentCost: null, medicineCost: null, advice: '' }] });
+  assert.deepEqual(upgraded, { ...before, schemaVersion: 22, items: [{ ...old, treatmentCost: null, medicineCost: null, advice: '' }] });
   assert.equal(validateData(upgraded), null);
   assert.deepEqual(parseBackup(JSON.stringify(before)).data, upgraded);
   assert.equal('treatmentCost' in before.items[0], false);

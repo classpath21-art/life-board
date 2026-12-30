@@ -39,7 +39,7 @@ function chart(part, range) {
 export function createMeasureCompare({ load, loadMeasureClinic, actions }, picked) {
   const shown = { kind: picked?.kind ?? 'pressure', timing: picked?.timing ?? 'before' };
   const results = h('div', { class: 'measures visit-compare' });
-  const element = h('div', { class: 'narrow' }, backTo('혈압·혈당', actions.measures), pageHead(['heart', 'visit'], '지난 방문과 비교'), h('div', { class: 'settings' }, results));
+  const element = h('div', { class: 'narrow' }, backTo('혈압·혈당·검사', actions.measures), pageHead(['heart', 'visit'], '지난 방문과 비교'), h('div', { class: 'settings' }, results));
 
   const tabs = (name, label, options) => h('div', { class: 'choices', role: 'group', 'aria-label': label }, Object.entries(options).map(([value, text]) => button(text, () => {
     shown[name] = value;

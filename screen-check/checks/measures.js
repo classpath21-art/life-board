@@ -142,7 +142,7 @@ export default async function check(open) {
   await fill('visit-sugar', '150');
   await app.look('8-visit');
   await dialog.getByRole('button', { name: '방문 완료로 기록' }).click();
-  await app.toasted('잰 것은 혈압·혈당에서');
+  await app.toasted('잰 것은 혈압·혈당·검사에서');
   assert.deepEqual((await measures()).slice(-2).map(({ kind, place, date }) => [kind, place, date]), [['pressure', 'clinic', '2026-12-26'], ['sugar', 'clinic', '2026-12-26']]);
   await app.undo();
   assert.deepEqual(await app.stored(), stored);

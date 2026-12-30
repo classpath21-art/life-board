@@ -6,7 +6,7 @@ import { yearData } from '../data.js';
 // 화면의 높이(px). 휴대폰 화면 하나는 740이다.
 const LIMIT = {
   board: 2460, 'visit-done': 670, list: 3520, history: 3400, payments: 1470, 'payments-year': 1640, medical: 1160, 'medical-year': 1160, claims: 1100,
-  settings: 840, 'settings-open': 2570, medicines: 1110, 'medicine-form': 1590, payees: 1500, backup: 1210, measures: 1650,
+  settings: 840, 'settings-open': 2570, medicines: 1110, 'medicine-form': 1590, payees: 1500, backup: 1210, measures: 1650, labs: 1100, 'labs-open': 1770,
 };
 
 export default async function check(open) {
@@ -69,5 +69,10 @@ export default async function check(open) {
   await app.openAll();
   await button(/^혈압·혈당/).click();
   await measure('measures');
+  await button('검사 수치').click();
+  await measure('labs');
+  await button(/^당화혈색소/).click();
+  await app.has('그 앞의 결과 2번');
+  await measure('labs-open');
   assert.deepEqual(long, [], '정한 길이를 넘은 화면');
 }
