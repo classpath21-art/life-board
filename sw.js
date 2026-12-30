@@ -69,7 +69,7 @@ const FILES = [
   './js/ui/listen.js', './js/ui/read-aloud.js', './js/ui/speak.js',
   './js/ui/look.js', './js/ui/must.js', './js/ui/ray.js',
   './js/ui/medicine-form.js',
-  './js/ui/allergies.js', './js/ui/hospital.js', './js/ui/questions.js', './js/ui/medicines.js',
+  './js/ui/allergies.js', './js/ui/hospital.js', './js/ui/questions.js', './js/ui/medicines.js', './js/ui/more-fields.js',
   './js/ui/payee-form.js',
   './js/ui/payees.js',
   './js/ui/past-payments.js',

@@ -70,6 +70,8 @@ export async function openApp(browser, { width, height, scheme, name, shots }, {
       const closed = page.locator('.settings .fold-button[aria-expanded="false"]');
       while (await closed.count() > 0) await closed.first().click();
     },
+    /** 입력 화면이나 창의 더 적기를 펼친다. */
+    openMore: (root = page.locator('main')) => root.locator('.more-toggle').click(),
     /** 오른쪽 아래에 떠 있는 등록 버튼. */
     add: () => page.locator('#add').click(),
     title: () => page.locator('h1').innerText(),

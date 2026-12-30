@@ -410,6 +410,11 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .with-icon > .icon { width: 1.125rem; height: 1.125rem; stroke-width: 3; }
 .fold-toggle { display: flex; align-items: center; gap: 0.5rem; width: 100%; text-align: left; }
 .fold-toggle > span { flex: 1; min-width: 0; }
+/* 덜 쓰는 칸을 모아 두는 더 적기. */
+.more { margin-bottom: 1rem; }
+.more-label { display: grid; }
+.more-summary { color: var(--muted); font-weight: 400; }
+.more-area { padding-top: 1rem; }
 .voice-open { border-color: var(--accent); color: var(--accent); }
 .entry-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
 .entry-actions > * { flex: 1 1 7rem; }

@@ -8,6 +8,7 @@ import { open } from './dialogs.js';
 import { h } from './dom.js';
 import { createChoiceField, createField, dateInput, moneyInput, showErrors, timeInput } from './field.js';
 import { DUE_LABEL, MEDICINE_COST_HINT, formatDate, formatRelative, groupDigits } from './format.js';
+import { createMoreFields } from './more-fields.js';
 import { createPeriod, medicinePreview } from './period.js';
 
 const hint = (text) => h('p', { class: 'hint' }, text);
@@ -63,6 +64,7 @@ export function askVisitDone({ item, name }, onSave) {
   const advice = createField('visit-advice', '들은 말 (선택)', h('textarea', { rows: '2', class: 'short' }), 'note');
   advice.control.value = item.advice;
   advice.element.append(hint('다음 진료 전에 물어볼 것 화면에서 다시 볼 수 있습니다.'));
+  const more = createMoreFields('visit-more', '들은 말', { advice });
   const next = { dueDate: createField('next-dueDate', '다음 방문일', dateInput(), 'calendar'), time: createField('next-time', '시간 (선택)', timeInput(), 'clock') };
   const nextArea = h('div', {}, Object.values(next).map((field) => field.element));
   const hasNext = yesNo('has-next', '다음 방문일을 정했나요?', nextArea);
@@ -83,9 +85,8 @@ export function askVisitDone({ item, name }, onSave) {
   h('p', {}, `${DUE_LABEL.visit}: ${formatDate(item.dueDate, today)} · ${formatRelative(item.dueDate, today)}`),
   item.dueDate > today ? h('p', { class: 'warning' }, '아직 방문일이 되지 않았습니다.') : null,
   Object.values(costs).map((field) => field.element),
-  advice.element,
   item.repeat ? (nextDate && hint(`다음 방문: ${formatDate(nextDate, today)}`)) : [hasNext.element, nextArea],
-  wantsMedicine.element);
+  wantsMedicine.element, more.element);
 }
 
 /**

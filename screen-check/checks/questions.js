@@ -14,6 +14,14 @@ export default async function check(open) {
   const box = (name) => main.getByRole('checkbox', { name });
   const questions = async () => (await app.stored()).questions.map(({ clinicId, text, asked }) => [clinicId, text, asked]);
 
+  // 확인할 일의 카드에는 적어 둔 것이 있을 때만 나온다. 다가오는 방문과 병원 관리에는 늘 나온다.
+  assert.equal(await main.locator('.board-now').getByRole('button', { name: /물어볼 것/ }).count(), 0);
+  await button('모두').click();
+  await button(/^방문 예정/).click();
+  await button('병원 (이름 숨김) 물어볼 것 적기').waitFor();
+  await app.openAll();
+  await button(/^병원 관리/).click();
+  await button(/^예시 의원/).first().click();
   await main.getByRole('button', { name: '예시 의원 물어볼 것 적기', exact: true }).click();
   assert.equal(await app.title(), '진료 때 물어볼 것');
   await app.has('예시 의원 · 2026년 12월 26일 (토) · 1일 지남');
@@ -22,6 +30,8 @@ export default async function check(open) {
   await app.has('확인: 물어볼 것을 적어 주세요.');
   await add('예시로 약을 줄여도 되는지');
   await add('예시 검사는 다음에 언제 하는지');
+  await app.menu('현황판');
+  await main.getByRole('button', { name: '예시 의원 물어볼 것 2개', exact: true }).click();
   await box('예시로 약을 줄여도 되는지').click();
   await app.has('물어봤어요');
   assert.deepEqual(await questions(), [['a', '예시로 약을 줄여도 되는지', true], ['a', '예시 검사는 다음에 언제 하는지', false]]);
@@ -55,6 +65,7 @@ export default async function check(open) {
   const before = await app.stored();
   await app.settle();
   await main.getByRole('button', { name: '예시 의원 다녀왔어요?', exact: true }).click();
+  await app.openMore(dialog);
   await page.locator('#visit-advice').fill('석 달 뒤 다시 보기로 한 예시');
   await app.look('3-done');
   await dialog.getByRole('button', { name: '방문 완료로 기록' }).click();
@@ -66,8 +77,7 @@ export default async function check(open) {
 
   // 병원 관리에서도 연다. 완료 이력에서 들은 말을 보고 고친다.
   await app.openAll();
-  await button(/^병원 관리/).click();
-  await button(/^예시 의원/).first().click();
+  await button(/^병원 관리/).click(); // 앞에서 펼쳐 둔 병원이 펼쳐진 채로 나온다.
   await app.look('4-clinic');
   await main.getByRole('button', { name: '예시 의원 물어볼 것 1개', exact: true }).click();
   await button('병원 관리 화면으로 돌아가기').click();

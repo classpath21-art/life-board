@@ -55,6 +55,8 @@ export default async function check(open) {
   await button(/^약 관리/).click();
   await button(/^예시약 둘/).click();
   await button('예시약 둘 수정').click();
+  await app.has('더 적기 적은 것 2개');
+  await app.openMore();
   const status = () => page.locator('.ray-status').innerText();
   assert.equal(await status(), '추천: 파랑 · 하양은 다른 약이 쓰고 있어요.');
   await page.locator('.look-colors input[value=red]').check();
