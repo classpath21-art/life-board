@@ -4,7 +4,7 @@ import { todayLocal } from '../rules/dates.js';
 import { filterItems, hasLife } from '../rules/lists.js';
 import { listCard } from './card.js';
 import { button, h } from './dom.js';
-import { createFoldState, foldDetails, foldText } from './fold.js';
+import { createFoldState, foldDetails, foldHead, foldText } from './fold.js';
 import { TYPE_LABEL } from './format.js';
 import { icon } from './icon.js';
 import { KIND_ORDER, kindBadge, kindIcon } from './kind.js';
@@ -64,6 +64,9 @@ export function createList({ load, foldMemory, actions }) {
     h('div', { class: 'find-box' }, icon('search'), search),
     results);
 
+  const main = { folds: mainFolds, all: mainFolds.allButton(results) };
+  const found = { folds: foundFolds, all: foundFolds.allButton(results) };
+
   function refresh() {
     refreshToday(element);
     const result = load();
@@ -89,15 +92,17 @@ export function createList({ load, foldMemory, actions }) {
       if (filter.state !== 'done' || isFound || members.length <= SHOWN) return cards(members);
       return [cards(members.slice(0, SHOWN)), h('div', { class: 'older-list' }, foldDetails(`그 앞의 ${members.length - SHOWN}건`, cards(members.slice(SHOWN))))];
     };
+    const { folds, all } = isMain() ? main : found;
     results.replaceChildren(...[
-      h('p', { class: 'result-count', role: 'status' }, `${items.length}건`),
+      foldHead(h('p', { class: 'result-count', role: 'status' }, `${items.length}건`), all),
       items.length > 0
         ? h('div', { class: 'sheet' }, KIND_ORDER.map((type) => [type, items.filter((item) => item.type === type)])
           .filter(([, members]) => members.length > 0)
-          .map(([type, members]) => (isMain() ? mainFolds : foundFolds).fold(type, [kindBadge(type), foldText(KIND_TITLE[type], null, `${members.length}건`)],
+          .map(([type, members]) => folds.fold(type, [kindBadge(type), foldText(KIND_TITLE[type], null, `${members.length}건`)],
             content(members), { level: 'h2', className: `kind-${type}` })))
         : h('p', { class: 'none' }, isFound ? '찾는 일정이 없습니다.' : '일정이 없습니다.'),
     ].flat());
+    all.update();
   }
 
   return {

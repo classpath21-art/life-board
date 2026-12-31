@@ -74,5 +74,5 @@ export default async function check(open) {
   for (const name of ['복용 기록', '백업과 복원', '약 관리', '실손보험 청구']) await box(name).click();
   await button('전체 화면으로 돌아가기').click();
   assert.equal(await page.locator('.tools').isVisible(), false);
-  assert.equal(await page.locator('.settings .section-title:visible').count(), 0);
+  assert.deepEqual(await page.locator('.settings .section-title:visible').allInnerTexts(), ['모든 기능 27개']);
 }

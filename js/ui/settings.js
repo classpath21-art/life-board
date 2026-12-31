@@ -6,7 +6,7 @@ import { todayLocal } from '../rules/dates.js';
 import { button, h } from './dom.js';
 import { createFind } from './find.js';
 import { FAVORITE_ITEMS, favoritesLabel } from './favorites.js';
-import { foldGroup } from './fold.js';
+import { foldGroup, foldHead } from './fold.js';
 import { foldsLabel } from './fold-setting.js';
 import { formatShortDate } from './format.js';
 import { appBadge, menuHead, refreshToday } from './heading.js';
@@ -30,6 +30,8 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
   const favoriteArea = h('section', {}, favoriteTitle, tools);
   const allTitle = h('h2', { class: 'section-title' });
   const folds = foldMemory.state('settings');
+  const content = h('div', { class: 'settings' });
+  const all = folds.allButton(content);
   const group = (key, [picture, tone], title, line, ...rows) => foldGroup(folds, key, { picture, tone, title, line, count: `${rows.length}개` }, h('div', { class: 'fold-box' }, rows));
   const [clinicNote, medicineNote, payeeNote, pensionNote, themeNote, lettersNote, sunNote, foldsNote, voiceNote, readNote, backupNote, lockNote, favoritesNote, measureNote, noteNote, claimNote] = Array.from({ length: 16 }, () => h('span'));
 
@@ -41,7 +43,6 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
     row(appBadge(), null, '하루챙김 이야기', '앱 아이콘에 담은 뜻', actions.story),
     row('info', 'visit', '버전', versionLabel(), actions.version));
   const find = createFind({ actions, isShown: (key) => key !== 'install' || getInstall().way !== null, onSearch: (isSearching) => { content.hidden = isSearching; } });
-  const content = h('div', { class: 'settings' });
   const element = h('div', { class: 'narrow' },
     menuHead('list', '전체'),
     find.element, content);
@@ -50,7 +51,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
     favoriteArea,
     // 때마다 적거나 보는 것은 적고 보는 것, 등록해 두고 쓰는 것은 관리, 앱을 쓰는 방식은 환경 설정, 읽어 보는 것은 앱 정보에 둔다.
     h('div', {},
-      allTitle,
+      foldHead(allTitle, all),
       group('record', ['note', 'evening'], '적고 보는 것', '혈압 · 일기 · 청구 · 가스비',
         row('heart', 'visit', '혈압·혈당·검사', measureNote, actions.measures),
         row('calendar', 'bedtime', '복용 기록', '최근 7일', actions.doses),
@@ -109,7 +110,8 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
     claimNote.textContent = unclaimed === null ? '보기' : unclaimed > 0 ? `청구할 것 ${unclaimed}건` : '청구할 것 없음';
     favoriteTitle.textContent = `자주 쓰는 것 ${favorites.length}개`;
     allTitle.textContent = `모든 기능 ${[...content.querySelectorAll('.fold-box > .row')].filter((line) => !line.hidden).length}개`; // 묶음마다 쓴 개수를 더한 것이다.
-    favoriteArea.hidden = allTitle.hidden = favorites.length === 0; // 모두 뺐으면 나눌 것이 없어 제목도 없다.
+    favoriteArea.hidden = favorites.length === 0; // 모두 뺐으면 제목도 없다.
+    all.update();
     tools.replaceChildren(...favorites.map((name) => tool(FAVORITE_ITEMS[name], actions[name])));
   }
 

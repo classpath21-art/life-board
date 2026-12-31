@@ -3,7 +3,7 @@
 import { todayLocal } from '../rules/dates.js';
 import { particle } from '../rules/words.js';
 import { button, h } from './dom.js';
-import { createFoldState, foldLine, foldText } from './fold.js';
+import { createFoldState, foldHead, foldLine, foldText } from './fold.js';
 import { backTo, pageHead } from './heading.js';
 import { storageProblem } from './problem.js';
 import { goTo } from './row.js';
@@ -19,7 +19,9 @@ const BADGES = { clinics: ['hospital', 'visit'], medicines: ['pill', 'medicine']
  */
 export function createCatalogList({ load, actions, list, label, card = null, render = null, top = null, onAdd, back = ['전체', actions.settings], links = [] }) {
   const results = h('div');
-  const { fold } = createFoldState();
+  const folds = createFoldState();
+  const { fold } = folds;
+  const all = folds.allButton(results);
   const element = h('div', { class: 'narrow' },
     backTo(...back),
     pageHead(BADGES[list], `${label} 관리`),
@@ -45,7 +47,10 @@ export function createCatalogList({ load, actions, list, label, card = null, ren
         const { badge, line, body, mark = null } = card(entry, result.data, today, actions);
         return fold(entry.id, [badge, foldText(mark ? [entry.name, ' ', mark] : entry.name, foldLine(line))], h('div', { class: 'fold-box entry-box' }, body), { level });
       }));
-    results.replaceChildren(...above, ...(render ? render(result.data, today, sheet).filter(Boolean) : [sheet(result.data[list])]));
+    const count = foldHead(h('p', { class: 'result-count' }, `${result.data[list].length}개`), all);
+    results.replaceChildren(...above, count, ...(render ? render(result.data, today, sheet).filter(Boolean) : [sheet(result.data[list])]));
+    all.update();
+    count.hidden = all.element.hidden; // 묶음이 적으면 줄도 두지 않는다.
   }
 
   return { element, refresh };

@@ -105,4 +105,34 @@ export default async function check(open) {
   await late.page.reload();
   await late.menu('연금');
   assert.equal(await deposits.getAttribute('aria-expanded'), 'true');
+
+  // 모두 접기: 하나라도 펼쳐져 있으면 모두 접고, 다 접혀 있으면 모두 펼친다. 하나씩 눌러도 글자가 따라 바뀐다.
+  const all = page.locator('main .fold-all:visible');
+  const opened = () => page.locator('main .fold-button[aria-expanded="true"]').count();
+  await app.menu('일정');
+  assert.equal(await all.innerText(), '모두 접기');
+  await app.look('5-list');
+  await all.click();
+  assert.deepEqual([await opened(), await all.innerText()], [0, '모두 펼치기']);
+  await app.look('5-list-shut');
+  await page.locator('main .fold-button').first().click();
+  assert.equal(await all.innerText(), '모두 접기');
+  await all.click();
+  await all.click();
+  assert.equal(await opened(), await page.locator('main .fold-button').count());
+  await app.menu('현황판');
+  assert.equal(await all.count(), 0);
+  // 묶음이 셋보다 적으면 없다.
+  await app.openAll();
+  await button(/^연금 관리/).click();
+  assert.equal(await all.count(), 0);
+  for (const name of ['병원 관리', '납부 대상 관리']) {
+    await app.openAll();
+    assert.equal(await all.innerText(), '모두 접기');
+    await button(new RegExp(`^${name}`)).click();
+    assert.equal(await all.innerText(), '모두 펼치기', name);
+    await all.click();
+    assert.ok(await opened() >= 3, name);
+    await app.look(`5-${name.slice(0, 2)}`);
+  }
 }
