@@ -220,6 +220,14 @@ export default async function check(open) {
   const find = page.locator('main .speak-to-find');
   await app.menu('현황판');
   await app.look('9-board');
+  // 풍선은 닫을 때까지만 보인다.
+  const tip = page.locator('.mic-tip');
+  await app.has('마이크를 누르고', tip);
+  assert.ok((await tip.boundingBox()).width > (await page.locator('.board').boundingBox()).width - 2, '풍선이 현황판의 폭을 다 쓴다');
+  await tip.getByRole('button', { name: '닫기' }).click();
+  await app.menu('일정');
+  await app.menu('현황판');
+  assert.equal(await tip.count(), 0);
   // 마이크가 있어도 맨 위는 한 줄이고, 가장 큰 글자에서도 화면을 벗어나지 않는다.
   const head = (await page.locator('.menu-head').boundingBox()).height;
   assert.ok(head < 40, `현황판의 맨 위가 한 줄이 아니다: ${head}`);

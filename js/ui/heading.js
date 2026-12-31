@@ -26,7 +26,7 @@ export function backTo(place, onclick) {
   return button([icon('next', 'back'), h('span', {}, place)], onclick, { class: 'back-to', 'aria-label': `${place} 화면으로 돌아가기` });
 }
 
-const todayText = () => [h('span', { class: 'today-word' }, '오늘 '), formatFullDate(todayLocal())];
+const todayText = () => formatFullDate(todayLocal());
 
 /** 아래 메뉴로 여는 다섯 화면의 제목. 오른쪽에 오늘 날짜가 있다. action은 맨 끝에 둘 그림 버튼 하나이다. */
 export function menuHead(picture, title, action = null) {
@@ -41,5 +41,5 @@ export function menuHead(picture, title, action = null) {
 
 /** 제목을 다시 만들지 않는 화면에서 날짜만 오늘로 바꾼다. */
 export function refreshToday(screen) {
-  screen.querySelector('.today-date').replaceChildren(...todayText());
+  screen.querySelector('.today-date').textContent = todayText();
 }

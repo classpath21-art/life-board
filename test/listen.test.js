@@ -1,6 +1,7 @@
 // 가짜 음성 인식으로 듣기의 순서를 확인한다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createStore } from '../js/storage/store.js';
 
 const made = [];
 globalThis.SpeechRecognition = class {
@@ -145,4 +146,16 @@ test('이어 듣다가 생긴 문제는 앞의 말을 버리지 않고, 말이 �
   assert.deepEqual(long.log.ends, []);
   long.pass(1);
   assert.deepEqual([long.log.text, long.log.ends], ['길게 하는 말', [[null, false]]]);
+});
+
+test('마이크 설명은 한 번 보면 다시 보이지 않고, 전체 삭제하면 다시 한 번 보인다', () => {
+  const values = new Map();
+  const store = createStore({ getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) });
+  assert.equal(store.loadMicTipSeen(), false);
+  store.saveMicTipSeen();
+  assert.equal(store.loadMicTipSeen(), true);
+  store.clearAll();
+  assert.equal(store.loadMicTipSeen(), false);
+  // 저장소를 읽을 수 없으면 열 때마다 나오지 않게 한다.
+  assert.equal(createStore({ getItem() { throw new Error('막힘'); } }).loadMicTipSeen(), true);
 });

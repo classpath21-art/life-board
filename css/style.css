@@ -166,8 +166,11 @@ main { max-width: 70rem; margin: 0 auto; padding: 1rem 1rem calc(var(--nav-heigh
 .menu-head.has-action { position: relative; padding-right: 2.25rem; }
 .speak-to-find { position: absolute; top: -0.5rem; right: -0.5rem; display: grid; place-items: center; width: 3rem; height: 3rem; margin: 0; padding: 0; border: 0; background: none; color: var(--accent); }
 .speak-to-find > .icon { width: 1.5rem; height: 1.5rem; }
-/* 좁은 화면에서는 날짜가 다음 줄로 내려가지 않게 "오늘"을 뺀다. */
-@media (max-width: 379px) { .has-action .today-word { display: none; } }
+/* 마이크를 가리키는 풍선. 처음 한 번만 나오고 아래의 일정을 가리지 않는다. */
+.mic-tip { position: relative; display: flex; align-items: center; gap: 0.5rem; margin: -0.25rem 0 1rem; padding: 0.375rem 0.5rem 0.375rem 1rem; border-radius: var(--round-button); background: var(--soft); }
+.mic-tip::before { content: ''; position: absolute; top: -0.5rem; right: 0.75rem; border: solid transparent; border-width: 0 0.4375rem 0.5rem; border-bottom-color: var(--soft); }
+.mic-tip p { flex: 1; margin: 0; }
+.mic-tip button { flex: none; margin: 0; padding-inline: 0.75rem; border: 0; background: none; color: var(--accent); }
 
 /* 새 버전 알림. 화면의 맨 위에 두어 내용이나 아래의 메뉴를 가리지 않는다. */
 .update:not(:empty) {
@@ -610,7 +613,7 @@ dialog .field textarea.short { min-height: 3rem; }
 @media (min-width: 48rem) {
   main { padding-inline: 1.5rem; }
   .board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.5rem; align-items: start; }
-  .board .page-head, .board .problem, .board > :is(.scope, .hidden-work) { grid-column: 1 / -1; }
+  .board .page-head, .board .problem, .board > :is(.mic-tip, .scope, .hidden-work) { grid-column: 1 / -1; }
 }
 
 /* 오늘 복용과 복용 기록. */

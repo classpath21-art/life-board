@@ -22,7 +22,7 @@ import { SCOPE_LABEL, scopeChoices } from './life.js';
 import { storageProblem } from './problem.js';
 import { goTo, row } from './row.js';
 import { totalsFold } from './totals.js';
-import { speakToFind } from './voice-field.js';
+import { micTip, speakToFind } from './voice-field.js';
 
 const FOLDS = [
   { group: 'visits', type: 'visit', title: '방문 예정' },
@@ -48,7 +48,7 @@ function createWelcome(actions) {
       row('restore', 'visit', '백업 파일에서 가져오기', '다른 휴대폰에서 쓰던 내용이 있을 때', actions.backup)));
 }
 
-export function createBoard({ load, loadLastBackup, loadBackupCycle, loadSunStyle, getInstall, foldMemory, actions }) {
+export function createBoard({ load, loadLastBackup, loadBackupCycle, loadSunStyle, loadMicTipSeen, getInstall, foldMemory, actions }) {
   const element = h('div', { class: 'board' });
   const { fold: createFold } = foldMemory.state('board');
   const todayDoses = createTodayDoses({ loadSunStyle, actions });
@@ -61,7 +61,8 @@ export function createBoard({ load, loadLastBackup, loadBackupCycle, loadSunStyl
   function refresh() {
     const today = todayLocal();
     const result = load();
-    const header = menuHead('board', '현황판', result.ok ? speakToFind(actions.speakToFind) : null);
+    const mic = result.ok ? speakToFind(actions.speakToFind) : null;
+    const header = menuHead('board', '현황판', mic);
     if (!result.ok) {
       element.replaceChildren(header, storageProblem(result, actions));
       return;
@@ -175,7 +176,7 @@ export function createBoard({ load, loadLastBackup, loadBackupCycle, loadSunStyl
     ].filter(Boolean);
     const pickScope = (value) => { scope = value; refresh(); };
     if (!isEmpty) drawNext();
-    element.replaceChildren(header, ...[installCard(getInstall(), actions)].filter(Boolean),
+    element.replaceChildren(header, ...[mic && !loadMicTipSeen() ? micTip(actions.closeMicTip) : null, installCard(getInstall(), actions)].filter(Boolean),
       ...(canPick ? [scopeChoices(scope, pickScope)] : []),
       ...(hidden.length > 0 ? [h('div', { class: 'hidden-work' }, goTo(`가려진 ${hidden.join(', ')} 보기`, () => pickScope('all')))] : []),
       h('div', { class: 'board-now' }, [
