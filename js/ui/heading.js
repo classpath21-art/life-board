@@ -8,6 +8,9 @@ import { icon, iconBadge } from './icon.js';
 /** 앱 아이콘. 옆에 항상 앱 이름이 있다. */
 export const appIcon = () => h('img', { class: 'app-icon', src: './icons/icon.svg', alt: '', width: 24, height: 24 });
 
+/** 전체와 버전 화면의 맨 아래에 두는 저작권 표시. */
+export const copyright = () => h('p', { class: 'copyright' }, '© 2026 ', appIcon(), ' 하루챙김 ', h('span', { lang: 'en' }, 'Life Board'));
+
 /** 색 네모 그림과 같은 크기의 앱 아이콘. */
 export const appBadge = () => h('img', { class: 'icon-badge', src: './icons/icon.svg', alt: '', width: 40, height: 40 });
 

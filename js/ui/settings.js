@@ -9,7 +9,7 @@ import { FAVORITE_ITEMS, favoritesLabel } from './favorites.js';
 import { foldGroup, foldHead } from './fold.js';
 import { foldsLabel } from './fold-setting.js';
 import { formatShortDate } from './format.js';
-import { appBadge, menuHead, refreshToday } from './heading.js';
+import { appBadge, copyright, menuHead, refreshToday } from './heading.js';
 import { iconBadge } from './icon.js';
 import { lettersLabel } from './letters.js';
 import { lockLabel } from './lock-setting.js';
@@ -77,7 +77,8 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
         row('mic', 'evening', '말로 등록', voiceNote, actions.voice),
         row('speaker', 'noon', '읽어 주기', readNote, actions.reading),
         row('lock', 'medicine', '앱 잠금', lockNote, actions.lock)),
-      about));
+      about),
+    copyright());
 
   function refresh() {
     refreshToday(element);
