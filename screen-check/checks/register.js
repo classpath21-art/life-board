@@ -27,6 +27,15 @@ export default async function check(open) {
   assert.equal(await app.title(), '일정');
   await app.add();
   assert.equal(await page.locator('#dueDate').inputValue(), '2027-01-05');
+  // 날짜를 적으면 요일이 나오고, 지우면 없어진다. 칸의 이름은 그대로다.
+  const day = page.locator('#dueDate-weekday');
+  assert.equal(await day.innerText(), '화요일');
+  await page.locator('#dueDate').fill('2027-01-03');
+  assert.equal(await day.innerText(), '일요일');
+  await app.look('3-weekday');
+  await page.locator('#dueDate').fill('');
+  assert.equal(await day.innerText(), '');
+  await page.locator('#dueDate').fill('2027-01-05');
   await app.submit();
   await app.toasted('등록했습니다');
   assert.equal((await app.stored()).items.length, 1);

@@ -1,8 +1,30 @@
 // 이름표, 입력칸, 오류를 묶은 칸. 오류는 해당 칸 바로 아래에 보인다.
 
+import { isValidDate } from '../rules/dates.js';
 import { button, h } from './dom.js';
-import { groupDigits } from './format.js';
+import { formatWeekday, groupDigits } from './format.js';
 import { icon } from './icon.js';
+
+/**
+ * 날짜 칸의 이름표 옆에 보일 요일. 직접 고를 때도, 앱이 값을 채울 때도 바뀐다.
+ * 값을 코드로 넣으면 이벤트가 없어서 이 칸의 value에 넣는 것을 함께 지켜본다.
+ */
+function weekdayOf(control) {
+  const text = h('span', { class: 'field-weekday', id: `${control.id}-weekday` });
+  const show = () => { text.textContent = isValidDate(control.value) ? `${formatWeekday(control.value)}요일` : ''; };
+  const { get, set } = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  Object.defineProperty(control, 'value', {
+    configurable: true,
+    get() { return get.call(control); },
+    set(value) {
+      set.call(control, value);
+      show();
+    },
+  });
+  for (const name of ['input', 'change']) control.addEventListener(name, show);
+  show();
+  return text;
+}
 
 /** iconName은 이름표 앞에 붙일 그림이다. 돌려주는 label의 글자는 바꿀 수 있다. */
 export function createField(id, label, control, iconName = null) {
@@ -10,7 +32,8 @@ export function createField(id, label, control, iconName = null) {
   const labelText = h('span', {}, label);
   const labelElement = h('label', { for: id }, iconName ? icon(iconName) : null, labelText);
   const error = h('p', { class: 'field-error', id: `${id}-error`, hidden: true });
-  control.setAttribute('aria-describedby', error.id);
+  const dayText = control.type === 'date' ? weekdayOf(control) : null;
+  control.setAttribute('aria-describedby', [dayText?.id, error.id].filter(Boolean).join(' '));
 
   function setError(message) {
     error.textContent = message ? `확인: ${message}` : '';
@@ -20,7 +43,7 @@ export function createField(id, label, control, iconName = null) {
   }
   control.addEventListener('input', () => setError(null));
 
-  return { element: h('div', { class: 'field' }, labelElement, control, error), control, label: labelText, setError };
+  return { element: h('div', { class: 'field' }, dayText ? h('div', { class: 'field-head' }, labelElement, dayText) : labelElement, control, error), control, label: labelText, setError };
 }
 
 /** 하나만 고르는 버튼 칸. options는 [값, 글자], onPick(값)은 눌러서 고를 때 부르고, 다른 입력칸처럼 control.value로 읽고 쓴다. 고르지 않았으면 ''이다. */

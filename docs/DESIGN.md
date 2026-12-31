@@ -169,6 +169,7 @@
 | 줄 안의 `수정 ›` | `js/ui/row.js`의 `rowAction` |
 | 앞 화면으로 나가기 | `js/ui/heading.js`의 `backTo` |
 | 한 줄에서 고르기 | `choices` 묶음 안의 `aria-pressed` 버튼 |
+| 날짜 칸 | `createField`에 `dateInput()`을 넣는다. 날짜를 적으면 이름 옆에 요일이 저절로 나온다 |
 | 찾기 칸 | `find-box` 묶음 안의 `icon('search')`와 `type: 'search'` 입력칸 |
 | 누른 칸 옆의 말하기 | `js/ui/voice-field.js`의 `useVoiceFields`. `createField`로 만든 칸에 저절로 붙으므로 화면마다 따로 넣지 않는다 |
 | 한마디로 여러 칸 채우기 | `js/ui/voice-fill.js`의 `voiceFill`. 자주 적고 칸이 둘이 넘는 창에만 두고, 칸 목록은 `js/rules/speech-plan.js`의 `speechForms`에 적는다 |
