@@ -10,7 +10,8 @@ const filesIn = (directory) => readdirSync(new URL(directory, root), { recursive
   .map((path) => `./${directory}${path.replaceAll('\\', '/')}`)
   .filter((path) => statSync(new URL(path, root)).isFile());
 
-const appFiles = [...filesIn('js/'), ...filesIn('css/'), ...filesIn('icons/'), './manifest.webmanifest'];
+// 설명서(README.md)는 앱이 쓰지 않는다.
+const appFiles = [...filesIn('js/').filter((file) => !file.endsWith('/README.md')), ...filesIn('css/'), ...filesIn('icons/'), './manifest.webmanifest'];
 
 test('오프라인 목록에 앱 파일이 빠짐없이 있다', () => {
   const [, list] = read('sw.js').match(/const FILES = \[([^\]]*)\]/);

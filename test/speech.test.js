@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readSpeech } from '../js/rules/speech.js';
-import { readField } from '../js/rules/spoken-values.js';
+import { speechPlan } from '../js/rules/speech-plan.js';
+import { readSentence } from '../js/voice/sentence.js';
+import { readField } from '../js/voice/values.js';
+
+/** 하루챙김의 칸 목록으로 읽은 것을 시험에서 보기 쉽게 편다. */
+function readSpeech(text, data, day) {
+  const { kind, isRefused, choices, rests, money, ...read } = readSentence(text, speechPlan(data), day);
+  return { type: kind, isMedicine: isRefused, clinic: choices.visit.clinicId, payee: choices.payment.payeeId, lifeKindId: choices.life.lifeKindId.id, title: rests.life, amount: money, ...read };
+}
 
 // 2026-12-28은 월요일이다.
 const today = '2026-12-28';

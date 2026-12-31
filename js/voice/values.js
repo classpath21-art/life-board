@@ -1,8 +1,8 @@
-// 말한 글자에서 날짜, 시간, 금액, 숫자, 반복을 읽는다. 한 문장을 나누는 speech.js와 칸 하나를 채우는 voice-field.js가 함께 쓴다.
+// 말한 글자에서 날짜, 시간, 금액, 숫자, 반복을 읽는다. 한 문장을 나누는 sentence.js와 칸 하나를 채우는 field.js가 함께 쓴다.
 // 숫자는 "2시"와 "두 시"처럼 두 가지로 온다. 정해진 말만 알아듣고 찾지 못한 것은 null로 둔다.
 
-import { addDays, addMonths, daysBetween, endOfMonth, isValidDate, weekday } from './dates.js';
-import { AROUND_NUMBER, FILLERS, NUMBER_UNITS } from './spoken-words.js';
+import { addDays, addMonths, daysBetween, endOfMonth, isValidDate, weekday } from '../rules/dates.js';
+import { AROUND_NUMBER, FILLERS, NUMBER_UNITS } from './words.js';
 
 /** 말이 끊긴 뒤 이어 말하기를 기다리는 시간(초). 0이면 브라우저가 멈출 때 바로 끝낸다. */
 export const VOICE_WAITS = [0, 3, 6];

@@ -1,8 +1,8 @@
 // 설정의 말로 등록에 쓸 음성 인식 방법. 처음에는 키보드 마이크이고, 구글을 고르면 목소리가 전송된다고 알리고 동의를 받는다.
 
-import { VOICE_WAITS } from '../rules/spoken-values.js';
+import { VOICE_WAITS } from '../voice/values.js';
 import { button, h } from './dom.js';
-import { canListen } from './listen.js';
+import { canListen } from '../voice/listen.js';
 
 const WAIT_LABEL = { 0: '바로', 3: '3초쯤', 6: '6초쯤' };
 const CHOICES = [[false, '키보드 마이크'], [true, '구글 음성 인식']];
