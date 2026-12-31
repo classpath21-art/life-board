@@ -75,6 +75,7 @@ export function startVoiceFields({ loadDirectVoice }) {
     const finish = listen({
       onListening: () => tell('지금 말하세요. 목소리는 구글 서버로 전송됩니다.'),
       onRetry: () => tell('들린 말이 없어 한 번 더 듣습니다.'),
+      onMore: () => tell(`${heard} … 이어서 말하세요`),
       onText(text) {
         heard = text;
         tell(`듣고 있어요: ${text}`);

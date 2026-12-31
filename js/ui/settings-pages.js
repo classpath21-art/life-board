@@ -35,10 +35,10 @@ export function createLettersPage({ loadLetters, actions }) {
   };
 }
 
-export function createVoicePage({ loadDirectVoice, actions }) {
-  const voice = createVoiceSetting({ loadDirectVoice, onChange: actions.changeDirectVoice });
+export function createVoicePage({ loadDirectVoice, loadVoiceWait, actions }) {
+  const voice = createVoiceSetting({ loadDirectVoice, loadVoiceWait, onChange: actions.changeDirectVoice, onWait: actions.changeVoiceWait });
   return {
-    element: page(['mic', 'evening'], '말로 등록', actions, h('section', {}, h('h2', { class: 'section-title' }, '음성 인식 방법'), sheet(voice.element))),
+    element: page(['mic', 'evening'], '말로 등록', actions, h('section', {}, h('h2', { class: 'section-title' }, '음성 인식 방법'), sheet(voice.element)), voice.waiting),
     refresh: voice.refresh,
   };
 }
