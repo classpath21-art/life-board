@@ -2,7 +2,7 @@
 
 import { findEntry } from '../rules/catalog.js';
 import { todayLocal } from '../rules/dates.js';
-import { hasHiddenPayment, meterMonths, meterUnit, meterUsage, meterYears, parseReading, readMeterValue, readingsAround } from '../rules/meters.js';
+import { compareMeterMonths, compareMeterYears, hasHiddenPayment, meterMonths, meterUnit, meterUsage, meterYears, parseReading, readMeterValue, readingsAround } from '../rules/meters.js';
 import { particle } from '../rules/words.js';
 import { button, h, svg } from './dom.js';
 import { createField, dateInput, textInput } from './field.js';
@@ -72,6 +72,7 @@ export function createMeter({ load, actions }, { kindId, from = null }) {
   let byYear = false;
   let view = 'all';
   let year = todayLocal().slice(0, 4);
+  let isCompared = false; // 표에서 전년과 견주는지
   let picked = null; // 고른 막대의 key. 없으면 값이 있는 마지막 것이다.
 
   const choices = (label, options, current, onPick) => h('div', { class: 'choices', role: 'group', 'aria-label': label }, options.map(([value, text]) => button(text, () => {
@@ -109,29 +110,78 @@ export function createMeter({ load, actions }, { kindId, from = null }) {
     const when = byYear ? `${Number(name)}년` : `${Number(name.slice(5))}월`;
     const common = { height: view === 'all' ? 72 : 110, picked: index, labelOf: ({ key }) => (byYear ? key : String(Number(key.slice(5)))),
       onPick: (at) => { picked = entries[at].key; refresh(); } };
-    const block = (title, value, note, chart) => h('div', { class: 'meter-block' }, h('div', { role: 'status' }, h('p', {}, title), h('p', { class: 'pay-total' }, value), note ? h('p', { class: 'hint' }, note) : null), chart);
+    // 그릴 값이 하나도 없으면 빈 그래프를 두지 않는다.
+    const chart = (options) => (entries.some((one) => options.valueOf(one) > 0) ? barChart(entries, { ...common, ...options }) : null);
+    const block = (title, value, note, picture) => h('div', { class: 'meter-block' }, h('div', { role: 'status' }, h('p', {}, title), value ? h('p', { class: 'pay-total' }, value) : null, note ? h('p', { class: 'hint' }, note) : null), picture);
+    const hasReading = entries.some(({ last }) => last !== null);
     return h('section', { class: 'sheet pay-year', 'aria-label': `${when}의 값` },
       view === 'used' ? null : block(`${when} ${kind.name}`, entry.count === 0 ? '기록 없음' : entry.missing === entry.count ? '금액을 적지 않음' : formatMoney(money(entry)),
         [entry.left > 0 ? `납부할 금액 ${formatMoney(entry.left)} 포함` : null, entry.missing > 0 && entry.missing < entry.count ? `금액을 적지 않은 납부 ${entry.missing}건은 뺌` : null].filter(Boolean).join(' · '),
-        barChart(entries, { ...common, series: MONEY, valueOf: money, leftOf: ({ left }) => left, textOf: shortMoney })),
-      view === 'money' ? null : block(`${when}에 쓴 양`, entry.used === null ? '기록 없음' : `${number(entry.used)} ${unit}`, usedNote(entry, today),
-        barChart(entries, { ...common, series: USED, valueOf: ({ used }) => used, textOf: number })));
+        chart({ series: MONEY, valueOf: money, leftOf: ({ left }) => left, textOf: shortMoney })),
+      view === 'money' ? null : hasReading ? block(`${when}에 쓴 양`, entry.used === null ? '기록 없음' : `${number(entry.used)} ${unit}`, usedNote(entry, today), chart({ series: USED, valueOf: ({ used }) => used, textOf: number }))
+        : block('쓴 양', null, `${byYear ? '' : `${Number(year)}년에 `}적은 지침이 없습니다. 지침을 적으면 쓴 양이 나옵니다.`, null));
   }
 
-  function table(entries, kind) {
+  /** 앞의 것은 접어 둔다. draw(몇 개)는 표 하나를 만든다. */
+  const shortened = (rows, draw) => [h('div', { class: 'sheet-body' }, draw(rows.slice(0, SHOWN))),
+    rows.length > SHOWN ? foldDetails(`그 앞의 ${rows.length - SHOWN}${byYear ? '년' : '개월'}`, h('div', { class: 'sheet-body' }, draw(rows.slice(SHOWN)))) : null];
+  const nameOf = (key) => (byYear ? `${Number(key)}년` : `${Number(key.slice(5))}월`);
+
+  function valueTable(entries, kind) {
+    const hasReading = view !== 'money' && entries.some(({ last }) => last !== null);
     const columns = [
       view === 'used' ? null : [kind.name, (entry) => (entry.count === 0 ? '-' : amountText(entry, '-').replace(/원$/, ''))],
-      view === 'money' ? null : ['쓴 양', ({ used }) => (used === null ? '-' : number(used))],
-      view === 'used' ? ['지침', ({ last }) => (last ? number(last.value) : '-')] : null,
+      hasReading ? ['쓴 양', ({ used }) => (used === null ? '-' : number(used))] : null,
+      hasReading ? ['지침', ({ last }) => (last ? number(last.value) : '-')] : null,
     ].filter(Boolean);
-    const rows = (some) => h('table', { class: 'measure-table' },
-      h('thead', {}, h('tr', {}, h('td', {}), columns.map(([title]) => h('th', { scope: 'col' }, title)))),
-      h('tbody', {}, some.map((entry) => h('tr', {}, h('th', { scope: 'row' }, byYear ? `${Number(entry.key)}년` : `${Number(entry.key.slice(5))}월`), columns.map(([, text]) => h('td', {}, text(entry)))))));
     const filled = entries.filter((entry) => (view !== 'used' && entry.count > 0) || (view !== 'money' && entry.last !== null)).toReversed();
     if (filled.length === 0) return null;
+    return shortened(filled, (some) => h('table', { class: 'measure-table' },
+      h('thead', {}, h('tr', {}, h('td', {}), columns.map(([title]) => h('th', { scope: 'col' }, title)))),
+      h('tbody', {}, some.map((entry) => h('tr', {}, h('th', { scope: 'row' }, nameOf(entry.key)), columns.map(([, text]) => h('td', {}, text(entry))))))));
+  }
+
+  /** "1~3월", "3월". 이어지지 않으면 "4개월". */
+  const monthsText = (months) => (months.length === 1 ? `${months[0]}월` : months.at(-1) - months[0] === months.length - 1 ? `${months[0]}~${months.at(-1)}월` : `${months.length}개월`);
+
+  function changeCell(change) {
+    if (change === null) return h('td', {}, '-');
+    if (change === 0) return h('td', {}, '같음');
+    return h('td', { class: change > 0 ? 'change-more' : 'change-less' }, `${change > 0 ? '▲' : '▼'} ${number(Math.abs(change))}`);
+  }
+
+  /** 한 달(해)마다 가스비와 쓴 양을 한 줄씩 놓고, 고른 해와 전년과 증감을 견준다. 하나만 고르면 달마다 한 줄이다. */
+  function compareTable(rows, kind) {
+    const lines = [view === 'used' ? null : ['money', kind.name, MONEY], view === 'money' ? null : ['used', '쓴 양', USED]].filter(Boolean)
+      .filter(([name]) => rows.some((row) => row[name].now !== null));
+    const filled = rows.filter((row) => lines.some(([name]) => row[name].now !== null)).toReversed();
+    if (filled.length === 0) return null;
+    const isAll = view === 'all';
+    const text = (value) => (value === null ? '-' : number(value));
+    // 백만이 넘으면 칸이 모자라므로 두 줄로 나눈다.
+    const isWide = filled.some((row) => lines.some(([name]) => Math.max(row[name].now ?? 0, row[name].before ?? 0) >= 1000000));
+    const note = (row) => {
+      const [first, ...others] = lines.filter(([name]) => row[name].months).map(([name, label]) => [label, monthsText(row[name].months)]);
+      if (!first) return null;
+      const isSame = others.length === lines.length - 1 && others.every(([, months]) => months === first[1]);
+      return h('span', { class: 'compare-note' }, isSame ? `${first[1]}끼리` : [first, ...others].map(([label, months]) => `${label} ${months}끼리`).join(', '));
+    };
+    const cells = ({ now, before, change }) => [h('td', {}, text(now)), h('td', { class: 'is-before' }, text(before)), changeCell(change)];
+    const draw = (some) => h('table', { class: `measure-table compare-table${isWide ? ' is-wide' : ''}` },
+      h('thead', {}, h('tr', {}, h('td', {}), [byYear ? '그해' : `${Number(year)}년`, byYear ? '전년' : `${Number(year) - 1}년`, '증감'].map((title) => h('th', { scope: 'col' }, title)))),
+      isAll ? some.map((row) => h('tbody', {}, h('tr', { class: 'compare-head' }, h('th', { scope: 'rowgroup', colspan: '4' }, h('span', { class: 'month-badge' }, nameOf(row.key)), ' ', note(row))),
+        lines.map(([name, label, series]) => h('tr', {}, h('th', { scope: 'row' }, h('span', { class: `series-name ${series}` }, label)), cells(row[name])))))
+        : h('tbody', {}, some.map((row) => h('tr', {}, h('th', { scope: 'row' }, nameOf(row.key), note(row) ? [h('br', {}), note(row)] : null), cells(row[lines[0][0]])))));
+    const isEmpty = !filled.some((row) => lines.some(([name]) => row[name].change !== null));
+    return [isEmpty ? h('p', { class: 'hint' }, `전년에 견줄 기록이 없습니다. 지난 ${particle(kind.name, '은', '는')} 납부 대상 관리의 지난 납부 넣기에서, 지난 지침은 지침 적기에서 넣을 수 있습니다.`) : null, ...shortened(filled, draw)];
+  }
+
+  function table(entries, compared, kind) {
+    const content = isCompared ? compareTable(compared(), kind) : valueTable(entries, kind);
+    if (!content) return null;
     return h('section', { class: 'group' }, h('h2', { class: 'section-title' }, byYear ? '해마다의 값' : '달마다의 값'),
-      h('div', { class: 'sheet' }, h('div', { class: 'sheet-body' }, rows(filled.slice(0, SHOWN))),
-        filled.length > SHOWN ? foldDetails(`그 앞의 ${filled.length - SHOWN}${byYear ? '년' : '개월'}`, h('div', { class: 'sheet-body' }, rows(filled.slice(SHOWN)))) : null));
+      choices('표', [[false, '값만'], [true, '전년과 비교']], isCompared, (value) => { isCompared = value; }),
+      h('div', { class: 'sheet' }, content));
   }
 
   /** 고치거나 지울 지침. 고른 해의 것만 보여준다. */
@@ -156,7 +206,7 @@ export function createMeter({ load, actions }, { kindId, from = null }) {
       choices('보기', [['all', '모두'], ['money', kind.name], ['used', '지침']], view, (value) => { view = value; }),
       byYear ? null : yearSteps(years[0]?.key ?? thisYear, thisYear),
       entries.length === 0 ? h('p', { class: 'none' }, '아직 적은 것이 없습니다.') : sheet(entries, name, kind, today),
-      table(byYear ? years : entries, kind),
+      table(byYear ? years : entries, () => (byYear ? compareMeterYears(data, kindId, today) : compareMeterMonths(data, kindId, year, today)), kind),
       readingList(data, today),
       view === 'all' ? h('p', { class: 'hint' }, `고지서에는 보통 앞달에 쓴 양이 나옵니다. 그래서 같은 달이라도 ${particle(kind.name, '과', '와')} 쓴 양은 서로 다른 때의 것일 수 있습니다.`) : null,
       view !== 'used' && hasHiddenPayment(data, kindId) ? h('p', { class: 'hint' }, '이름을 숨긴 납부는 금액에 넣지 않았습니다.') : null,

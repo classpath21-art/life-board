@@ -5,7 +5,7 @@ import { yearData } from '../data.js';
 
 // 화면의 높이(px). 휴대폰 화면 하나는 740이다.
 const LIMIT = {
-  board: 2460, 'visit-done': 670, list: 3520, history: 3400, payments: 1470, 'payments-year': 1640, medical: 1160, 'medical-year': 1160, claims: 1100, meter: 1660,
+  board: 2460, 'visit-done': 670, list: 3520, history: 3400, payments: 1470, 'payments-year': 1640, medical: 1160, 'medical-year': 1160, claims: 1100, meter: 1730, 'meter-compare': 2150,
   settings: 910, 'settings-open': 2640, medicines: 1110, 'medicine-form': 1590, payees: 1500, backup: 1210, measures: 1650, labs: 1100, 'labs-open': 1770,
 };
 
@@ -53,6 +53,8 @@ export default async function check(open) {
   await page.locator('#find').fill('계량기');
   await page.locator('.find-results .row').first().click();
   await measure('meter');
+  await button('전년과 비교').click();
+  await measure('meter-compare');
   await app.menu('전체');
   await measure('settings');
   await app.openAll();
