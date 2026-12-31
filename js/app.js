@@ -70,7 +70,7 @@ import { createPayTrend } from './ui/pay-trend.js';
 import { createPayments } from './ui/payments.js';
 import { createPensionForm } from './ui/pension-form.js';
 import { createPensionList, createPensions } from './ui/pensions.js';
-import { cancelListening } from './ui/listen.js';
+import { cancelListening, useWait } from './ui/listen.js';
 import { startVoiceFields } from './ui/voice-field.js';
 import { canHash } from './ui/secret.js';
 import { askNote, createNotesPage } from './ui/notes.js';
@@ -529,6 +529,7 @@ const actions = {
   changeSunStyle: store.saveSunStyle,
   changeFavorites: store.saveFavorites,
   changeBackupCycle: store.saveBackupCycle,
+  changeVoiceWait: store.saveVoiceWait,
   /** 구글 음성 인식을 고를 때는 동의를 받는다. 그만두면 null을 돌려준다. */
   async changeDirectVoice(isOn) {
     if (isOn && !await confirmDirectVoice()) return null;
@@ -1006,7 +1007,7 @@ const installer = createInstaller({
   },
 });
 
-const context = { getInstall: installer.state, load: store.load, loadFolds: store.loadFolds, foldMemory, loadLastBackup: store.loadLastBackup, loadBackupCycle: store.loadBackupCycle, getKeepState: keeper.state, getBackupFolder: () => backupFolder, getBackupLock, loadTheme: store.loadTheme, loadLetters: store.loadLetters, loadSunStyle: store.loadSunStyle, loadFavorites: store.loadFavorites, loadMeasurePlace: store.loadMeasurePlace, loadMeasureClinic: store.loadMeasureClinic, loadDirectVoice: store.loadDirectVoice, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
+const context = { getInstall: installer.state, load: store.load, loadFolds: store.loadFolds, foldMemory, loadLastBackup: store.loadLastBackup, loadBackupCycle: store.loadBackupCycle, getKeepState: keeper.state, getBackupFolder: () => backupFolder, getBackupLock, loadTheme: store.loadTheme, loadLetters: store.loadLetters, loadSunStyle: store.loadSunStyle, loadFavorites: store.loadFavorites, loadMeasurePlace: store.loadMeasurePlace, loadMeasureClinic: store.loadMeasureClinic, loadDirectVoice: store.loadDirectVoice, loadVoiceWait: store.loadVoiceWait, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
   theme: createThemePage(context), letters: createLettersPage(context), sun: createSunPage(context), measures: createMeasuresPage(context), favorites: createFavoritesPage(context), folds: createFoldsPage(context), voice: createVoicePage(context), reading: createReadPage(context), backup: createBackupPage(context), backupLock: createBackupLockPage(context), backupCycle: createBackupCyclePage(context), about: createAboutPage(context), version: createVersionPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
@@ -1399,6 +1400,7 @@ const lock = createLock({
   onOpen: () => { if (!document.querySelector('dialog')) focusHeading(); },
 });
 
+useWait(store.loadVoiceWait);
 startVoiceFields({ loadDirectVoice: store.loadDirectVoice });
 
 // 앱으로 돌아오거나 자정이 지나거나 약 먹을 때가 되면 날짜와 때를 다시 계산한다. 입력 화면은 다시 그리지 않는다.

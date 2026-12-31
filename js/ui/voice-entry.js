@@ -121,6 +121,7 @@ export function createVoiceEntry({ loadData, loadDirectVoice, onToggle, onFill }
         isRetry = true;
         listening.textContent = '들린 말이 없어 한 번 더 듣습니다. 잠시만 기다려 주세요.';
       },
+      onMore: () => { listening.textContent = '이어서 말하세요. 다 말했으면 그만 듣기를 누르세요. 말이 없으면 곧 끝납니다.'; },
       onText: (heard) => { text.control.value = heard; },
       onEnd(problem) {
         isEnded = true;

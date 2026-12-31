@@ -4,6 +4,12 @@
 import { addDays, addMonths, daysBetween, endOfMonth, isValidDate, weekday } from './dates.js';
 import { AROUND_NUMBER, FILLERS, NUMBER_UNITS } from './spoken-words.js';
 
+/** 말이 끊긴 뒤 이어 말하기를 기다리는 시간(초). 0이면 브라우저가 멈출 때 바로 끝낸다. */
+export const VOICE_WAITS = [0, 3, 6];
+export const DEFAULT_VOICE_WAIT = 3;
+/** 한 번에 듣는 가장 긴 시간(초). 마이크를 켠 채로 두지 않는다. */
+export const MAX_LISTENING = 60;
+
 /** 띄어쓰기를 하나로 맞추고 뜻 없이 끼운 말을 지운다. 말한 글자는 늘 이것을 거친 뒤에 읽는다. */
 export function tidy(text) {
   const said = text.normalize('NFKC').replace(/\s+/g, ' ').trim();

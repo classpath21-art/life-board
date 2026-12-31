@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { emptyData } from '../js/rules/items.js';
 import { serializeBackup } from '../js/rules/backup.js';
-import { DIRECT_VOICE_KEY, READ_ALOUD_KEY, createStore } from '../js/storage/store.js';
+import { DIRECT_VOICE_KEY, READ_ALOUD_KEY, VOICE_WAIT_KEY, createStore } from '../js/storage/store.js';
 
 function memory() {
   const saved = new Map();
@@ -30,6 +30,20 @@ test('동의는 데이터와 백업에 들어가지 않고 전체 삭제하면 �
   assert.doesNotMatch(JSON.stringify(store.load().data) + serializeBackup(store.load().data), /voice/i);
   store.clearAll();
   assert.equal(store.loadDirectVoice(), false);
+});
+
+test('말이 끊긴 뒤 기다리는 시간은 처음에 3초이고 정한 것만 저장한다', () => {
+  const { saved, store } = memory();
+  assert.equal(store.loadVoiceWait(), 3);
+  for (const seconds of [0, 6, 3]) {
+    assert.equal(store.saveVoiceWait(seconds).ok, true);
+    assert.equal(store.loadVoiceWait(), seconds);
+  }
+  assert.equal(store.saveVoiceWait(30).ok, false);
+  for (const broken of ['', '오래', '30']) {
+    saved.set(VOICE_WAIT_KEY, broken);
+    assert.equal(store.loadVoiceWait(), 3, broken);
+  }
 });
 
 test('저장소를 쓸 수 없으면 꺼진 것으로 본다', () => {

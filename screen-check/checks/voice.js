@@ -61,6 +61,28 @@ export default async function check(open) {
   await dialog.waitFor({ state: 'detached' });
   assert.equal(await listens(), 0);
 
+  // 처음에는 3초쯤 기다리고, 여기서 고르면 바로 바뀐다. 아래의 시험은 바로 끝내는 것으로 한다.
+  const waits = page.getByRole('group', { name: '말이 끊긴 뒤 기다리는 시간' });
+  assert.equal(await waits.locator('[aria-pressed="true"]').innerText(), '3초쯤');
+  await app.look('2-wait');
+  await app.menu('현황판');
+  await app.add();
+  await toggle.click();
+  await page.evaluate(() => window.heard.at(-1).say('관리비 10만원'));
+  await app.has('이어서 말하세요');
+  assert.equal(await listens(), 2);
+  await app.look('2-more');
+  await page.evaluate(() => window.heard.at(-1).say('30일까지'));
+  assert.equal(await words.inputValue(), '관리비 10만원 30일까지');
+  await page.locator('.voice-direct .voice-toggle').click();
+  await app.has('예시 관리비', page.locator('.voice-found'));
+  await toggle.click();
+  await app.openAll();
+  await button(/^말로 등록/).click();
+  await waits.getByRole('button', { name: '바로' }).click();
+  await app.has('말이 잠깐 끊기면 바로 끝납니다');
+
+  await page.evaluate(() => { window.heard.length = 0; });
   await app.menu('현황판');
   await app.add();
   await toggle.click();

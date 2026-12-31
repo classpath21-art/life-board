@@ -6,6 +6,7 @@ import { SCHEMA_VERSION, emptyData, upgradeData, validateData } from '../rules/i
 import { DEFAULT_FOLDS, foldsProblem } from '../rules/folds.js';
 import { DEFAULT_LETTERS, lettersProblem } from '../rules/letters.js';
 import { BACKUP_CYCLES, DEFAULT_BACKUP_CYCLE } from '../rules/backup.js';
+import { DEFAULT_VOICE_WAIT, VOICE_WAITS } from '../rules/spoken-values.js';
 import { DEFAULT_FAVORITES, favoritesProblem } from '../rules/favorites.js';
 import { INSTALL_MARKS } from '../rules/install.js';
 import { AVERAGE_PLACES } from '../rules/measures.js';
@@ -25,6 +26,7 @@ export const INSTALL_KEY = 'lifeboard:install';
 export const MEASURE_CLINIC_KEY = 'lifeboard:measure-clinic';
 export const MEASURE_PLACE_KEY = 'lifeboard:measure-place';
 export const BACKUP_CYCLE_KEY = 'lifeboard:backup-cycle';
+export const VOICE_WAIT_KEY = 'lifeboard:voice-wait';
 const REMINDED_KEY = 'lifeboard:backup-reminded';
 export const DIRECT_VOICE_KEY = 'lifeboard:direct-voice';
 export const READ_ALOUD_KEY = 'lifeboard:read-aloud';
@@ -376,6 +378,26 @@ export function createStore(backend = browserBackend) {
     }
   }
 
+  /** 말이 끊긴 뒤 기다리는 시간(초). 없거나 잘못되었으면 처음 값이다. */
+  function loadVoiceWait() {
+    try {
+      const saved = backend.getItem(VOICE_WAIT_KEY);
+      return VOICE_WAITS.find((seconds) => String(seconds) === saved) ?? DEFAULT_VOICE_WAIT;
+    } catch {
+      return DEFAULT_VOICE_WAIT;
+    }
+  }
+
+  function saveVoiceWait(seconds) {
+    if (!VOICE_WAITS.includes(seconds)) return failure('invalid', '기다리는 시간이 올바르지 않습니다.');
+    try {
+      backend.setItem(VOICE_WAIT_KEY, String(seconds));
+      return { ok: true };
+    } catch {
+      return failure('write-failed', '기다리는 시간을 저장하지 못했습니다.');
+    }
+  }
+
   /** 구글 음성 인식에 동의하고 골랐는지. 없거나 읽을 수 없으면 고르지 않은 것이다. */
   function loadDirectVoice() {
     try {
@@ -455,7 +477,7 @@ export function createStore(backend = browserBackend) {
     }
   }
 
-  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadLetters, saveLetters, loadFolds, saveFolds, loadSunStyle, saveSunStyle, loadFavorites, saveFavorites, loadMeasurePlace, saveMeasurePlace, loadMeasureClinic, saveMeasureClinic, loadInstall, saveInstall, loadBackupCycle, saveBackupCycle, loadReminded, saveReminded, loadDirectVoice, saveDirectVoice, loadReadAloud, saveReadAloud, loadLock, saveLock, loadBackupLock, saveBackupLock };
+  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadLetters, saveLetters, loadFolds, saveFolds, loadSunStyle, saveSunStyle, loadFavorites, saveFavorites, loadMeasurePlace, saveMeasurePlace, loadMeasureClinic, saveMeasureClinic, loadInstall, saveInstall, loadBackupCycle, saveBackupCycle, loadReminded, saveReminded, loadDirectVoice, saveDirectVoice, loadVoiceWait, saveVoiceWait, loadReadAloud, saveReadAloud, loadLock, saveLock, loadBackupLock, saveBackupLock };
 }
 
 /**

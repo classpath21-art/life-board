@@ -48,7 +48,7 @@ export const FEATURES = [
   { key: 'sun', name: '오늘 복용의 해 그림', path: PREFERENCES, words: '햇살 그림 모양' },
   { key: 'favorites', name: '자주 쓰는 것', path: PREFERENCES, words: '즐겨찾기 바로가기 단축 큰 버튼' },
   { key: 'folds', name: '접기와 펼치기', path: PREFERENCES, words: '숨기기 열어 두기 묶음' },
-  { key: 'voice', name: '말로 등록의 음성 인식', path: PREFERENCES, words: '구글 마이크 목소리 키보드' },
+  { key: 'voice', name: '말로 등록의 음성 인식', path: PREFERENCES, words: '구글 마이크 목소리 키보드 듣는 시간 기다리는 시간' },
   { key: 'reading', name: '읽어 주기', path: PREFERENCES, words: '소리 음성 듣기 약 설명' },
   { key: 'install', name: '휴대폰에 설치', path: ABOUT, words: '홈 화면 아이콘 앱 깔기 추가' },
   { key: 'help', name: '사용 방법', path: ABOUT, words: '도움말 설명서 질문 안내 모르겠어' },
