@@ -104,6 +104,20 @@ export default async function check(open) {
   await app.menu('현황판');
   await page.locator('h1', { hasText: '넷째 현황판' }).waitFor();
 
+  // 새 버전에서 파일을 옮기거나 지워 예전 목록의 파일이 없어도 확인하고 받는다(버전 117에서 118로 갈 때 실패했다).
+  await openVersion();
+  await page.waitForTimeout(3000); // 앱을 연 직후에는 브라우저가 스스로 서비스 워커를 새로 받아 문제가 드러나지 않는다.
+  server.patch.set('icons/hills-180.png', () => { throw new Error('지운 파일'); });
+  server.patch.set('sw.js', (text) => text.replace("'./icons/hills-180.png',", ''));
+  server.patch.set('js/ui/board.js', (text) => text.replace("'현황판'", "'다섯째 현황판'"));
+  await app.button('새 버전 확인').click();
+  await status.getByText('새 버전이 있습니다').waitFor();
+  await app.button('새로 열기').click();
+  await notice.waitFor({ state: 'hidden' });
+  await app.menu('현황판');
+  await page.locator('h1', { hasText: '다섯째 현황판' }).waitFor();
+  assert.deepEqual(await app.stored(), before);
+
   await openVersion();
   const errorsBefore = app.errors.length;
   await server.close();
@@ -114,7 +128,7 @@ export default async function check(open) {
   await page.close();
   const later = await context.newPage();
   await later.goto(server.url);
-  assert.equal(await later.locator('h1').innerText(), '넷째 현황판');
+  assert.equal(await later.locator('h1').innerText(), '다섯째 현황판');
   await later.locator('.nav').getByRole('button', { name: '지출' }).click();
   assert.equal(await later.locator('h1').innerText(), '지출');
   // 음식 자료도 인터넷 없이 읽는다.
