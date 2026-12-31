@@ -21,7 +21,7 @@ import { themeLabel } from './theme.js';
 import { versionLabel } from './version.js';
 import { voiceLabel } from './voice-setting.js';
 
-const tool = ([iconName, tone, title], note, onclick) => button([iconBadge(iconName, tone), h('strong', {}, title), h('span', { class: 'row-note' }, note)], onclick, { class: 'tool' });
+const tool = ([iconName, tone, title], onclick) => button([iconBadge(iconName, tone), h('strong', {}, title)], onclick, { class: 'tool' });
 
 export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, loadSunStyle, loadFavorites, loadFolds, loadDirectVoice, loadReadAloud, loadLock, getInstall, foldMemory, actions }) {
   const status = h('div');
@@ -101,16 +101,10 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
     backupNote.textContent = `마지막 백업: ${backedUp}`;
     const favorites = loadFavorites();
     favoritesNote.textContent = favoritesLabel(favorites);
-    const count = (list, unit) => (result.ok ? `${result.data[list].length}${unit}` : '보기');
     const unclaimed = result.ok ? unclaimedVisits(result.data, todayLocal()).length : null;
     claimNote.textContent = unclaimed === null ? '보기' : unclaimed > 0 ? `청구할 것 ${unclaimed}건` : '청구할 것 없음';
-    const notes = {
-      meter: '쓴 양과 흐름', notes: '짧은 메모', claims: claimNote.textContent,
-      medicines: count('medicines', '종'), clinics: count('clinics', '곳'), payees: count('payees', '개'), pensionList: count('pensions', '개'),
-      doses: '최근 7일', calories: '음식 이름으로', help: '묻고 답하기', hospital: '큰 글자로', measures: result.ok ? `${result.data.measures.length + result.data.labs.length}건` : '보기', backup: backedUp,
-    };
     tools.hidden = favorites.length === 0;
-    tools.replaceChildren(...favorites.map((name) => tool(FAVORITE_ITEMS[name], notes[name], actions[name])));
+    tools.replaceChildren(...favorites.map((name) => tool(FAVORITE_ITEMS[name], actions[name])));
   }
 
   return { element, refresh, reset: find.clear };

@@ -24,9 +24,7 @@ export default async function check(open) {
   const groups = page.locator('.settings .fold-button');
   assert.deepEqual(await page.locator('.settings .fold-title').allInnerTexts(), ['적고 보는 것 7개', '하루챙김 관리 7개', '환경 설정 8개', '앱 정보 5개']);
   assert.deepEqual(await groups.evaluateAll((all) => all.map((group) => group.getAttribute('aria-expanded'))), ['false', 'false', 'false', 'false']);
-  // 높이가 740인 작은 휴대폰에서는 가끔 보는 앱 정보만 조금 밀어야 보인다.
-  const shown = page.viewportSize().height < 800 ? groups.nth(2).locator('.fold-title') : groups.last();
-  const [last, nav] = [await shown.boundingBox(), await page.locator('.nav').boundingBox()];
+  const [last, nav] = [await groups.last().boundingBox(), await page.locator('.nav').boundingBox()];
   if (page.viewportSize().width < 600) assert.ok(last.y + last.height <= nav.y, '한 화면에 들어오지 않습니다');
   await app.look('1-folded');
   await app.openAll();

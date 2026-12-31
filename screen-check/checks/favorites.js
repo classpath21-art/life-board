@@ -59,7 +59,7 @@ export default async function check(open) {
   await box('병원에서 보여 주기').click();
   await box('실손보험 청구').click();
   await button('전체 화면으로 돌아가기').click();
-  await app.has('실손보험 청구 청구할 것 1건', page.locator('.tools'));
+  await app.has('실손보험 청구', page.locator('.tools'));
   await app.look('5-claims');
   await page.locator('.tool').nth(3).click();
   assert.equal(await app.title(), '실손보험 청구');
