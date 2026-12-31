@@ -6,6 +6,27 @@ const CHECK_MS = 10 * 60 * 1000; // 앱으로 돌아왔을 때 다시 확인하�
 const ANSWER_LIMIT_MS = 30 * 1000; // 눌러서 확인할 때 기다리는 시간
 
 /**
+ * 지금 도는 서비스 워커는 예전 파일 목록만 안다. 새 버전에서 파일을 옮기거나 지웠으면 그 목록으로는 받을 수 없으므로,
+ * 서비스 워커부터 새것이 있는지 보고 있으면 바뀔 때까지 기다린다. 답을 할 서비스 워커를 돌려준다.
+ */
+async function newestWorker(worker) {
+  const registration = await worker.ready;
+  await registration.update();
+  const coming = registration.installing ?? registration.waiting;
+  if (coming) {
+    await new Promise((resolve, reject) => {
+      const look = () => {
+        if (coming.state === 'activated') resolve();
+        else if (coming.state === 'redundant') reject(new Error('새 파일을 다 받지 못했습니다.'));
+      };
+      coming.addEventListener('statechange', look);
+      look();
+    });
+  }
+  return registration.active;
+}
+
+/**
  * main의 앞에 알림을 둔다. canReload()는 쓰던 내용이 있으면 묻고 새로 열어도 되는지 돌려준다. onReady()는 새 버전을 다 받으면 부른다.
  * check()는 지금 확인해 'latest', 'ready', 'failed' 중 하나를 약속으로 돌려준다.
  */
@@ -40,7 +61,7 @@ export function startUpdates(main, { canReload, onReady }) {
       };
       const timer = setTimeout(() => finish('failed'), ANSWER_LIMIT_MS);
       port1.onmessage = ({ data }) => finish(data);
-      worker.ready.then(({ active }) => active.postMessage('check-update', [port2]));
+      newestWorker(worker).then((active) => active.postMessage('check-update', [port2])).catch(() => finish('failed'));
     });
   }
 
