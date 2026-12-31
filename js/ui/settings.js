@@ -26,7 +26,9 @@ const tool = ([iconName, tone, title], onclick) => button([iconBadge(iconName, t
 export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, loadSunStyle, loadFavorites, loadFolds, loadDirectVoice, loadReadAloud, loadLock, getInstall, foldMemory, actions }) {
   const status = h('div');
   const tools = h('div', { class: 'tools' });
-  const favoriteArea = h('section', {}, h('h2', { class: 'section-title' }, '자주 쓰는 것'), tools);
+  const favoriteTitle = h('h2', { class: 'section-title' });
+  const favoriteArea = h('section', {}, favoriteTitle, tools);
+  const allTitle = h('h2', { class: 'section-title' });
   const folds = foldMemory.state('settings');
   const group = (key, [picture, tone], title, line, ...rows) => foldGroup(folds, key, { picture, tone, title, line, count: `${rows.length}개` }, h('div', { class: 'fold-box' }, rows));
   const [clinicNote, medicineNote, payeeNote, pensionNote, themeNote, lettersNote, sunNote, foldsNote, voiceNote, readNote, backupNote, lockNote, favoritesNote, measureNote, noteNote, claimNote] = Array.from({ length: 16 }, () => h('span'));
@@ -48,6 +50,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
     favoriteArea,
     // 때마다 적거나 보는 것은 적고 보는 것, 등록해 두고 쓰는 것은 관리, 앱을 쓰는 방식은 환경 설정, 읽어 보는 것은 앱 정보에 둔다.
     h('div', {},
+      allTitle,
       group('record', ['note', 'evening'], '적고 보는 것', '혈압 · 일기 · 청구 · 가스비',
         row('heart', 'visit', '혈압·혈당·검사', measureNote, actions.measures),
         row('calendar', 'bedtime', '복용 기록', '최근 7일', actions.doses),
@@ -104,7 +107,9 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
     favoritesNote.textContent = favoritesLabel(favorites);
     const unclaimed = result.ok ? unclaimedVisits(result.data, todayLocal()).length : null;
     claimNote.textContent = unclaimed === null ? '보기' : unclaimed > 0 ? `청구할 것 ${unclaimed}건` : '청구할 것 없음';
-    favoriteArea.hidden = favorites.length === 0; // 모두 뺐으면 제목도 없다.
+    favoriteTitle.textContent = `자주 쓰는 것 ${favorites.length}개`;
+    allTitle.textContent = `모든 기능 ${[...content.querySelectorAll('.fold-box > .row')].filter((line) => !line.hidden).length}개`; // 묶음마다 쓴 개수를 더한 것이다.
+    favoriteArea.hidden = allTitle.hidden = favorites.length === 0; // 모두 뺐으면 나눌 것이 없어 제목도 없다.
     tools.replaceChildren(...favorites.map((name) => tool(FAVORITE_ITEMS[name], actions[name])));
   }
 

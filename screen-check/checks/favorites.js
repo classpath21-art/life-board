@@ -60,7 +60,7 @@ export default async function check(open) {
   await box('실손보험 청구').click();
   await button('전체 화면으로 돌아가기').click();
   await app.has('실손보험 청구', page.locator('.tools'));
-  assert.ok(await page.locator('.settings .section-title', { hasText: '자주 쓰는 것' }).isVisible());
+  assert.deepEqual(await page.locator('.settings .section-title:visible').allInnerTexts(), ['자주 쓰는 것 4개', '모든 기능 27개']);
   await app.look('5-claims');
   await page.locator('.tool').nth(3).click();
   assert.equal(await app.title(), '실손보험 청구');
@@ -74,5 +74,5 @@ export default async function check(open) {
   for (const name of ['복용 기록', '백업과 복원', '약 관리', '실손보험 청구']) await box(name).click();
   await button('전체 화면으로 돌아가기').click();
   assert.equal(await page.locator('.tools').isVisible(), false);
-  assert.equal(await page.locator('.settings .section-title', { hasText: '자주 쓰는 것' }).isVisible(), false);
+  assert.equal(await page.locator('.settings .section-title:visible').count(), 0);
 }
