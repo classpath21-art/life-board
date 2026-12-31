@@ -9,7 +9,7 @@ import { storageProblem } from './problem.js';
 import { goTo } from './row.js';
 
 // 목록마다 제목 앞의 그림. 전체 화면의 줄과 같다.
-const BADGES = { clinics: ['hospital', 'visit'], medicines: ['pill', 'medicine'], payees: ['card', 'payment'], payKinds: ['card', 'payment'], pensions: ['bank', 'pension'], allergies: ['info', 'danger'] };
+const BADGES = { clinics: ['hospital', 'visit'], medicines: ['pill', 'medicine'], payees: ['card', 'payment'], payKinds: ['card', 'payment'], pensions: ['bank', 'pension'], lifeKinds: ['calendar', 'life'], allergies: ['info', 'danger'] };
 
 /**
  * list는 저장 데이터의 목록 이름, onAdd는 새로 추가하는 화면 열기다. back은 나가는 곳, links는 추가 버튼 아래에서 여는 다른 화면이며 모두 [이름, 동작]이다.

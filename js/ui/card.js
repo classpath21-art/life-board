@@ -19,12 +19,14 @@ import { rowAction } from './row.js';
 function detailText(item, data, today) {
   if (item.type === 'payment') return formatAmount(item, findEntry(data.payees, item.payeeId));
   if (item.type === 'visit') return item.time === null ? '시간 미정' : formatTime(item.time);
+  if (item.type === 'life') return item.time === null ? null : formatTime(item.time);
   return labeled('남은 약', `${medicineDaysLeft(item, today)}일분`);
 }
 
 // 제목 아래에 붙는 줄: 방문은 목적, 약은 복용 방법과 처방 병원, 납부는 기관과 내는 방법.
 function subtitles(item, data) {
   if (item.type === 'visit') return item.title ? [item.title] : [];
+  if (item.type === 'life') return []; // 누구·무엇은 이름에 붙어 있다.
   if (item.type === 'payment') {
     const payee = findEntry(data.payees, item.payeeId);
     const text = [payee?.organization, METHOD_LABEL[payee?.method]].filter(Boolean).join(' · ');
@@ -83,7 +85,7 @@ export function boardCard(item, data, today, actions, { inFold = false } = {}) {
         h('h3', { class: 'card-title' }, inFold && !isMedicine ? null : badgeOf(item, data, hidden), h('span', {}, name), mustOf(item, data)),
         extras.map((text) => h('p', {}, text)),
         h('p', {}, labeled(DUE_LABEL[item.type], h('span', { class: 'keep' }, date))),
-        h('p', { class: 'card-detail' }, detailText(item, data, today)))),
+        detailText(item, data, today) ? h('p', { class: 'card-detail' }, detailText(item, data, today)) : null)),
     doneButton(item, name, actions),
     // 확인할 일은 오늘 할 일만 보이도록 적어 둔 것이 있을 때만 둔다.
     item.type === 'visit' && (inFold || clinicQuestions(data, item.clinicId).length > 0) ? questionsButton(data, item.clinicId, name, actions) : null);
@@ -117,7 +119,7 @@ export function listCard(item, data, today, actions, { isFound = false } = {}) {
           ? [h('span', {}, labeled(doneDateLabel(item), formatDate(item.completedAt, today))),
             item.type === 'payment' && !item.skipped ? h('span', { class: 'card-detail' }, detailText(item, data, today)) : null,
             item.type === 'visit' ? h('span', {}, formatVisitCost(item)) : null]
-          : h('span', { class: 'card-detail' }, detailText(item, data, today)),
+          : detailText(item, data, today) ? h('span', { class: 'card-detail' }, detailText(item, data, today)) : null,
         item.type === 'visit' && item.advice ? h('span', { class: 'card-memo' }, labeled('들은 말', item.advice)) : null,
         item.memo ? h('span', { class: 'card-memo' }, item.memo) : null,
         rowAction('수정'))),

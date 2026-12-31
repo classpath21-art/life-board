@@ -1,25 +1,31 @@
 // 일정 목록 화면: 확인 필요, 예정·복용 중, 완료 이력과 종류별 보기, 이름 검색.
 
 import { todayLocal } from '../rules/dates.js';
-import { filterItems } from '../rules/lists.js';
+import { filterItems, hasLife } from '../rules/lists.js';
 import { listCard } from './card.js';
 import { button, h } from './dom.js';
 import { createFoldState, foldDetails, foldText } from './fold.js';
 import { TYPE_LABEL } from './format.js';
 import { KIND_ORDER, kindBadge, kindIcon } from './kind.js';
+import { scopeChoices } from './life.js';
 import { storageProblem } from './problem.js';
 import { refreshToday } from './heading.js';
 import { scheduleHeader } from './schedule-tabs.js';
 
 const SHOWN = 5; // 완료 이력은 쌓이기만 하므로 종류마다 최근 것만 먼저 보여준다.
-const KIND_TITLE = { visit: '병원 방문', medicine: '약', payment: '납부' };
+const KIND_TITLE = { visit: '병원 방문', medicine: '약', payment: '납부', life: '생활' };
+const CARE = KIND_ORDER.filter((type) => type !== 'life');
 
 export function createList({ load, foldMemory, actions }) {
   const filter = { state: 'active', type: 'all', query: '' };
+  // 생활 일정이 있으면 모두, 병원·약·납부, 생활부터 고르고, 종류 하나는 병원·약·납부 안에서 고른다.
+  let scope = 'all';
+  let canPick = false;
+  const typeNow = () => (!canPick ? filter.type : scope === 'care' && filter.type !== 'all' ? filter.type : scope);
   // 처음에는 모두 펼쳐 둔다. 처음 보는 목록에서 접은 것만 기억하고, 찾거나 고른 결과는 숨지 않게 늘 펼쳐서 보여준다.
   const mainFolds = foldMemory.state('list', true);
   const foundFolds = createFoldState(true);
-  const isMain = () => filter.state === 'active' && filter.type === 'all' && filter.query.trim() === '';
+  const isMain = () => filter.state === 'active' && typeNow() === 'all' && filter.query.trim() === '';
 
   // 하나만 고르는 버튼 묶음. 고른 값은 filter에 둔다. 글자는 결과에 따라 바꿀 수 있게 버튼을 함께 돌려준다.
   function choices(label, key, options) {
@@ -38,7 +44,10 @@ export function createList({ load, foldMemory, actions }) {
 
   const states = [['check', '확인 필요'], ['active', '예정/복용 중'], ['done', '완료 이력']];
   const stateChoices = choices('상태', 'state', states);
-  const typeChoices = choices('종류', 'type', [['all', '모두'], ...KIND_ORDER.map((type) => [type, [kindIcon(type), h('span', {}, TYPE_LABEL[type])]])]);
+  const typeChoices = choices('종류', 'type', [['all', '모두'], ...CARE.map((type) => [type, [kindIcon(type), h('span', {}, TYPE_LABEL[type])]])]);
+
+  const scopeArea = h('div');
+  const pickScope = (value) => { scope = value; foundFolds.reset(); refresh(); };
 
   // 검색 중에 다시 그려도 입력칸은 그대로 두도록 결과만 바꾼다.
   const results = h('div', { class: 'results' });
@@ -49,6 +58,7 @@ export function createList({ load, foldMemory, actions }) {
   const element = h('div', { class: 'narrow' },
     scheduleHeader('list', actions),
     stateChoices.element,
+    scopeArea,
     typeChoices.element,
     h('div', { class: 'field' }, h('label', { for: 'search' }, '이름, 병원, 납부 기관 검색'), search),
     results);
@@ -61,10 +71,14 @@ export function createList({ load, foldMemory, actions }) {
       return;
     }
     const today = todayLocal();
-    const find = (state) => filterItems(result.data, { ...filter, state }, today);
+    canPick = hasLife(result.data.items);
+    scopeArea.replaceChildren(...(canPick ? [scopeChoices(scope, pickScope)] : []));
+    typeChoices.element.hidden = canPick && scope !== 'care';
+    const find = (state) => filterItems(result.data, { ...filter, type: typeNow(), state }, today);
     // 다른 상태에 일정이 있는지 알 수 있게, 고른 종류와 검색어에 맞는 건수를 버튼에 보여준다.
     states.forEach(([state, text], index) => {
-      stateChoices.buttons[index].textContent = state === 'done' ? text : `${text} ${find(state).length}`;
+      const name = state === 'active' && typeNow() === 'life' ? '예정' : text; // 복용 중은 약의 말이다.
+      stateChoices.buttons[index].textContent = state === 'done' ? name : `${name} ${find(state).length}`;
     });
     const items = find(filter.state);
     const isFound = filter.query.trim() !== '';
@@ -92,6 +106,7 @@ export function createList({ load, foldMemory, actions }) {
       search.value = query;
       filter.query = query;
       typeChoices.pick('all');
+      scope = 'all';
       const { ok, data } = load();
       const today = todayLocal();
       stateChoices.pick(ok ? ['active', 'check', 'done'].find((state) => filterItems(data, { type: 'all', query, state }, today).length > 0) ?? 'active' : 'active');

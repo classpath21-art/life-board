@@ -8,9 +8,11 @@ export function isHidden(item, data) {
     || (findEntry(data.payees, item.payeeId)?.sensitive ?? false);
 }
 
-/** 카드의 제목. 방문은 병원 이름, 약은 약 이름, 납부는 납부 대상의 이름이다. */
+/** 카드의 제목. 방문은 병원 이름, 약은 약 이름, 납부는 납부 대상의 이름, 생활은 종류와 누구·무엇이다. */
 export function itemTitle(item, data) {
   if (item.type === 'visit') return findEntry(data.clinics, item.clinicId)?.name ?? '';
   if (item.type === 'medicine') return findEntry(data.medicines, item.medicineId)?.name ?? '';
+  // 생활은 "생일 · 예시 가족"처럼 종류 뒤에 누구·무엇을 붙인다.
+  if (item.type === 'life') return [findEntry(data.lifeKinds, item.lifeKindId)?.name, item.title].filter(Boolean).join(' · ');
   return findEntry(data.payees, item.payeeId)?.name ?? '';
 }

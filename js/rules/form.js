@@ -2,7 +2,7 @@
 
 import { daysForMonths, isValidDate, medicineEndDate } from './dates.js';
 
-const DUE_MESSAGE = { payment: '납부기한을 골라 주세요.', visit: '방문일을 골라 주세요.' };
+const DUE_MESSAGE = { payment: '납부기한을 골라 주세요.', visit: '방문일을 골라 주세요.', life: '날짜를 골라 주세요.' };
 
 /** 성공: { date }, 실패: { error } */
 function parsePaidDate(text, today) {
@@ -47,12 +47,14 @@ function finish(errors, fields) {
  */
 export function parseForm(values, today) {
   const { type } = values;
-  if (!['payment', 'visit', 'medicine'].includes(type)) return { ok: false, errors: { type: '종류를 골라 주세요.' } };
+  if (!['payment', 'visit', 'medicine', 'life'].includes(type)) return { ok: false, errors: { type: '종류를 골라 주세요.' } };
 
   const errors = {};
-  const fields = { type, title: type === 'visit' ? values.title.trim() : '', sensitive: values.sensitive, memo: values.memo };
+  const fields = { type, title: type === 'visit' || type === 'life' ? values.title.trim() : '', sensitive: values.sensitive, memo: values.memo };
   if (type === 'payment') fields.payeeId = values.payeeId || null;
+  else if (type === 'life') fields.lifeKindId = values.lifeKindId || null;
   else fields.clinicId = values.clinicId || null;
+  if (type === 'life' && !fields.lifeKindId) errors.lifeKindId = '무슨 일인지 골라 주세요. 목록에 없으면 새로 추가해 주세요.';
   if (type === 'visit' && !fields.clinicId) errors.clinicId = '병원을 골라 주세요. 목록에 없으면 새 병원을 추가해 주세요.';
   if (type === 'payment' && !fields.payeeId) errors.payeeId = '납부 대상을 골라 주세요. 목록에 없으면 새 납부 대상을 추가해 주세요.';
 

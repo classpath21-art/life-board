@@ -3,11 +3,13 @@
 import { findEntry } from '../rules/catalog.js';
 import { daysBetween, medicineDaysLeft, todayLocal } from '../rules/dates.js';
 import { buildFlow, flowPosition, inRange, medicineDay, monthStarts, pointDate } from '../rules/flow.js';
+import { hasLife } from '../rules/lists.js';
 import { isHidden, itemTitle } from '../rules/names.js';
 import { statusTag } from './card.js';
 import { h, labeled, svg } from './dom.js';
 import { TYPE_LABEL, formatDate, formatRelative } from './format.js';
 import { kindHeading } from './kind.js';
+import { scopeChoices } from './life.js';
 import { storageProblem } from './problem.js';
 import { scheduleHeader } from './schedule-tabs.js';
 import { rowAction } from './row.js';
@@ -77,11 +79,11 @@ function medicineRow(item, data, range, today, actions) {
 }
 
 function pointRow(row, data, range, today, actions) {
-  const label = row.type === 'visit' ? '방문' : '납부';
+  const label = { visit: '방문', payment: '납부', life: '날짜' }[row.type];
   const [next, ...others] = row.pending;
   const last = row.done.map((item) => (item.type === 'payment' ? item.completedAt : pointDate(item))).sort().at(-1);
   return flowRow(row.hidden ? `${TYPE_LABEL[row.type]} (이름 숨김)` : row.name, next, [
-    labeled(`최근 ${label}`, last ? formatDate(last, today) : '없음'),
+    labeled(row.type === 'life' ? '최근에 한 날' : `최근 ${label}`, last ? formatDate(last, today) : '없음'),
     labeled(`${next.dueDate < today ? '확인할' : '다음'} ${label}`,
       `${formatDate(next.dueDate, today)} · ${formatRelative(next.dueDate, today)}${others.length > 0 ? ` 외 ${others.length}건` : ''}`),
   ], pointChart(row, range, today), data, today, actions);
@@ -90,19 +92,24 @@ function pointRow(row, data, range, today, actions) {
 export function createFlow({ load, actions }) {
   const element = h('div', { class: 'narrow' });
 
+  let scope = 'all';
+
   function refresh() {
     const today = todayLocal();
-    const header = scheduleHeader('flow', actions);
     const result = load();
+    const canPick = result.ok && hasLife(result.data.items);
+    if (!canPick) scope = 'all';
+    const header = [...scheduleHeader('flow', actions), ...(canPick ? [scopeChoices(scope, (value) => { scope = value; refresh(); })] : [])];
     if (!result.ok) {
       element.replaceChildren(...header, storageProblem(result, actions));
       return;
     }
-    const { medicines, visits, payments, range } = buildFlow(result.data, today);
+    const { medicines, visits, payments, lives, range } = buildFlow(result.data, today, scope);
     const sections = [
       ['visit', '병원 방문', '●는 다녀온 방문, ○는 예정, 빨간 ○는 날짜가 지난 방문입니다.', visits.map((row) => pointRow(row, result.data, range, today, actions))],
       ['medicine', '복용 중인 약', '초록 막대는 지난 기간, 회색 막대는 남은 기간입니다.', medicines.map((item) => medicineRow(item, result.data, range, today, actions))],
       ['payment', '납부', '●는 납부함, ○는 예정, 빨간 ○는 날짜가 지난 납부입니다.', payments.map((row) => pointRow(row, result.data, range, today, actions))],
+      ['life', '생활', '●는 한 일, ○는 예정, 빨간 ○는 날짜가 지난 일입니다.', lives.map((row) => pointRow(row, result.data, range, today, actions))],
     ].filter(([, , , rows]) => rows.length > 0);
     if (sections.length === 0) {
       element.replaceChildren(...header, h('p', { class: 'none' }, '진행 중인 일정이 없습니다.'));
