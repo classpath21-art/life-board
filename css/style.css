@@ -403,6 +403,8 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; margin-bottom: 1rem; }
 .field label, legend, .group-label { display: flex; align-items: center; gap: 0.375rem; font-weight: 600; }
 .field label > .icon, legend > .icon, .group-label > .icon { width: 1.25rem; height: 1.25rem; color: var(--accent); }
+.field-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; }
+.field-weekday { color: var(--muted); font-weight: 600; }
 .field input, .field select, .field textarea {
   width: 100%;
   min-width: 0;
