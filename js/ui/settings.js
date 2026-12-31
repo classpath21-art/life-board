@@ -97,6 +97,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
     const count = (list, unit) => (result.ok ? `${result.data[list].length}${unit}` : '보기');
     const unclaimed = result.ok ? unclaimedVisits(result.data, todayLocal()).length : null;
     const notes = {
+      meter: '쓴 양과 흐름',
       claims: unclaimed === null ? '보기' : unclaimed > 0 ? `청구할 것 ${unclaimed}건` : '청구할 것 없음',
       medicines: count('medicines', '종'), clinics: count('clinics', '곳'), payees: count('payees', '개'), pensionList: count('pensions', '개'),
       doses: '최근 7일', calories: '음식 이름으로', help: '묻고 답하기', hospital: '큰 글자로', measures: result.ok ? `${result.data.measures.length + result.data.labs.length}건` : '보기', backup: backedUp,

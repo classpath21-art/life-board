@@ -17,11 +17,11 @@
 
 ```json
 {
-  "schemaVersion": 22, "clinics": [], "medicines": [], "allergies": [], "payees": [], "payKinds": [], "items": [],
+  "schemaVersion": 23, "clinics": [], "medicines": [], "allergies": [], "payees": [], "payKinds": [], "items": [],
   "pensions": [], "deposits": [],
   "doseTimes": { "morning": "08:00", "noon": "12:30", "evening": "19:00", "bedtime": "22:00" },
   "doses": [], "questions": [],
-  "measures": [], "measureRanges": { "high": null, "low": null, "before": null, "after": null }, "claims": [], "labTests": [], "labs": []
+  "measures": [], "measureRanges": { "high": null, "low": null, "before": null, "after": null }, "claims": [], "labTests": [], "labs": [], "meterReadings": []
 }
 ```
 
@@ -71,6 +71,8 @@
 실손보험 청구 표시(`claims`)는 `{ "id": "…", "visits": [{ "id": "…", "parts": ["treatment", "medicine"] }], "claimedDate": "2026-12-10", "receivedDate": null, "amount": null }`이다. `visits`는 함께 청구한 방문으로 하나 이상이고, `parts`는 그 방문에서 청구한 것(`treatment` 진료비, `medicine` 약값)이다. 한 방문의 진료비와 약값은 저마다 한 번만 적는다. `claimedDate`가 `null`이면 목록에서 뺀 방문이다. `receivedDate`는 청구한 날부터이고 `amount`는 받은 보험금(0 이상의 정수)이나 `null`이다. 방문을 지워도 청구한 기록은 남는다.
 
 살펴볼 검사 항목(`labTests`)은 `{ "id": "hba1c", "name": "당화혈색소", "unit": "%", "range": null, "isShown": true }`이다. 이름은 비울 수 없고 단위는 빈 문자열일 수 있다. `range`는 결과지의 범위로 `null`이거나 `{ "min", "max" }`이고 한쪽은 `null`일 수 있다. `isShown`이 거짓이면 살펴보지 않는 항목이다.
+
+계량기 지침(`meterReadings`)은 `{ "id": "…", "kindId": "gas", "date": "2026-12-27", "value": 4821, "isStart": false }`이다. `kindId`는 계량기가 있는 납부 종류(`gas` 가스비, `electricity` 전기요금, `water` 수도요금)이고 목록에 있어야 한다. `value`는 0부터 9,999,999까지이고 소수점은 두 자리까지 받는다. `isStart`는 계량기를 바꾸고 처음 적은 것이다. 쓴 양은 저장하지 않고 계산한다.
 
 결과지(`labs`)는 `{ "id": "…", "date": "2026-12-05", "clinicId": "…", "values": { "hba1c": 6.4 } }`이다. `values`는 항목의 id와 숫자(0부터 100000까지)로 하나 이상이고, 항목은 `labTests`에 있어야 한다. `clinicId`는 `null`일 수 있고, 병원을 지워도 결과지는 남는다.
 
@@ -423,6 +425,16 @@
 - **환경 설정**: 화면 밝기, 글자체와 크기, 오늘 복용의 해 그림, 자주 쓰는 것, 접기와 펼치기, 말로 등록(음성 인식 방법), 읽어 주기, 앱 잠금
 - **앱 정보**: 휴대폰에 설치(설치하기 전에만), 사용 방법, 알아 두세요, 하루챙김 이야기, 버전
 
+**가스비와 지침**은 가스비의 12개월 화면에서 연다. 전기요금과 수도요금도 같은 화면을 쓴다(전기는 kWh). 자주 쓰는 것과 기능 찾기에서는 가스를 연다.
+
+- 지침은 계량기의 숫자와 본 날만 적는다. 쓴 양은 바로 앞의 지침과의 차이이고, 지침을 본 날이 있는 달과 해로 센다. 언제부터 언제까지 쓴 것인지 함께 쓴다.
+- **달마다**는 고른 해의 열두 달, **해마다**는 해끼리의 합계이다. **모두**, **가스비**, **지침** 가운데 골라 본다. 모두에서는 두 그래프를 위아래에 놓고, 막대를 누르면 함께 옮겨진다. 원과 m³를 한 그래프에 겹치지 않는다.
+- 가스비는 납부에서 가져온다. 납부기한이 있는 달로 세고, 이름을 숨긴 납부와 건너뛴 납부는 넣지 않는다. 고지서에는 보통 앞달에 쓴 양이 나와 같은 달끼리 어긋날 수 있다고 화면에 적는다.
+- 앞의 지침보다 작으면 저장하지 않고 **계량기를 바꿨어요**를 보여준다. 표시하면 그 숫자부터 새로 센다. 같은 날에 헌 계량기의 마지막 숫자와 새 계량기의 숫자를 함께 적을 수 있다. 바꾼 지침을 지우면 다음 지침이 새 계량기의 처음이 된다.
+- 뒤의 지침보다 큰 숫자, 같은 날의 두 번째 지침, 앞으로 올 날은 받지 않는다.
+- 지침을 적은 납부 종류는 지울 수 없다.
+- 요금을 계산하거나 예상하지 않고, 많고 적음을 판정하거나 아끼라고 권하지 않는다.
+
 **기능 찾기**는 전체 화면의 맨 위에 있는 칸이다.
 
 - 적는 동안 전체의 나머지를 감추고 찾은 기능과 사용 방법의 답(네 개까지)을 보여준다. 기능마다 있는 곳을 함께 쓰고, 누르면 바로 연다. 지우면 원래 모습으로 돌아온다.
@@ -726,7 +738,7 @@
 
 ## 백업과 복원
 
-- 백업 파일은 저장 데이터(`schemaVersion`, `clinics`, `medicines`, `allergies`, `payees`, `payKinds`, `pensions`, `deposits`, `items`, `doseTimes`, `doses`, `questions`, `measures`, `measureRanges`, `claims`, `labTests`, `labs`)를 그대로 담은 JSON이다. 이름은 `life-board-backup-YYYY-MM-DD-HHMM.json`이고 저장한 기기의 현지 날짜와 시각이다. 시각이 없는 예전 이름의 파일도 복원한다.
+- 백업 파일은 저장 데이터(`schemaVersion`, `clinics`, `medicines`, `allergies`, `payees`, `payKinds`, `pensions`, `deposits`, `items`, `doseTimes`, `doses`, `questions`, `measures`, `measureRanges`, `claims`, `labTests`, `labs`, `meterReadings`)를 그대로 담은 JSON이다. 이름은 `life-board-backup-YYYY-MM-DD-HHMM.json`이고 저장한 기기의 현지 날짜와 시각이다. 시각이 없는 예전 이름의 파일도 복원한다.
 - **백업 폴더**(선택 기능)를 정하면 그 폴더에 저장하고, 정하지 않으면 다운로드 폴더에 내려받는다. 폴더를 고를 수 없는 브라우저에는 이 줄을 보여주지 않는다.
   - 고르기 전에 앱이 고른 폴더의 파일만 볼 수 있다는 것, 빈 새 폴더(`LifeBoard-Backup`)를 권한다는 것, 클라우드 폴더는 인터넷으로 올라갈 수 있다는 것을 알린다.
   - 폴더를 이미 정했으면 지금 폴더를 먼저 보여주고, 다운로드 폴더로 되돌려도 지금 폴더와 그 안의 파일은 남는다고 버튼 위에 알린다. 잃는 것이 없으므로 확인을 더 묻지 않고, 바꾼 뒤 10초 동안 실행 취소를 보여준다.

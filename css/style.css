@@ -644,6 +644,10 @@ dialog .field textarea.short { min-height: 3rem; }
 .measures .hint { margin: 0; }
 .measure-latest { margin: 0; font-size: var(--size-number); font-weight: 700; line-height: 1.4; }
 .measure-place { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; padding-inline: 0; border: 0; border-radius: 0; background: none; font-weight: 400; }
+.meter-block + .meter-block { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.meter-write { margin-bottom: 0.75rem; }
+.meter-chart { margin-top: 0.25rem; }
+.meter-readings { margin-bottom: 1rem; }
 .measure-table { width: 100%; border-collapse: collapse; margin-bottom: 0.75rem; }
 .measure-table th { padding: 0.125rem 0; font-weight: 400; text-align: left; }
 .measure-table td, .measure-table thead th { padding: 0.125rem 0 0.125rem 0.75rem; text-align: right; }

@@ -54,6 +54,7 @@ export const yearData = () => sampleData((data) => {
   data.labTests = [['hba1c', '당화혈색소', '%'], ['ldl', 'LDL 콜레스테롤', 'mg/dL'], ['triglyceride', '중성지방', 'mg/dL'], ['creatinine', '크레아티닌', 'mg/dL'], ['ast', 'AST', 'U/L']]
     .map(([id, name, unit]) => ({ id, name, unit, range: null, isShown: true }));
   data.labs = [2, 4, 6, 8, 9, 10, 11].map((number) => ({ id: `lab-${number}`, date: `${month(number)}-05`, clinicId: 'a', values: { hba1c: 6 + number / 10, ldl: 90 + number, triglyceride: 140, creatinine: 0.9, ast: 20 + number } }));
+  data.meterReadings = Array.from({ length: 24 }, (_, index) => ({ id: `reading-${index}`, kindId: 'gas', date: `${index < 12 ? 2025 : 2026}-${String(1 + index % 12).padStart(2, '0')}-26`, value: 4000 + index * 40, isStart: false }));
   data.questions.push({ id: 'question', clinicId: 'a', text: '예시 질문', asked: false });
 });
 

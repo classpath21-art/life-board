@@ -2,11 +2,13 @@
 
 import { findEntry } from '../rules/catalog.js';
 import { todayLocal } from '../rules/dates.js';
+import { meterUnit } from '../rules/meters.js';
 import { kindTrend } from '../rules/paystats.js';
 import { h } from './dom.js';
 import { formatMoney, formatMonth } from './format.js';
 import { backTo, pageHead } from './heading.js';
 import { monthBelow } from './pay-compare.js';
+import { meterTitle } from './meters.js';
 import { createFolds, formatRange, yearChart } from './paystats.js';
 import { storageProblem } from './problem.js';
 import { goTo } from './row.js';
@@ -76,7 +78,7 @@ export function createPayTrend({ load, actions }, { period, kindId, from }) {
       return;
     }
     const { months } = kindTrend(result.data, kindId, period, today);
-    element.replaceChildren(back, header(kind.name), h('p', { class: 'pay-period' }, formatRange(months)), ...content(result.data, today));
+    element.replaceChildren(back, header(kind.name), h('p', { class: 'pay-period' }, formatRange(months)), ...content(result.data, today), ...(meterUnit(kindId) ? [goTo(meterTitle(kind), () => actions.meter(kindId))] : []));
   }
 
   return { element, refresh };
