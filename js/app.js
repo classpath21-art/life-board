@@ -523,6 +523,17 @@ const actions = {
     openAdd();
   },
   help: () => navigate('help'),
+  /** 사용 방법의 한 질문을 펼쳐서 연다. */
+  openHelp(question) {
+    navigate('help');
+    views.help.open(question);
+  },
+  openFlow: () => navigate('flow'),
+  /** 일정의 목록에서 찾는다. */
+  findItems(query) {
+    views.list.find(query);
+    navigate('list');
+  },
   guide: () => navigate('guide'),
   calories: () => navigate('calories'),
   board: () => navigate('board'),
@@ -578,10 +589,10 @@ const actions = {
   payCategory: (period, category) => navigate('payCategory', { period, category }),
   /** 실손보험 청구. 의료비나 자주 쓰는 것에서 열고, 연 화면으로 돌아간다. */
   claims: () => navigate('claims', current === views.settings ? 'settings' : null),
-  medicalYear: (year) => navigate('medicalYear', year),
+  medicalYear: (year) => navigate('medicalYear', { year, from: current === views.settings ? 'settings' : null }),
   /** 보는 해를 바꾸면 돌아올 때도 그 해가 나오게 한다. */
-  keepMedicalYear(year) {
-    shownState = { name: 'medicalYear', id: year };
+  keepMedicalYear(year, from) {
+    shownState = { name: 'medicalYear', id: { year, from } };
     history.replaceState(shownState, '');
   },
   async saveMedicalYear(year) {
@@ -684,7 +695,11 @@ const actions = {
     if (result.ok) afterChange('전체의 앱 정보에서 언제든 설치할 수 있습니다.');
     else reportFailure(result);
   },
-  measures: () => navigate('measures'),
+  /** kind를 주면 혈압, 혈당, 검사 수치 가운데 그것을 고른 채로 연다. */
+  measures(kind) {
+    if (typeof kind === 'string') views.measures.pick(kind);
+    navigate('measures');
+  },
   /** 혈압이나 혈당을 적는다. entry가 있으면 고치거나 지운다. */
   async openMeasure(kind, entry = null) {
     if (isDoubleTap()) return;
@@ -925,7 +940,7 @@ function fixExisting(existing, fields) {
 }
 
 // 등록 화면에서 나가면 돌아갈 화면의 이름. 여기에 없는 화면에서 열면 현황판으로 간다.
-const ADD_FROM = { board: '현황판', list: '일정', flow: '일정', payments: '지출', help: '사용 방법' };
+const ADD_FROM = { board: '현황판', list: '일정', flow: '일정', payments: '지출', help: '사용 방법', settings: '전체' };
 
 function openAdd() {
   if (shownName !== 'add') addFrom = ADD_FROM[shownName] ? shownName : 'board';
@@ -1183,7 +1198,7 @@ function show(name, id) {
   editing = name === 'edit' || name === 'doseTimes' || name === 'questions' || EDITORS[name] ? { element: view.element, start: formState(view.element) } : null;
   shownState = { name, id };
   for (const element of navButtons) {
-    const shown = { add: addFrom, edit: editFrom, doses: id ?? 'doses', hospital: id ?? 'hospital', questions: id?.from, claims: id ?? 'claims' }[name] ?? name;
+    const shown = { add: addFrom, edit: editFrom, doses: id ?? 'doses', hospital: id ?? 'hospital', questions: id?.from, claims: id ?? 'claims', medicalYear: id?.from ?? 'medicalYear' }[name] ?? name;
     const active = element.dataset.view === (PARENT_VIEW[shown] ?? shown);
     if (active) element.setAttribute('aria-current', 'page');
     else element.removeAttribute('aria-current');
@@ -1236,7 +1251,12 @@ for (const element of navButtons) {
   const { view } = element.dataset;
   element.prepend(icon(NAV_ICON[view] ?? view));
   // 지출과 연금은 메뉴에서 열 때마다 이번 달부터 보여준다.
-  element.addEventListener('click', () => (view === 'payments' || view === 'pensions' ? actions[view]() : navigate(view)));
+  // 전체는 메뉴에서 열 때마다 찾던 말을 비운다. 찾은 화면에서 돌아올 때는 남긴다.
+  element.addEventListener('click', () => {
+    if (view === 'settings') views.settings.reset();
+    if (view === 'payments' || view === 'pensions') actions[view]();
+    else navigate(view);
+  });
 }
 // 창이 열려 있으면 뒤로 가기는 창만 닫고, 쓰던 내용이 있으면 먼저 묻는다. 이미 옮겨 간 방문 기록은 보던 화면으로 다시 맞춘다.
 window.addEventListener('popstate', (event) => {

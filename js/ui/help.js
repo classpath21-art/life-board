@@ -133,6 +133,9 @@ const groups = (actions) => [
     ['자주 보는 묶음을 늘 펼쳐 둘 수 있나요?',
       '한 번 펼쳐 두면 됩니다. 앱을 닫았다 열어도 묶음마다 마지막에 펼치거나 접은 대로 나옵니다. 다 보고 접으면 다음에도 접혀 있습니다. 기억하지 않게 하거나 모두 처음 모습으로 되돌리려면 접기와 펼치기를 여세요. 오늘 먹을 약과 확인할 입금은 놓치지 않게 기억하지 않습니다.',
       '접기와 펼치기', actions.folds],
+    ['기능이 어디 있는지 모르겠어요',
+      '전체의 맨 위에 있는 기능 찾기에 평소 쓰는 말을 적으세요. 글씨, 실비, 비번처럼 적어도 찾습니다. 나온 것을 누르면 바로 열리고, 어디에 있는지도 함께 나옵니다.',
+      '전체 보기', actions.settings],
     ['자주 쓰는 기능을 위에 둘 수 있나요?',
       '전체의 환경 설정에 있는 자주 쓰는 것에서 네 개까지 고릅니다. 고른 차례대로 전체 화면의 위쪽에 큰 버튼으로 놓입니다. 처음 모습으로 되돌리기를 누르면 처음의 네 개로 돌아갑니다. 약이나 병원 같은 기록은 바뀌지 않습니다.',
       '자주 쓰는 것', actions.favorites],
@@ -180,14 +183,28 @@ const groups = (actions) => [
   ] },
 ];
 
+/** 기능 찾기에서 찾을 질문과 답의 글자. */
+export const helpQuestions = (actions) => groups(actions).flatMap(({ questions }) => questions.map(([question, answer]) => ({ question, text: [answer].flat().filter((part) => typeof part === 'string').join(' ') })));
+
 export function createHelp({ actions }) {
   const folds = createFoldState();
-  return {
-    element: page(['help', 'morning'], '사용 방법', actions,
+  const element = page(['help', 'morning'], '사용 방법', actions,
       h('div', { class: 'sheet' }, row('touch', 'visit', '버튼 모양의 뜻', '버튼과 색이 무엇을 뜻하는지 그림으로 봅니다', actions.guide)),
       h('div', {}, groups(actions).map(({ title, picture, tone, line, questions }, index) => foldGroup(folds, `help-${index}`, { picture, tone, title, line, count: `${questions.length}개` },
         h('div', { class: 'fold-box help' }, questions.map(([question, answer, label, onclick]) => foldDetails(question,
           [answer].flat().map((part) => h('p', {}, part)),
-          goTo(label, onclick)))))))),
+          goTo(label, onclick))))))));
+  return {
+    element,
+    /** 질문이 든 묶음과 답을 펼치고 그 자리로 간다. */
+    open(question) {
+      const details = [...element.querySelectorAll('details')].find((one) => one.querySelector('summary').textContent === question);
+      if (!details) return;
+      const toggle = details.closest('.fold').querySelector('.fold-button');
+      if (toggle.getAttribute('aria-expanded') === 'false') toggle.click();
+      details.open = true;
+      details.scrollIntoView({ block: 'start' });
+      details.querySelector('summary').focus({ preventScroll: true });
+    },
   };
 }
