@@ -4,7 +4,7 @@ import { parseBackup } from '../js/rules/backup.js';
 import { createItem, emptyData, validateData } from '../js/rules/items.js';
 import { payKindCatalog } from '../js/rules/payees.js';
 import {
-  addReading, hasHiddenPayment, meterMonths, meterUsage, meterYears, parseReading, readMeterValue, removeReading, restoreReadings, updateReading,
+  addReading, compareMeterMonths, compareMeterYears, hasHiddenPayment, meterMonths, meterUsage, meterYears, parseReading, readMeterValue, removeReading, restoreReadings, updateReading,
 } from '../js/rules/meters.js';
 
 const TODAY = '2026-12-27';
@@ -88,4 +88,27 @@ test('저장 형식 22를 읽고, 잘못된 지침은 거부한다', () => {
 test('지침을 적어 둔 납부 종류는 지우지 않는다', () => {
   assert.equal(payKindCatalog.remove(make([['a', '2026-10-27', 4705]]), 'gas').error.code, 'in-use');
   assert.equal(payKindCatalog.remove(emptyData(), 'gas').ok, true);
+});
+
+test('달마다 고른 해와 전년의 같은 달을 견준다. 한쪽을 모르면 증감이 없다', () => {
+  const items = [payment('1', '2025-12-10', 50000), payment('2', '2026-12-10', 42000), payment('3', '2025-11-10', 30000), payment('4', '2026-11-10', null), payment('5', '2026-10-10', 9000)];
+  const data = withPayments(make([['a', '2025-11-27', 100], ['b', '2025-12-27', 177.5], ['c', '2026-11-27', 500], ['d', '2026-12-27', 569]]), items);
+  const rows = compareMeterMonths(data, 'gas', '2026', TODAY);
+  assert.deepEqual(rows[11], { key: '2026-12', money: { now: 42000, before: 50000, change: -8000 }, used: { now: 69, before: 77.5, change: -8.5 } });
+  // 금액을 적지 않은 달과 전년에 없는 달은 견주지 않는다.
+  assert.deepEqual([rows[10].money, rows[9].money], [{ now: null, before: 30000, change: null }, { now: 9000, before: null, change: null }]);
+  assert.equal(compareMeterMonths(data, 'gas', '2025', TODAY)[11].money.change, null);
+});
+
+test('해마다는 두 해 모두 기록이 있는 달끼리만 견준다', () => {
+  const months = (year, list) => list.map(([month, amount]) => payment(`${year}-${month}`, `${year}-${String(month).padStart(2, '0')}-10`, amount));
+  const all = (amount) => Array.from({ length: 12 }, (_, index) => [index + 1, amount]);
+  const compare = (items, today = TODAY) => compareMeterYears(withPayments(emptyData(), items), 'gas', today).map(({ key, money }) => [key, money]);
+  assert.deepEqual(compare([...months(2025, all(100)), ...months(2026, all(90))]), [
+    ['2025', { now: 1200, before: null, change: null, months: null }], ['2026', { now: 1080, before: 1200, change: -120, months: null }]]);
+  // 석 달만 지난 해를 열두 달과 견주지 않는다.
+  assert.deepEqual(compare([...months(2026, all(100)), ...months(2027, [[1, 110], [2, 120], [3, 90]])], '2027-03-20')[1], ['2027', { now: 320, before: 300, change: 20, months: [1, 2, 3] }]);
+  // 전년을 중간부터 적었어도 같은 달끼리이다. 겹치는 달이 없으면 견주지 않는다.
+  assert.deepEqual(compare([...months(2025, [[11, 50], [12, 70]]), ...months(2026, all(60))])[1][1], { now: 120, before: 120, change: 0, months: [11, 12] });
+  assert.deepEqual(compare([...months(2025, [[1, 50]]), ...months(2026, [[2, 60]])])[1][1], { now: 60, before: null, change: null, months: null });
 });

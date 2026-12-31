@@ -645,6 +645,32 @@ dialog .field textarea.short { min-height: 3rem; }
 .measure-latest { margin: 0; font-size: var(--size-number); font-weight: 700; line-height: 1.4; }
 .measure-place { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; padding-inline: 0; border: 0; border-radius: 0; background: none; font-weight: 400; }
 .meter-block + .meter-block { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.meter .sheet-body { container-type: inline-size; }
+.compare-table { font-size: var(--size-note); }
+.compare-table :is(th, td) { white-space: nowrap; }
+.compare-table td, .compare-table thead th { padding: 0.25rem 0 0.25rem 0.375rem; }
+.compare-table tbody th { padding-block: 0.25rem; }
+.compare-table tbody .is-before { color: var(--muted); font-weight: 400; }
+.compare-table .compare-head th { padding-block: 0.375rem 0.125rem; }
+.compare-table tbody + tbody .compare-head th { padding-top: 0.875rem; }
+.compare-table .series-name { gap: 0.375rem; }
+.compare-table .series-name::before { width: 0.625rem; height: 0.625rem; }
+.compare-note { color: var(--muted); }
+.compare-head .compare-note { margin-left: 0.5rem; }
+/* 숫자가 길면 이름을 숫자의 위로 올린다. */
+.compare-table.is-wide :is(thead, tbody) { display: block; }
+.compare-table.is-wide tr { display: grid; grid-template-columns: repeat(3, 1fr); }
+.compare-table.is-wide thead td { display: none; }
+.compare-table.is-wide tbody th { grid-column: 1 / -1; }
+/* 글자가 커서 네 칸이 들어가지 않으면 증감을 이름의 옆으로 올리고 두 해의 값을 그 아래에 놓는다. */
+@container (max-width: 17.25rem) {
+  .compare-table :is(thead, tbody) { display: block; }
+  .compare-table tr, .compare-table.is-wide tr { display: grid; grid-template-columns: 1fr 1fr; }
+  .compare-table thead :is(td, th:last-child) { display: none; }
+  .compare-table td:last-child { grid-area: 1 / 2; }
+  .compare-table tbody th, .compare-table.is-wide tbody th { grid-area: 1 / 1; }
+  .compare-table .compare-head th, .compare-table.is-wide .compare-head th { grid-column: 1 / -1; }
+}
 .meter-write { margin-bottom: 0.75rem; }
 .meter-chart { margin-top: 0.25rem; }
 .meter-readings { margin-bottom: 1rem; }

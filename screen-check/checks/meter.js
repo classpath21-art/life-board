@@ -1,6 +1,6 @@
 // 가스비와 지침: 처음 적기, 쓴 양과 그래프, 달마다와 해마다, 모두·가스비·지침, 계량기를 바꿨을 때, 고치기·삭제와 되돌리기, 전기, 가장 큰 글자.
 import assert from 'node:assert/strict';
-import { sampleData } from '../data.js';
+import { sampleData, yearData } from '../data.js';
 
 export default async function check(open) {
   const app = await open({ data: sampleData() });
@@ -30,7 +30,10 @@ export default async function check(open) {
   await button('가스비와 지침').click();
   assert.equal(await app.title(), '가스비와 지침');
   await app.has('11월 가스비 29,500원');
-  await app.has('11월에 쓴 양 기록 없음');
+  // 지침이 없는 해에는 빈 그래프와 빈 칸을 두지 않는다.
+  await app.has('2026년에 적은 지침이 없습니다');
+  assert.equal(await main.locator('.meter-chart').count(), 1);
+  assert.deepEqual(await main.locator('.measure-table').first().locator('thead th').allInnerTexts(), ['가스비']);
   await app.has('이름을 숨긴 납부는 금액에 넣지 않았습니다');
   await app.look('1-empty');
 
@@ -43,6 +46,7 @@ export default async function check(open) {
   await closed();
   await write('4,705', '2026-10-27');
   await app.has('처음 적은 지침 4,705');
+  assert.deepEqual(await main.locator('.measure-table').first().locator('thead th').allInnerTexts(), ['가스비', '쓴 양', '지침']);
   await write('4752', '2026-11-27');
   await button('지침 적기').click();
   await page.locator('#reading-value').fill('4821');
@@ -112,4 +116,33 @@ export default async function check(open) {
   await page.locator('.find-results .row').first().click();
   assert.equal(await app.title(), '가스비와 지침');
   await app.look('7-largest');
+  await button('전년과 비교').click();
+  await app.look('8-largest-compare');
+
+  // 전년과 비교. 지난해의 가스비는 2월부터 있다.
+  const data = yearData();
+  const base = data.items.find(({ id }) => id === 'gas-11');
+  for (let month = 2; month <= 12; month += 1) {
+    const dueDate = `2025-${String(month).padStart(2, '0')}-10`;
+    data.items.push({ ...base, id: `gas-2025-${month}`, dueDate, completedAt: dueDate, amount: month === 11 ? 243500 : 220000 - month * 10000 });
+  }
+  data.meterReadings.find(({ id }) => id === 'reading-23').value += 8;
+  const compared = await open({ data });
+  const rows = compared.main.locator('.compare-table').first();
+  await compared.menu('전체');
+  await compared.page.locator('#find').fill('계량기');
+  await compared.page.locator('.find-results .row').first().click();
+  await compared.button('전년과 비교').click();
+  await compared.has('12월 가스비 100,000 100,000 같음 쓴 양 48 40 ▲ 8');
+  assert.equal(await rows.locator('tbody').count(), 5);
+  await compared.look('9-compare');
+  await compared.button('해마다').click();
+  await compared.has('2026년 2~12월끼리 가스비 1,642,500 1,783,500 ▼ 141,000');
+  await compared.look('10-compare-years');
+  await compared.button(/^지침$/).click();
+  await compared.has('2026년 2~12월끼리 448 440 ▲ 8');
+  await compared.button('달마다').click();
+  await compared.look('11-compare-used');
+  await compared.button('이전 해').click();
+  await compared.has('전년에 견줄 기록이 없습니다');
 }
