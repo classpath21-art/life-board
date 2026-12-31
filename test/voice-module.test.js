@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
+import { readForm } from '../js/voice/form.js';
 import { fillKind, readSentence } from '../js/voice/sentence.js';
 
 const root = new URL('../js/voice/', import.meta.url);
@@ -9,7 +10,7 @@ const files = readdirSync(root).filter((file) => file.endsWith('.js'));
 const today = '2027-01-01'; // 금요일
 
 test('모듈은 하루챙김의 파일을 가져다 쓰지 않는다', () => {
-  assert.deepEqual(files, ['field.js', 'listen.js', 'sentence.js', 'values.js', 'words.js']);
+  assert.deepEqual(files, ['field.js', 'fill.js', 'form.js', 'listen.js', 'sentence.js', 'values.js', 'words.js']);
   for (const file of files) {
     const code = readFileSync(new URL(file, root), 'utf8');
     const imports = [...code.matchAll(/from '([^']+)'/g)].map(([, path]) => path);
@@ -45,4 +46,12 @@ test('종류가 하나뿐인 앱은 늘 그 종류로 보고, 넣지 않을 말�
   // 같은 낱말이 든 것이 여럿이면 고르지 않는다.
   const twins = { ...lend, fields: [{ ...books, options: [{ id: '1', name: '가짜 시집 상' }, { id: '2', name: '가짜 시집 하' }] }] };
   assert.deepEqual(said('시집 빌려', { kinds: [twins] }), ['lend', { values: {}, missing: { book: 'many' } }]);
+});
+
+test('이름을 붙인 숫자와 차례로 말한 숫자를 창의 칸에 나눈다', () => {
+  const box = { numbers: [{ labels: ['크기'], names: ['width', 'height'], isDefault: true }, { labels: ['무게'], names: ['weight'], isDecimal: true }, { labels: ['값'], names: ['price'], isMoney: true }], memo: 'note' };
+  assert.deepEqual(readForm('30에 20 무게는 1.5킬로 값은 만 이천 원 메모는 깨지기 쉬움', box, today), { values: { note: '깨지기 쉬움', width: '30', height: '20', weight: '1.5', price: '12000' }, unclear: [], timeGuessed: false });
+  assert.deepEqual(readForm('무게 이 점 오', box, today).values, { weight: '2.5' });
+  assert.deepEqual(readForm('무게는 1.5근', box, today), { values: {}, unclear: ['무게'], timeGuessed: false });
+  assert.deepEqual(readForm('30 무게는 무거워', box, today), { values: {}, unclear: ['크기', '무게'], timeGuessed: false });
 });

@@ -12,6 +12,7 @@ import { DUE_LABEL, MEDICINE_COST_HINT, formatDate, formatRelative, groupDigits 
 import { TIMING_LABEL } from './measures.js';
 import { createMoreFields } from './more-fields.js';
 import { createPeriod, medicinePreview } from './period.js';
+import { voiceFill } from './voice-fill.js';
 
 const hint = (text) => h('p', { class: 'hint' }, text);
 
@@ -96,6 +97,7 @@ export function askVisitDone({ item, name }, onSave) {
   },
   h('p', {}, `${DUE_LABEL.visit}: ${formatDate(item.dueDate, today)} · ${formatRelative(item.dueDate, today)}`),
   item.dueDate > today ? h('p', { class: 'warning' }, '아직 방문일이 되지 않았습니다.') : null,
+  voiceFill('visit', { ...costs, ...measures, advice, timing }, { next: '방문 완료로 기록', more: { names: ['high', 'low', 'sugar', 'timing', 'advice'], open: more.open } }),
   Object.values(costs).map((field) => field.element),
   item.repeat ? (nextDate && hint(`다음 방문: ${formatDate(nextDate, today)}`)) : [hasNext.element, nextArea],
   wantsMedicine.element, more.element);

@@ -57,7 +57,7 @@
 
 ### 말로 넣는 것
 
-- 말하기는 누른 칸 하나에만 붙인다. 칸마다 늘 보이는 마이크를 두지 않는다. 칸이 좁으면 옆이 아니라 아래에 둔다.
+- 말하기는 누른 칸 하나에만 붙인다. 칸마다 늘 보이는 마이크를 두지 않는다. 칸이 좁으면 옆이 아니라 아래에 둔다. 한마디로 여러 칸을 채우는 **말로 채우기**는 창의 맨 위에 하나만 둔다.
 - 듣는 동안에는 옅은 바탕과 **멈추기**로 바꾸고, 들은 말을 칸 아래에 흐리게 쓴다. 저장은 늘 직접 누른다.
 
 ### 찾는 것
@@ -170,6 +170,7 @@
 | 한 줄에서 고르기 | `choices` 묶음 안의 `aria-pressed` 버튼 |
 | 찾기 칸 | `find-box` 묶음 안의 `icon('search')`와 `type: 'search'` 입력칸 |
 | 누른 칸 옆의 말하기 | `js/ui/voice-field.js`의 `useVoiceFields`. `createField`로 만든 칸에 저절로 붙으므로 화면마다 따로 넣지 않는다 |
+| 한마디로 여러 칸 채우기 | `js/ui/voice-fill.js`의 `voiceFill`. 자주 적고 칸이 둘이 넘는 창에만 두고, 칸 목록은 `js/rules/speech-plan.js`의 `speechForms`에 적는다 |
 | 볼 일정 고르기 | `js/ui/life.js`의 `scopeChoices` |
 | 두 해를 견주는 표 | `compare-table` |
 | 펼치고 접기 | `js/ui/fold.js`의 `fold`, 화면에 바로 놓는 묶음은 `foldGroup`, 마지막 모습을 기억하는 화면은 `foldMemory.state(화면 이름)`, 긴 글은 `foldDetails`, 입력 화면의 버튼은 `foldToggle` |

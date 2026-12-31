@@ -1,18 +1,19 @@
 // 누른 칸 옆의 말하기. 들은 글자를 칸에 맞는 값으로 바꾸어 넣기만 하고 저장하지 않는다. 말하기를 눌렀을 때만 듣는다.
-// 버튼을 만드는 방법과 날짜를 보여 줄 모양은 앱에서 받는다. 칸은 class가 field인 묶음 바로 안에 있어야 한다.
+// 버튼을 만드는 방법과 날짜를 보여 줄 모양은 앱에서 받는다. 칸은 class가 field나 find-box(찾기 칸)인 묶음 바로 안에 있어야 한다.
 
 import { canListen, cancelListening, listen } from './listen.js';
 import { readField } from './values.js';
 
-const TYPES = ['text', 'tel', 'date', 'time'];
+const TYPES = ['text', 'tel', 'date', 'time', 'search'];
 const NARROW = 220; // 이보다 좁은 칸은 말하기를 옆이 아니라 아래에 둔다.
 
-const MISSING = { number: '숫자를', decimal: '숫자를', phone: '전화번호를', date: '날짜를', time: '시간을', text: '들린 말을' };
+const MISSING = { number: '숫자를', decimal: '숫자를', phone: '전화번호를', date: '날짜를', time: '시간을', search: '찾을 말을', text: '들린 말을' };
 
 /** 칸의 모양으로 무엇을 적는 칸인지 정한다. 새 화면의 칸도 저절로 된다. */
 function kindOf(control) {
   if (['date', 'time'].includes(control.type)) return control.type;
   if (control.type === 'tel') return 'phone';
+  if (control.type === 'search') return 'search';
   return { numeric: 'number', decimal: 'decimal' }[control.inputMode] ?? 'text';
 }
 
@@ -22,9 +23,9 @@ function kindOf(control) {
  * parts는 앱의 { h, button, icon }, formatDate와 formatTime은 값을 보여 줄 글자를 돌려준다.
  */
 export function startVoiceFields({ isOn, isSkipped, isPast, today, parts: { h, button, icon }, formatDate, formatTime }) {
-  const labelOf = (field) => document.querySelector(`label[for="${field.id}"]`)?.textContent ?? '이 칸';
+  const labelOf = (field) => document.querySelector(`label[for="${field.id}"]`)?.textContent ?? field.getAttribute('aria-label') ?? '이 칸';
   const canSpeakInto = (field) => (field.matches('textarea') || (field.matches('input') && TYPES.includes(field.type)))
-    && field.parentElement.matches('.field') && !field.readOnly && !field.disabled && !isSkipped(field);
+    && field.parentElement.matches('.field, .find-box') && !field.readOnly && !field.disabled && !isSkipped(field);
 
   /** 들은 글자를 칸에 넣을 값으로 바꾼다. { value, note }이고 찾지 못하면 { problem }이다. */
   function valueFor(field, heard) {
@@ -98,7 +99,7 @@ export function startVoiceFields({ isOn, isSkipped, isPast, today, parts: { h, b
     target.value = value;
     target.dispatchEvent(new Event('input', { bubbles: true }));
     target.dispatchEvent(new Event('change', { bubbles: true }));
-    const isReplaced = before !== '' && !target.matches('textarea') && !['date', 'time'].includes(target.type) && before !== target.value;
+    const isReplaced = before !== '' && !target.matches('textarea') && !['date', 'time', 'search'].includes(target.type) && before !== target.value;
     tell([`들은 말: ${heard}`, note && `→ ${note}`, isReplaced && `(전의 값 ${before})`].filter(Boolean).join(' '));
   }
 
@@ -122,7 +123,9 @@ export function startVoiceFields({ isOn, isSkipped, isPast, today, parts: { h, b
     next.parentElement.classList.add('has-voice');
     next.parentElement.classList.toggle('is-narrow', isNarrow);
     speak.setAttribute('aria-label', `${labelOf(next)} 말하기`);
-    next.after(speak, status);
+    next.after(speak);
+    // 찾기 칸은 돋보기를 칸의 가운데에 두므로 글을 묶음 밖에 둔다.
+    (next.type === 'search' ? next.parentElement : speak).after(status);
   }
 
   // 누르는 동안 버튼을 옮기면 누르던 것이 다른 자리로 가므로, 손을 뗀 뒤에 옮긴다.
