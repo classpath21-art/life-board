@@ -1,4 +1,4 @@
-// 말로 등록: 키보드 마이크로 적은 글자, 구글 음성 인식의 동의와 듣기. 음성 인식은 흉내 낸 것으로 바꾼다.
+// 말로 등록: 키보드 마이크로 적은 글자, 생활 일정, 구글 음성 인식의 동의와 듣기, 누른 칸 옆의 말하기. 음성 인식은 흉내 낸 것으로 바꾼다.
 import assert from 'node:assert/strict';
 import { sampleData } from '../data.js';
 
@@ -21,7 +21,7 @@ function fakeRecognition() {
 }
 
 export default async function check(open) {
-  const app = await open({ data: sampleData(), init: fakeRecognition });
+  const app = await open({ data: sampleData((data) => data.lifeKinds.push({ id: 'book', name: '책 반납', group: 'other' })), init: fakeRecognition });
   const { page, dialog, button } = app;
   const toggle = page.locator('.voice > .voice-open');
   const words = page.locator('#voice-text');
@@ -35,6 +35,18 @@ export default async function check(open) {
   assert.equal(await page.locator('#clinicId option:checked').innerText(), '둘째 예시 의원');
   assert.deepEqual([await page.locator('#dueDate').inputValue(), await page.locator('#time').inputValue()], ['2026-12-29', '14:30']);
   assert.equal(await listens(), 0);
+
+  // 병원도 납부도 아닌 말은 생활로 넣고, 직접 만든 종류를 찾는다.
+  await app.menu('현황판');
+  await app.add();
+  await toggle.click();
+  await words.fill('책 반납 이번 주 일요일 예시도서관');
+  await app.look('1-life');
+  await button('칸에 넣기').click();
+  assert.deepEqual([await page.locator('#lifeKindId option:checked').innerText(), await page.locator('#title').inputValue(), await page.locator('#dueDate').inputValue()], ['책 반납', '예시도서관', '2026-12-27']);
+  // 구글 음성 인식을 고르지 않았으면 칸 옆의 말하기가 없다.
+  await page.locator('#title').click();
+  assert.equal(await page.locator('.field-voice').count(), 0);
 
   // 동의하기 전에는 듣지 않는다.
   await app.openAll();
@@ -60,4 +72,50 @@ export default async function check(open) {
   await page.locator('.voice-direct .voice-toggle').click();
   await app.menu('현황판');
   assert.ok(await page.evaluate(() => window.heard.at(-1).isAborted));
+
+  // 누른 칸 옆의 말하기: 그 칸에 맞는 값으로 넣고, 알아듣지 못하면 적어 둔 값을 남긴다.
+  const speak = page.locator('.field-voice');
+  const heard = page.locator('.field-heard');
+  const say = async (text) => {
+    await speak.click();
+    await page.evaluate((said) => window.heard.at(-1).say(said), text);
+  };
+  await page.locator('main').getByRole('button', { name: '예시 의원 다녀왔어요?', exact: true }).click();
+  const before = await listens();
+  await page.locator('#visit-treatment-cost').click();
+  assert.equal(await listens(), before, '칸을 눌러도 말하기를 누르기 전에는 듣지 않는다');
+  await say('만 이천 원');
+  assert.equal(await page.locator('#visit-treatment-cost').inputValue(), '12,000');
+  await app.look('4-field');
+  await say('안녕');
+  await app.has('숫자를 찾지 못했습니다', heard);
+  assert.equal(await page.locator('#visit-treatment-cost').inputValue(), '12,000');
+  await page.locator('#visit-medicine-cost').click();
+  assert.equal(await speak.count(), 1);
+  // 직접 적기 시작하면 그만 듣고, 듣던 말은 넣지 않는다.
+  await speak.click();
+  await page.locator('#visit-medicine-cost').pressSequentially('8000');
+  assert.ok(await page.evaluate(() => window.heard.at(-1).isAborted));
+  assert.equal(await page.locator('#visit-medicine-cost').inputValue(), '8,000');
+  await dialog.getByRole('button', { name: '닫기' }).click();
+
+  // 좁은 칸은 아래에 둔다. 지난 일의 날짜는 지난날로 본다.
+  await app.openAll();
+  await button(/^혈압·혈당·검사/).first().click();
+  await button('혈압 적기').click();
+  await page.locator('#measure-high').click();
+  await say('백이십팔');
+  assert.equal(await page.locator('#measure-high').inputValue(), '128');
+  await app.look('5-narrow');
+  await page.locator('#measure-date').focus();
+  await say('25일');
+  assert.equal(await page.locator('#measure-date').inputValue(), '2026-12-25');
+  await dialog.getByRole('button', { name: '닫기' }).click();
+
+  // 약 이름과 비밀번호처럼 잘못 들으면 안 되는 칸에는 두지 않는다.
+  await app.openAll();
+  await button(/^약 관리/).first().click();
+  await button('새 약 추가').click();
+  await page.locator('#medicine-name').click();
+  assert.equal(await speak.count(), 0);
 }

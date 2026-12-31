@@ -71,6 +71,7 @@ import { createPayments } from './ui/payments.js';
 import { createPensionForm } from './ui/pension-form.js';
 import { createPensionList, createPensions } from './ui/pensions.js';
 import { cancelListening } from './ui/listen.js';
+import { startVoiceFields } from './ui/voice-field.js';
 import { canHash } from './ui/secret.js';
 import { askNote, createNotesPage } from './ui/notes.js';
 import { createQuestionsPage } from './ui/questions.js';
@@ -1397,6 +1398,8 @@ const lock = createLock({
   },
   onOpen: () => { if (!document.querySelector('dialog')) focusHeading(); },
 });
+
+startVoiceFields({ loadDirectVoice: store.loadDirectVoice });
 
 // 앱으로 돌아오거나 자정이 지나거나 약 먹을 때가 되면 날짜와 때를 다시 계산한다. 입력 화면은 다시 그리지 않는다.
 document.addEventListener('visibilitychange', () => {

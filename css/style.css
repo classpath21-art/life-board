@@ -414,6 +414,13 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 }
 .field [aria-invalid] { border: 2px solid var(--danger); }
 .field-error { color: var(--danger); font-weight: 600; }
+/* 누른 칸 옆의 말하기. 좁은 칸에서는 아래에 둔다. */
+.field.has-voice:not(.is-narrow) { grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.5rem; }
+.field.has-voice:not(.is-narrow) > :not(input, textarea, .field-voice) { grid-column: 1 / -1; }
+.field .field-voice { display: flex; align-items: center; justify-content: center; gap: 0.375rem; margin: 0; padding-inline: 0.75rem; border-color: var(--accent); color: var(--accent); white-space: nowrap; }
+.field .field-voice.is-on { background: var(--soft); }
+.field-heard { overflow-wrap: anywhere; }
+.field-heard.is-problem { color: var(--today); }
 
 .period { margin-bottom: 1rem; }
 .period .choices, .period .field { margin-bottom: 0.5rem; }

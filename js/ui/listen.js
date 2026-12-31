@@ -25,7 +25,7 @@ export function cancelListening() {
 /**
  * 한 문장을 듣는다. 말이 끝나면 저절로 멈춘다. 얼마나 기다릴지는 브라우저가 정하므로, 말이 없으면 저절로 한 번 더 듣는다.
  * onListening()은 마이크 허락을 받고 실제로 듣기 시작할 때마다, onRetry()는 한 번 더 듣기 전에, onText(글자)는 듣는 동안 여러 번 부른다.
- * onEnd(problem)는 끝나면 한 번 부른다. 잘 끝났거나 그만두었으면 problem이 null이다.
+ * onEnd(problem, isCancelled)는 끝나면 한 번 부른다. 잘 끝났거나 그만두었으면 problem이 null이고, 그만두었으면 isCancelled가 true이다.
  * 돌려주는 함수를 부르면 그때까지 들은 말로 마친다.
  */
 export function listen({ onListening, onRetry, onText, onEnd }) {
@@ -38,16 +38,16 @@ export function listen({ onListening, onRetry, onText, onEnd }) {
   let isDone = false;
   const current = {
     cancel() {
-      finish(null);
+      finish(null, true);
       recognition.abort();
     },
   };
 
-  function finish(problem) {
+  function finish(problem, isCancelled = false) {
     if (isDone) return;
     isDone = true;
     if (session === current) session = null;
-    onEnd(problem);
+    onEnd(problem, isCancelled);
   }
 
   function begin() {
