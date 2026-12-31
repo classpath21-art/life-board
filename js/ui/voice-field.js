@@ -2,7 +2,7 @@
 // 듣는 일은 listen.js가 하고, 말하기를 눌렀을 때만 듣는다.
 
 import { todayLocal } from '../rules/dates.js';
-import { readDateField, readNumberField, readPhoneField, readTimeField } from '../rules/speech.js';
+import { readField } from '../rules/spoken-values.js';
 import { button, h } from './dom.js';
 import { formatFullDate, formatTime } from './format.js';
 import { icon } from './icon.js';
@@ -19,29 +19,26 @@ const NARROW = 220; // 이보다 좁은 칸은 말하기를 옆이 아니라 아
 const canSpeakInto = (control) => (control.matches('textarea') || (control.matches('input') && TYPES.includes(control.type)))
   && control.parentElement.matches('.field') && !control.closest('.past-row, .past-fill') && !NOT_HERE.has(control.id) && !control.matches('.password') && !control.readOnly && !control.disabled;
 
+const labelOf = (control) => document.querySelector(`label[for="${control.id}"]`)?.textContent ?? '이 칸';
+const MISSING = { number: '숫자를', decimal: '숫자를', phone: '전화번호를', date: '날짜를', time: '시간을', text: '들린 말을' };
+
+/** 칸의 모양으로 무엇을 적는 칸인지 정한다. 새 화면의 칸도 저절로 된다. */
+function kindOf(control) {
+  if (['date', 'time'].includes(control.type)) return control.type;
+  if (control.type === 'tel') return 'phone';
+  return { numeric: 'number', decimal: 'decimal' }[control.inputMode] ?? 'text';
+}
+
 /** 들은 글자를 칸에 넣을 값으로 바꾼다. { value, note }이고 찾지 못하면 { problem }이다. */
 function valueFor(control, heard) {
-  const label = document.querySelector(`label[for="${control.id}"]`)?.textContent ?? '';
-  const none = (what) => ({ problem: `${what} 찾지 못했습니다. 다시 말하거나 직접 적어 주세요.` });
-  if (control.type === 'date') {
-    const value = readDateField(heard, todayLocal(), PAST.has(control.id));
-    return value ? { value, note: formatFullDate(value) } : none('날짜를');
-  }
-  if (control.type === 'time') {
-    const { time, guessed } = readTimeField(heard);
-    return time ? { value: time, note: `${formatTime(time)}${guessed ? ' (오전인지 말하지 않아 오후로 넣었습니다)' : ''}` } : none('시간을');
-  }
-  if (control.type === 'tel') {
-    const value = readPhoneField(heard);
-    return value ? { value } : none('전화번호를');
-  }
-  if (['numeric', 'decimal'].includes(control.inputMode)) {
-    const value = readNumberField(heard, { isDecimal: control.inputMode === 'decimal', isDays: /일수|며칠/.test(label) });
-    return value ? { value } : none('숫자를');
-  }
+  const kind = kindOf(control);
+  const found = readField(kind, heard, { today: todayLocal(), isPast: PAST.has(control.id), isDays: /일수|며칠/.test(labelOf(control)) });
+  if (!found) return { problem: `${MISSING[kind]} 찾지 못했습니다. 다시 말하거나 직접 적어 주세요.` };
+  const { value, guessed } = found;
+  if (kind === 'date') return { value, note: formatFullDate(value) };
+  if (kind === 'time') return { value, note: `${formatTime(value)}${guessed ? ' (오전인지 말하지 않아 오후로 넣었습니다)' : ''}` };
   // 길게 적는 칸은 이어 쓴다.
-  const before = control.matches('textarea') ? control.value.trimEnd() : '';
-  return { value: [before, heard].filter(Boolean).join(' ') };
+  return { value: control.matches('textarea') ? [control.value.trimEnd(), value].filter(Boolean).join(' ') : value };
 }
 
 /** 화면과 창의 모든 입력칸에 쓴다. 한 번만 부른다. loadDirectVoice()는 구글 음성 인식을 고르고 동의했는지이다. */
@@ -128,7 +125,7 @@ export function startVoiceFields({ loadDirectVoice }) {
     const isNarrow = next.getBoundingClientRect().width < NARROW;
     next.parentElement.classList.add('has-voice');
     next.parentElement.classList.toggle('is-narrow', isNarrow);
-    speak.setAttribute('aria-label', `${document.querySelector(`label[for="${next.id}"]`)?.textContent ?? '이 칸'} 말하기`);
+    speak.setAttribute('aria-label', `${labelOf(next)} 말하기`);
     next.after(speak, status);
   }
 

@@ -169,7 +169,7 @@
 | 앞 화면으로 나가기 | `js/ui/heading.js`의 `backTo` |
 | 한 줄에서 고르기 | `choices` 묶음 안의 `aria-pressed` 버튼 |
 | 찾기 칸 | `find-box` 묶음 안의 `icon('search')`와 `type: 'search'` 입력칸 |
-| 누른 칸 옆의 말하기 | `js/ui/voice-field.js`의 `startVoiceFields`. 화면마다 따로 넣지 않는다 |
+| 누른 칸 옆의 말하기 | `js/ui/voice-field.js`의 `startVoiceFields`. `createField`로 만든 칸에 저절로 붙으므로 화면마다 따로 넣지 않는다 |
 | 볼 일정 고르기 | `js/ui/life.js`의 `scopeChoices` |
 | 두 해를 견주는 표 | `compare-table` |
 | 펼치고 접기 | `js/ui/fold.js`의 `fold`, 화면에 바로 놓는 묶음은 `foldGroup`, 마지막 모습을 기억하는 화면은 `foldMemory.state(화면 이름)`, 긴 글은 `foldDetails`, 입력 화면의 버튼은 `foldToggle` |

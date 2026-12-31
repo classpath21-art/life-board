@@ -43,6 +43,8 @@ const FILES = [
   './js/rules/payments.js', './js/rules/pensions.js',
   './js/rules/paystats.js', './js/rules/rays.js', './js/rules/reading.js',
   './js/rules/speech.js',
+  './js/rules/spoken-values.js',
+  './js/rules/spoken-words.js',
   './js/rules/theme.js',
   './js/rules/words.js',
   './js/storage/store.js',
