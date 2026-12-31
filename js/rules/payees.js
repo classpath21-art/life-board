@@ -11,9 +11,18 @@ const catalog = createCatalog({
   list: 'payees', ref: 'payeeId', label: '납부 대상', describeUsage: (items) => `납부 ${items.length}건`,
 });
 
-export const payKindCatalog = createCatalog({
+const kindCatalog = createCatalog({
   list: 'payKinds', ref: 'kindId', label: '납부 종류', users: 'payees', describeUsage: (payees) => `납부 대상 ${payees.length}개`,
 });
+export const payKindCatalog = {
+  ...kindCatalog,
+  /** 계량기 지침을 적어 둔 종류도 지우지 않는다. */
+  remove(data, id) {
+    const count = data.meterReadings.filter(({ kindId }) => kindId === id).length;
+    if (count > 0) return { ok: false, error: { code: 'in-use', message: `이 납부 종류에 적은 계량기 지침 ${count}건이 있어 삭제할 수 없습니다.` } };
+    return kindCatalog.remove(data, id);
+  },
+};
 
 /** 이 대상의 다음 납부. 반복하는 미완료 납부를 먼저 보고, 그중 납부기한이 가장 이른 것이다. 없으면 null. */
 export function nextPayment(items, payeeId) {

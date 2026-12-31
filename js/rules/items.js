@@ -3,9 +3,9 @@
 import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 22;
+export const SCHEMA_VERSION = 23;
 
-const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses', 'questions', 'measures', 'measureRanges', 'claims', 'labTests', 'labs'];
+const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses', 'questions', 'measures', 'measureRanges', 'claims', 'labTests', 'labs', 'meterReadings'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
 const TYPE_KEYS = {
   payment: ['payeeId', 'amount', 'repeat', 'skipped'],
@@ -62,6 +62,10 @@ const PAY_KINDS = [
   ['loan', 'finance', '대출'], ['credit-card', 'finance', '카드'],
   ['subscription', 'other', '구독'], ['fee', 'other', '회비'], ['education', 'other', '교육'],
 ];
+/** 계량기가 있는 납부 종류의 id와 쓴 양의 단위. */
+export const METER_KINDS = { gas: 'm³', electricity: 'kWh', water: 'm³' };
+export const MAX_READING = 9999999;
+
 const defaultPayKinds = () => PAY_KINDS.map(([id, category, name]) => ({ id, category, name }));
 
 // 사진은 JPEG를 base64 글자로 바꾼 것이다. 브라우저가 저장할 수 있는 양(약 500만 자)을 저장본과 직전 저장본이
@@ -83,7 +87,7 @@ const DOSE_KEYS = ['medicineId', 'date', 'slot', 'status', 'time'];
 export function emptyData() {
   return {
     schemaVersion: SCHEMA_VERSION, clinics: [], medicines: [], allergies: [], payees: [], payKinds: defaultPayKinds(), pensions: [], deposits: [], items: [],
-    doseTimes: { ...DOSE_TIMES }, doses: [], questions: [], measures: [], measureRanges: { high: null, low: null, before: null, after: null }, claims: [], labTests: [], labs: [],
+    doseTimes: { ...DOSE_TIMES }, doses: [], questions: [], measures: [], measureRanges: { high: null, low: null, before: null, after: null }, claims: [], labTests: [], labs: [], meterReadings: [],
   };
 }
 
@@ -268,6 +272,9 @@ const upgradeTo21 = ({ claims, ...data }) => ({
 // 21 → 22: 병원 검사에서 살펴볼 항목(labTests)과 결과지(labs)를 더한다.
 const upgradeTo22 = (data) => ({ labTests: [], labs: [], ...data, schemaVersion: 22 });
 
+// 22 → 23: 가스, 전기, 수도 계량기의 지침(meterReadings)을 더한다.
+const upgradeTo23 = (data) => ({ meterReadings: [], ...data, schemaVersion: 23 });
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -293,6 +300,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 19) upgraded = upgradeTo20(upgraded);
   if (upgraded.schemaVersion === 20) upgraded = upgradeTo21(upgraded);
   if (upgraded.schemaVersion === 21) upgraded = upgradeTo22(upgraded);
+  if (upgraded.schemaVersion === 22) upgraded = upgradeTo23(upgraded);
   return upgraded;
 }
 
@@ -517,6 +525,12 @@ function validateLab(lab) {
   return null;
 }
 
+function validateReading(reading) {
+  const isRight = isObject(reading) && hasExactKeys(reading, ['id', 'kindId', 'date', 'value', 'isStart']) && isNonEmptyText(reading.id) && Object.hasOwn(METER_KINDS, reading.kindId)
+    && isValidDate(reading.date) && typeof reading.value === 'number' && reading.value >= 0 && reading.value <= MAX_READING && typeof reading.isStart === 'boolean';
+  return isRight ? null : '계량기 지침이 올바르지 않습니다.';
+}
+
 function validateMeasureRanges(ranges) {
   const isRange = (range, limit) => range === null || (isObject(range) && hasExactKeys(range, ['min', 'max'])
     && isMeasureNumber(range.max, limit) && (range.min === null || (isMeasureNumber(range.min, limit) && range.min < range.max)));
@@ -637,6 +651,7 @@ export function validateData(data) {
     ?? validateMeasureRanges(data.measureRanges)
     ?? validateList(data.labTests, validateLabTest, '검사 항목', labTestIds)
     ?? validateList(data.labs, validateLab, '검사 결과', new Set())
+    ?? validateList(data.meterReadings, validateReading, '지침', new Set())
     ?? validateList(data.claims, validateClaim, '실손보험 청구 표시', new Set())
     ?? validateDoseTimes(data.doseTimes)
     ?? validateDoses(data.doses, medicineIds);
@@ -645,6 +660,7 @@ export function validateData(data) {
     return '약 사진이 너무 많습니다. 쓰지 않는 약의 사진을 빼 주세요.';
   }
   if (data.labs.some(({ values }) => Object.keys(values).some((id) => !labTestIds.has(id)))) return '검사 결과에 적힌 항목이 목록에 없습니다.';
+  if (data.meterReadings.some(({ kindId }) => !payKindIds.has(kindId))) return '지침에 적힌 납부 종류가 목록에 없습니다.';
   const claimed = data.claims.flatMap(({ visits }) => visits.flatMap(({ id, parts }) => parts.map((part) => JSON.stringify([id, part]))));
   if (new Set(claimed).size !== claimed.length) return '같은 병원비를 두 번 넘게 청구한 것으로 적었습니다.';
   if (data.questions.some(({ clinicId }) => !clinicIds.has(clinicId))) return '물어볼 것에 적힌 병원이 목록에 없습니다.';

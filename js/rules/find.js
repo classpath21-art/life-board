@@ -21,6 +21,7 @@ export const FEATURES = [
   { key: 'flow', name: '일정 흐름', path: '일정 → 흐름', words: '그래프 달력 캘린더 한눈에' },
   { key: 'payments', name: '월별 지출', path: '아래 메뉴 → 지출', words: '이번 달 나간 돈 생활비 가계부 합계' },
   { key: 'paymentsYear', name: '연별 지출', path: '지출 → 연별', words: '올해 한 해 그래프 통계 비교 지난해 금액이 큰 순서' },
+  { key: 'meter', name: '가스비와 지침', path: '지출 → 연별 → 금액이 큰 순서 → 가스비', words: '가스계량기 계량기 검침 사용량 쓴 양 도시가스 전기 수도 당월지침' },
   { key: 'pensions', name: '연금 입금', path: '아래 메뉴 → 연금', words: '받은 돈 노후 통장 수입' },
   { key: 'claims', name: '실손보험 청구', path: MEDICAL, words: '실비 보험금 병원비 청구 입금 실손24' },
   { key: 'medicalYear', name: '한 해 의료비 정리', path: MEDICAL, words: '연말정산 병원비 약값 진료비 엑셀 표 파일 영수증' },

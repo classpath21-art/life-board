@@ -54,7 +54,7 @@ export function backupFileDate(name) {
   return isValidDate(date) ? date : null;
 }
 
-const COUNTED = ['items', 'clinics', 'medicines', 'allergies', 'payees', 'pensions', 'deposits', 'doses', 'questions', 'measures', 'claims', 'labs'];
+const COUNTED = ['items', 'clinics', 'medicines', 'allergies', 'payees', 'pensions', 'deposits', 'doses', 'questions', 'measures', 'claims', 'labs', 'meterReadings'];
 
 /** 삭제와 복원 전에 보여줄 수. */
 export function countData(data) {

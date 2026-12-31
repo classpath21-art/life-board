@@ -13,6 +13,7 @@ import { emptyData } from './rules/items.js';
 import { medicineCatalog } from './rules/medicines.js';
 import { medicalCsv, medicalYear } from './rules/medical.js';
 import { addClaim, dropVisits, entriesTotal, removeClaim, restoreClaims, setReceipt } from './rules/claims.js';
+import { addReading, removeReading, restoreReadings, updateReading } from './rules/meters.js';
 import { addLab, removeLab, restoreLab, setLabRange, setLabTests, shownTests, updateLab } from './rules/labs.js';
 import { addMeasures, hasVisitMeasures, removeMeasure, restoreMeasure, setRanges, updateMeasure, visitedClinics } from './rules/measures.js';
 import { addQuestion, removeQuestion, restoreQuestion, setAsked } from './rules/questions.js';
@@ -37,7 +38,7 @@ import { createClinicForm } from './ui/clinic-form.js';
 import { createClinicList } from './ui/clinics.js';
 import { askDeposit, askPension } from './ui/deposit.js';
 import {
-  askBackupFolder, askExisting, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisited, confirmBackup, confirmTable, confirmBackupUnlock, confirmClear, confirmDelete, confirmDeleteLab, confirmDeleteMeasure, confirmPlan, confirmSkipMust,
+  askBackupFolder, askExisting, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisited, confirmBackup, confirmTable, confirmBackupUnlock, confirmClear, confirmDelete, confirmDeleteLab, confirmDeleteReading, confirmDeleteMeasure, confirmPlan, confirmSkipMust,
   confirmDeleteEntry, confirmDirectVoice, confirmLeave, confirmNewDraft, confirmReadAloud, confirmRestore, showPhoto,
 } from './ui/dialogs.js';
 import { createDoseTimesScreen } from './ui/dose-times.js';
@@ -72,6 +73,7 @@ import { createQuestionsPage } from './ui/questions.js';
 import { createSettings } from './ui/settings.js';
 import { createStoryPage } from './ui/story.js';
 import { createAboutPage, createBackupPage, createReadPage, createThemePage, createLettersPage, createVoicePage } from './ui/settings-pages.js';
+import { askReading, createMeter } from './ui/meters.js';
 import { askLab, askLabRange, askLabTests } from './ui/labs.js';
 import { askMeasure, askMeasurePlace, askOwnRanges, askVisitClinic, showRanges } from './ui/measure-form.js';
 import { createMeasureCompare } from './ui/measure-compare.js';
@@ -588,6 +590,8 @@ const actions = {
   notify: (message) => afterChange(message),
   payCategory: (period, category) => navigate('payCategory', { period, category }),
   /** 실손보험 청구. 의료비나 자주 쓰는 것에서 열고, 연 화면으로 돌아간다. */
+  /** 가스비와 지침. 전기와 수도도 같은 화면이다. */
+  meter: (kindId) => navigate('meter', { kindId, from: current === views.settings ? 'settings' : null }),
   claims: () => navigate('claims', current === views.settings ? 'settings' : null),
   medicalYear: (year) => navigate('medicalYear', { year, from: current === views.settings ? 'settings' : null }),
   /** 보는 해를 바꾸면 돌아올 때도 그 해가 나오게 한다. */
@@ -779,6 +783,40 @@ const actions = {
       const restored = change((data) => restoreLab(data, result));
       if (restored.ok) afterChange('검사 결과를 다시 넣었습니다.');
       else reportFailure(restored);
+    });
+  },
+  /** 계량기 지침을 적거나 고친다. onSaved(날짜)는 화면이 그 달을 보여주게 한다. */
+  async openReading(kindId, reading, onSaved) {
+    if (isDoubleTap()) return;
+    let step = null;
+    const run = (apply) => {
+      let before = null;
+      const result = change((data) => {
+        before = data.meterReadings;
+        return apply(data);
+      });
+      step = { result, before };
+      return result;
+    };
+    let date = null;
+    const answer = await askReading(kindId, reading, loadData(), (fields) => {
+      date = fields.date;
+      return run((data) => (reading ? updateReading(data, reading.id, fields) : addReading(data, kindId, fields)));
+    });
+    if (answer === 'delete') {
+      if (!await confirmDeleteReading(formatDate(reading.date, todayLocal()))) return;
+      run((data) => removeReading(data, reading.id));
+    } else if (answer !== 'saved') return;
+    else onSaved(date);
+    const { result, before } = step;
+    if (!result.ok) {
+      reportFailure(result);
+      return;
+    }
+    afterChange(answer === 'delete' ? '지침을 삭제했습니다.' : reading ? '지침을 고쳤습니다.' : '지침을 적었습니다.', () => {
+      const undone = change((data) => restoreReadings(data, before, result.data.meterReadings));
+      if (undone.ok) afterChange('바꾸기 전으로 되돌렸습니다.');
+      else reportFailure(undone);
     });
   },
   async openLabRange(test) {
@@ -1162,7 +1200,7 @@ const ADD_BUTTON = {
 // 아래 메뉴에 없는 화면은 어느 메뉴에 속하는지 정해 둔다.
 const PARENT_VIEW = {
   theme: 'settings', letters: 'settings', sun: 'settings', favorites: 'settings', measures: 'settings', measureCompare: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', backupLock: 'settings', backupCycle: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
-  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', allergy: 'settings', hospital: 'settings', questions: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments', claims: 'payments', medicalYear: 'payments',
+  clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', allergy: 'settings', hospital: 'settings', questions: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments', meter: 'payments', claims: 'payments', medicalYear: 'payments',
   payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
 };
 
@@ -1179,6 +1217,7 @@ function show(name, id) {
   if (name === 'calories') view = createCalories(context); // 나갔다 오면 새로 시작한다.
   if (name === 'payCategory') view = createPayCategory(context, id);
   if (name === 'claims') view = createClaims(context, id);
+  if (name === 'meter') view = createMeter(context, id);
   if (name === 'medicalYear') view = createMedicalYear(context, id);
   if (name === 'payTrend') view = createPayTrend(context, id);
   if (name === 'doses') view = createDoseHistory(context, id === 'board');
@@ -1198,7 +1237,7 @@ function show(name, id) {
   editing = name === 'edit' || name === 'doseTimes' || name === 'questions' || EDITORS[name] ? { element: view.element, start: formState(view.element) } : null;
   shownState = { name, id };
   for (const element of navButtons) {
-    const shown = { add: addFrom, edit: editFrom, doses: id ?? 'doses', hospital: id ?? 'hospital', questions: id?.from, claims: id ?? 'claims', medicalYear: id?.from ?? 'medicalYear' }[name] ?? name;
+    const shown = { add: addFrom, edit: editFrom, doses: id ?? 'doses', hospital: id ?? 'hospital', questions: id?.from, claims: id ?? 'claims', medicalYear: id?.from ?? 'medicalYear', meter: id?.from ?? 'meter' }[name] ?? name;
     const active = element.dataset.view === (PARENT_VIEW[shown] ?? shown);
     if (active) element.setAttribute('aria-current', 'page');
     else element.removeAttribute('aria-current');
