@@ -235,7 +235,7 @@ function readTitle(said, kindName, today, isPast) {
   return reader.rest().split(' · ').map((part) => part.trim().replace(LEFT_OVER, '').replace(/^생활(?=\s|$)\s*/, '').trim()).filter(Boolean).join(' ');
 }
 
-/** "메모는 집사람 책"처럼 메모라고 말한 뒤의 말은 모두 메모다. 앞에 다른 말이 없으면 메모로 보지 않는다. */
+/** "메모는 가족 책"처럼 메모라고 말한 뒤의 말은 모두 메모다. 앞에 다른 말이 없으면 메모로 보지 않는다. */
 function splitMemo(said) {
   const match = said.match(/^(.*\S)[\s,.]+메모(?:에는|는|은|에|로)?[\s,:]+(\S.*)$/);
   if (!match) return { said, memo: null };
