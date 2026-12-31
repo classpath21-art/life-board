@@ -18,7 +18,8 @@ function kindOf(control) {
 }
 
 /**
- * 화면과 창의 모든 입력칸에 쓴다. 한 번만 부른다.
+ * 화면과 창의 모든 입력칸에 쓴다. 한 번만 부른다. 돌려주는 speakInto(칸)은 칸을 누르지 않아도 그 칸에 말하기를 붙이고 바로 듣는다.
+ * 말로 하겠다고 쓴 버튼을 눌렀을 때만 부른다. 칸을 고르지 않으므로 자판이 열리지 않는다.
  * isOn()은 목소리를 보내는 데 동의하고 골랐는지, isSkipped(칸)은 말하기를 두지 않을 칸인지, isPast(칸)은 이미 지난 일의 날짜인지, today()는 오늘이다.
  * parts는 앱의 { h, button, icon }, formatDate와 formatTime은 값을 보여 줄 글자를 돌려준다.
  */
@@ -116,6 +117,10 @@ export function startVoiceFields({ isOn, isSkipped, isPast, today, parts: { h, b
   function follow() {
     const next = document.activeElement;
     if (next === control || !next?.matches('input, textarea, select')) return;
+    attach(next);
+  }
+
+  function attach(next) {
     detach();
     if (!canListen() || !isOn() || !canSpeakInto(next)) return;
     control = next;
@@ -135,4 +140,11 @@ export function startVoiceFields({ isOn, isSkipped, isPast, today, parts: { h, b
   // 듣는 동안 직접 적으면 그만 듣는다.
   document.addEventListener('input', (event) => { if (stop && event.isTrusted && event.target === control) cancelListening(); }, true);
   document.addEventListener('close', (event) => { if (control && event.target.contains(control)) detach(); }, true);
+
+  return {
+    speakInto(field) {
+      attach(field);
+      if (control === field && !stop) start();
+    },
+  };
 }

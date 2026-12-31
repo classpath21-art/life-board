@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FEATURES, findFeatures } from '../js/rules/find.js';
+import { readField } from '../js/voice/values.js';
 import { FAVORITES } from '../js/rules/favorites.js';
 
 const questions = [
@@ -50,4 +51,15 @@ test('기능마다 이름이 하나이고 여는 방법이 있으며, 전체에 
   const rows = [...read('settings.js').matchAll(/row\([^\n]*actions\.(\w+)\)/g)].map((match) => match[1]);
   assert.ok(rows.length >= 20);
   for (const name of rows) assert.ok(keys.has(name), name);
+});
+
+test('말로 찾을 때 끝에 붙인 말은 빼고 찾는다', () => {
+  const said = {
+    '혈압 찾아 줘': '혈압·혈당 적기', '혈압 적고 싶어': '혈압·혈당 적기', '글씨 크게 해 줘': '글자체와 크기', '백업하고 싶어': '백업과 복원', '백업 어떻게 해': '백업과 복원', '백업하려고': '백업과 복원',
+    '가스비 보여 줘': '가스비와 지침', '실비 청구하려고요': '실손보험 청구', '밥 칼로리 알려 줘': '칼로리·당 찾기', '약 관리 열어 줘': '약 관리', '화면 어둡게': '화면 밝기', '비밀번호 바꾸기': '앱 잠금', '연금 언제 들어와': '연금 입금', '병원 추가': '병원 방문 등록',
+  };
+  for (const [text, name] of Object.entries(said)) assert.equal(first(readField('search', text, {}).value), name, text);
+  assert.ok(findFeatures('병원 추가', []).features.some(({ name }) => name === '병원 관리'));
+  // 이름의 끝을 잘라내지 않는다.
+  for (const text of ['한 해', '올해', '전체', '예시 의원']) assert.equal(readField('search', text, {}).value, text);
 });

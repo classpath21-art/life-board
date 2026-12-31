@@ -71,7 +71,7 @@ import { createPayments } from './ui/payments.js';
 import { createPensionForm } from './ui/pension-form.js';
 import { createPensionList, createPensions } from './ui/pensions.js';
 import { cancelListening, useWait } from './voice/listen.js';
-import { useVoiceFields } from './ui/voice-field.js';
+import { speakInto, useVoiceFields } from './ui/voice-field.js';
 import { useVoiceFill } from './ui/voice-fill.js';
 import { canHash } from './ui/secret.js';
 import { askNote, createNotesPage } from './ui/notes.js';
@@ -576,6 +576,12 @@ const actions = {
   findItems(query) {
     views.list.find(query);
     navigate('list');
+  },
+  /** 현황판에서 바로 말로 기능을 찾는다. 결과는 전체의 기능 찾기에 나온다. */
+  speakToFind() {
+    views.settings.reset();
+    navigate('settings');
+    speakInto(views.settings.findInput);
   },
   guide: () => navigate('guide'),
   calories: () => navigate('calories'),

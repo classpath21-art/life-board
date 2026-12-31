@@ -22,6 +22,7 @@ import { SCOPE_LABEL, scopeChoices } from './life.js';
 import { storageProblem } from './problem.js';
 import { goTo, row } from './row.js';
 import { totalsFold } from './totals.js';
+import { speakToFind } from './voice-field.js';
 
 const FOLDS = [
   { group: 'visits', type: 'visit', title: '방문 예정' },
@@ -59,8 +60,8 @@ export function createBoard({ load, loadLastBackup, loadBackupCycle, loadSunStyl
 
   function refresh() {
     const today = todayLocal();
-    const header = menuHead('board', '현황판');
     const result = load();
+    const header = menuHead('board', '현황판', result.ok ? speakToFind(actions.speakToFind) : null);
     if (!result.ok) {
       element.replaceChildren(header, storageProblem(result, actions));
       return;

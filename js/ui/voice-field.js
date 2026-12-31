@@ -2,6 +2,7 @@
 
 import { todayLocal } from '../rules/dates.js';
 import { startVoiceFields } from '../voice/field.js';
+import { canListen } from '../voice/listen.js';
 import { button, h } from './dom.js';
 import { formatFullDate, formatTime } from './format.js';
 import { icon } from './icon.js';
@@ -12,9 +13,22 @@ const NOT_HERE = new Set(['voice-text', 'bill-paste', 'medicine-paste', 'confirm
 // 이미 지난 일의 날짜라, 연도나 달을 말하지 않으면 지난날로 본다.
 const PAST = new Set(['paid-date', 'paidDate', 'claim-date', 'claim-received', 'deposit-date', 'measure-date', 'lab-date', 'reading-date', 'note-date', 'schedule-anchor']);
 
-export const useVoiceFields = ({ loadDirectVoice }) => startVoiceFields({
-  isOn: loadDirectVoice,
-  isSkipped: (field) => NOT_HERE.has(field.id) || field.matches('.password') || field.closest('.past-row, .past-fill') !== null,
-  isPast: (field) => PAST.has(field.id),
-  today: todayLocal, parts: { h, button, icon }, formatDate: formatFullDate, formatTime,
-});
+let fields = null;
+let isOn = () => false;
+
+/** 앱을 열 때 한 번 부른다. */
+export function useVoiceFields({ loadDirectVoice }) {
+  isOn = loadDirectVoice;
+  fields = startVoiceFields({
+    isOn: loadDirectVoice,
+    isSkipped: (field) => NOT_HERE.has(field.id) || field.matches('.password') || field.closest('.past-row, .past-fill') !== null,
+    isPast: (field) => PAST.has(field.id),
+    today: todayLocal, parts: { h, button, icon }, formatDate: formatFullDate, formatTime,
+  });
+}
+
+/** 칸에 바로 말하기 시작한다. 말로 하겠다고 쓴 버튼을 눌렀을 때만 부른다. */
+export const speakInto = (field) => fields.speakInto(field);
+
+/** 현황판의 말로 찾기. 구글 음성 인식을 고르지 않았으면 null이다. */
+export const speakToFind = (onclick) => (canListen() && isOn() ? button([icon('mic'), h('span', {}, '말로 찾기')], onclick, { class: 'speak-to-find' }) : null);

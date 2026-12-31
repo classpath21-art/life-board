@@ -28,10 +28,14 @@ export function backTo(place, onclick) {
 
 const todayText = () => `오늘 ${formatFullDate(todayLocal())}`;
 
-/** 아래 메뉴로 여는 다섯 화면의 제목. 오른쪽에 오늘 날짜가 있다. */
-export function menuHead(picture, title) {
+/** 아래 메뉴로 여는 다섯 화면의 제목. 오른쪽에 오늘 날짜가 있다. action은 오른쪽에 둘 버튼 하나이고, 있으면 날짜는 제목 아래로 간다. */
+export function menuHead(picture, title, action = null) {
   const head = pageHead(picture, title, h('p', { class: 'today-date' }, todayText()));
   head.classList.add('menu-head');
+  if (action) {
+    head.classList.add('has-action');
+    head.append(action);
+  }
   return head;
 }
 

@@ -91,6 +91,7 @@ export function createFind({ actions, onSearch, isShown }) {
 
   return {
     element: h('div', { class: 'find' }, h('div', { class: 'find-box' }, icon('search'), input), results),
+    input,
     refresh,
     clear() {
       input.value = '';
