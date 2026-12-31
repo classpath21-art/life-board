@@ -137,7 +137,7 @@ test('이름 숨기기와 잘못된 납부 대상', () => {
   assert.equal(isHidden(data.items[0], data), true);
   const open = add({ dueDate: '2027-01-01' });
   assert.equal(isHidden(open.items[0], open), false);
-  for (const patch of [{ name: ' ' }, { kindId: '없음' }, { kindId: '' }, { method: 'card' }, { varies: null }, { endDate: '2027-02-30' }, { organization: '' }, { extra: 1 }]) {
+  for (const patch of [{ name: ' ' }, { kindId: '없음' }, { kindId: '' }, { method: 'cash' }, { varies: null }, { endDate: '2027-02-30' }, { organization: '' }, { extra: 1 }]) {
     assert.ok(validateData({ ...open, payees: [{ ...open.payees[0], ...patch }] }), JSON.stringify(patch));
   }
   assert.ok(validateData({ ...open, payKinds: [...open.payKinds, open.payKinds[0]] }));
@@ -147,4 +147,12 @@ test('이름 숨기기와 잘못된 납부 대상', () => {
 
 test('조사는 받침에 맞춘다', () => {
   assert.deepEqual([particle('병원', '을', '를'), particle('종류', '을', '를'), particle('납부 1건', '이', '가')], ['병원을', '종류를', '납부 1건이']);
+});
+
+test('내는 방법은 자동이체, 카드 납부, 직접 납부이고 버전 26 데이터는 그대로 옮긴다', () => {
+  const data = add({ method: 'card' });
+  assert.equal(validateData(data), null);
+  assert.notEqual(validateData({ ...data, payees: [{ ...data.payees[0], method: 'cash' }] }), null);
+  const old = { ...add({ method: 'auto' }), schemaVersion: 26 };
+  assert.deepEqual(upgradeData(old), { ...old, schemaVersion: 27 });
 });

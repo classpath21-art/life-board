@@ -23,7 +23,7 @@ const STATUS_LABEL = {
 export const CATEGORY_LABEL = {
   housing: '주거·공과금', insurance: '보험', telecom: '통신', tax: '세금', finance: '금융', other: '구독·기타', medical: '의료비',
 };
-export const METHOD_LABEL = { auto: '자동이체', manual: '직접 납부' };
+export const METHOD_LABEL = { auto: '자동이체', card: '카드 납부', manual: '직접 납부' };
 
 export const PENSION_KIND_LABEL = {
   savings: '연금저축', insurance: '연금보험', retirement: '퇴직연금 (IRP 포함)', national: '국민연금', public: '그 밖의 공적연금', other: '그 밖의 연금',
