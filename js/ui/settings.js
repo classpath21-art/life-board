@@ -28,7 +28,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
   const tools = h('div', { class: 'tools' });
   const folds = foldMemory.state('settings');
   const group = (key, [picture, tone], title, line, ...rows) => foldGroup(folds, key, { picture, tone, title, line, count: `${rows.length}개` }, h('div', { class: 'fold-box' }, rows));
-  const [clinicNote, medicineNote, payeeNote, pensionNote, themeNote, lettersNote, sunNote, foldsNote, voiceNote, readNote, backupNote, lockNote, favoritesNote, measureNote, noteNote] = Array.from({ length: 15 }, () => h('span'));
+  const [clinicNote, medicineNote, payeeNote, pensionNote, themeNote, lettersNote, sunNote, foldsNote, voiceNote, readNote, backupNote, lockNote, favoritesNote, measureNote, noteNote, claimNote] = Array.from({ length: 16 }, () => h('span'));
 
   const install = row('install', 'medicine', '휴대폰에 설치', '아이콘으로 바로 열기', actions.install);
   const about = group('about', ['info', 'visit'], '앱 정보', `사용 방법 · 이야기 · 버전 ${CURRENT.number}`,
@@ -45,19 +45,23 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
   content.append(
     status,
     tools,
-    // 내가 넣은 것은 관리, 앱을 쓰는 방식은 환경 설정, 읽어 보는 것은 앱 정보에 둔다.
+    // 때마다 적거나 보는 것은 적고 보는 것, 등록해 두고 쓰는 것은 관리, 앱을 쓰는 방식은 환경 설정, 읽어 보는 것은 앱 정보에 둔다.
     h('div', {},
+      group('record', ['note', 'evening'], '적고 보는 것', '혈압 · 일기 · 청구 · 가스비',
+        row('heart', 'visit', '혈압·혈당·검사', measureNote, actions.measures),
+        row('calendar', 'bedtime', '복용 기록', '최근 7일', actions.doses),
+        row('note', 'evening', '일기·아이디어', noteNote, actions.notes),
+        row('food', 'noon', '칼로리·당 찾기', '음식 이름으로', actions.calories),
+        row('card', 'payment', '실손보험 청구', claimNote, actions.claims),
+        row('hospital', 'visit', '한 해 의료비 정리', '진료비와 약값', () => actions.medicalYear(todayLocal().slice(0, 4))),
+        row('card', 'payment', '가스비와 지침', '쓴 양과 흐름', () => actions.meter('gas'))),
       group('manage', ['list', 'medicine'], '하루챙김 관리', '병원 · 약 · 납부 · 연금 · 백업',
         row('hospital', 'visit', '병원 관리', clinicNote, actions.clinics),
         row('pill', 'medicine', '약 관리', medicineNote, actions.medicines),
-        row('heart', 'visit', '혈압·혈당·검사', measureNote, actions.measures),
         row('clock', 'noon', '복용 시간 정하기', '아침, 점심, 저녁, 자기 전', actions.doseTimes),
         row('card', 'payment', '납부 대상 관리', payeeNote, actions.payees),
         row('bank', 'pension', '연금 관리', pensionNote, actions.pensionList),
-        row('calendar', 'bedtime', '복용 기록', '최근 7일', actions.doses),
         row('calendar', 'life', '생활 종류 관리', '생일, 자동차 검사, 필터 교체', actions.lifeKinds),
-        row('note', 'evening', '일기·아이디어', noteNote, actions.notes),
-        row('food', 'noon', '칼로리·당 찾기', '음식 이름으로', actions.calories),
         row('save', 'medicine', '백업과 복원', backupNote, actions.backup)),
       group('preferences', ['noon', 'morning'], '환경 설정', '화면 · 글자 · 소리 · 앱 잠금',
         row('noon', 'morning', '화면 밝기', themeNote, actions.theme),
@@ -99,9 +103,9 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
     favoritesNote.textContent = favoritesLabel(favorites);
     const count = (list, unit) => (result.ok ? `${result.data[list].length}${unit}` : '보기');
     const unclaimed = result.ok ? unclaimedVisits(result.data, todayLocal()).length : null;
+    claimNote.textContent = unclaimed === null ? '보기' : unclaimed > 0 ? `청구할 것 ${unclaimed}건` : '청구할 것 없음';
     const notes = {
-      meter: '쓴 양과 흐름', notes: '짧은 메모',
-      claims: unclaimed === null ? '보기' : unclaimed > 0 ? `청구할 것 ${unclaimed}건` : '청구할 것 없음',
+      meter: '쓴 양과 흐름', notes: '짧은 메모', claims: claimNote.textContent,
       medicines: count('medicines', '종'), clinics: count('clinics', '곳'), payees: count('payees', '개'), pensionList: count('pensions', '개'),
       doses: '최근 7일', calories: '음식 이름으로', help: '묻고 답하기', hospital: '큰 글자로', measures: result.ok ? `${result.data.measures.length + result.data.labs.length}건` : '보기', backup: backedUp,
     };

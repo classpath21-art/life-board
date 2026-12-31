@@ -58,4 +58,15 @@ export default async function check(open) {
   }));
   assert.ok(heads.length > 0 && heads.every(Boolean), '수정이 오른쪽 위에 없습니다');
   await app.look('5-flow-long');
+
+  // 방문을 열면 그 병원에 바로 전화할 수 있다. 병원을 바꾸면 번호도 바뀌고, 저장하지 않아도 누를 수 있다.
+  await button('목록').click();
+  await button(/^예정\/복용 중/).click();
+  await search.fill('둘째 예시 의원');
+  await page.locator('.card-open').first().click();
+  const call = page.locator('main a[href^="tel:"]');
+  assert.deepEqual([await call.innerText(), await call.getAttribute('href')], ['전화 02-000-0000', 'tel:020000000']);
+  await app.look('6-call');
+  await page.locator('#clinicId').selectOption('');
+  assert.equal(await call.count(), 0);
 }

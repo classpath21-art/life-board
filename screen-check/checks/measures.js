@@ -146,4 +146,14 @@ export default async function check(open) {
   assert.deepEqual((await measures()).slice(-2).map(({ kind, place, date }) => [kind, place, date]), [['pressure', 'clinic', '2026-12-26'], ['sugar', 'clinic', '2026-12-26']]);
   await app.undo();
   assert.deepEqual(await app.stored(), stored);
+
+  // 마지막에 고른 것을 다음에 열 때 먼저 보여준다.
+  await app.openAll();
+  await button(/^혈압·혈당/).click();
+  await page.locator('[data-pick="kind-sugar"]').click();
+  await page.locator('[data-pick="kind-lab"]').click();
+  await page.reload();
+  await app.openAll();
+  await button(/^혈압·혈당/).click();
+  assert.ok(await button('혈당 적기').isVisible());
 }

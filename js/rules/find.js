@@ -1,10 +1,10 @@
 // 기능 찾기: 기능의 이름, 평소 부르는 말, 있는 곳과 찾는 방법. 찾은 말은 저장하지 않는다.
 
+const RECORD = '전체 → 적고 보는 것';
 const MANAGE = '전체 → 하루챙김 관리';
 const PREFERENCES = '전체 → 환경 설정';
 const ABOUT = '전체 → 앱 정보';
 const BACKUP = '전체 → 백업과 복원';
-const MEDICAL = '지출 → 연별 → 의료비';
 
 /**
  * 찾을 수 있는 기능. key는 js/ui/find.js에서 그림과 여는 방법을 고르는 이름이다.
@@ -22,23 +22,23 @@ export const FEATURES = [
   { key: 'flow', name: '일정 흐름', path: '일정 → 흐름', words: '그래프 달력 캘린더 한눈에' },
   { key: 'payments', name: '월별 지출', path: '아래 메뉴 → 지출', words: '이번 달 나간 돈 생활비 가계부 합계' },
   { key: 'paymentsYear', name: '연별 지출', path: '지출 → 연별', words: '올해 한 해 그래프 통계 비교 지난해 금액이 큰 순서' },
-  { key: 'meter', name: '가스비와 지침', path: '지출 → 연별 → 금액이 큰 순서 → 가스비', words: '가스계량기 계량기 검침 사용량 쓴 양 도시가스 전기 수도 당월지침' },
+  { key: 'meter', name: '가스비와 지침', path: RECORD, words: '가스계량기 계량기 검침 사용량 쓴 양 도시가스 전기 수도 당월지침' },
   { key: 'pensions', name: '연금 입금', path: '아래 메뉴 → 연금', words: '받은 돈 노후 통장 수입' },
-  { key: 'claims', name: '실손보험 청구', path: MEDICAL, words: '실비 보험금 병원비 청구 입금 실손24' },
-  { key: 'medicalYear', name: '한 해 의료비 정리', path: MEDICAL, words: '연말정산 병원비 약값 진료비 엑셀 표 파일 영수증' },
+  { key: 'claims', name: '실손보험 청구', path: RECORD, words: '실비 보험금 병원비 청구 입금 실손24' },
+  { key: 'medicalYear', name: '한 해 의료비 정리', path: RECORD, words: '연말정산 병원비 약값 진료비 엑셀 표 파일 영수증' },
   { key: 'clinics', name: '병원 관리', path: MANAGE, words: '전화번호 주소 의원 치과 물어볼 것 질문 진료 추가 새로 넣기' },
   { key: 'medicines', name: '약 관리', path: MANAGE, words: '영양제 알레르기 부작용 사진 모양 색 햇살 효능 꼭 챙길 약 자세히' },
   { key: 'hospital', name: '병원에서 보여 주기', path: '약 관리', words: '먹는 약 목록 진료실 의사 보여주기' },
-  { key: 'measures', name: '혈압·혈당 적기', path: `${MANAGE} → 혈압·혈당·검사`, words: '평균 기록 재기 당뇨 고혈압 맥박 지난 방문 비교' },
-  { key: 'labs', name: '병원 검사 수치', path: `${MANAGE} → 혈압·혈당·검사`, words: '당화혈색소 콜레스테롤 LDL HDL 중성지방 간 콩팥 신장 피검사 혈액검사 건강검진 결과지' },
+  { key: 'measures', name: '혈압·혈당 적기', path: `${RECORD} → 혈압·혈당·검사`, words: '평균 기록 재기 당뇨 고혈압 맥박 지난 방문 비교' },
+  { key: 'labs', name: '병원 검사 수치', path: `${RECORD} → 혈압·혈당·검사`, words: '당화혈색소 콜레스테롤 LDL HDL 중성지방 간 콩팥 신장 피검사 혈액검사 건강검진 결과지' },
   { key: 'doseTimes', name: '복용 시간 정하기', path: MANAGE, words: '아침 점심 저녁 자기 전 약 먹는 시간 알람' },
-  { key: 'doses', name: '복용 기록', path: MANAGE, words: '먹었는지 약 먹은 기록 빠뜨린 약 건너뛴' },
-  { key: 'notes', name: '일기·아이디어', path: MANAGE, words: '메모 다이어리 생각 기록 적어 두기 노트 하루 한 줄' },
+  { key: 'doses', name: '복용 기록', path: RECORD, words: '먹었는지 약 먹은 기록 빠뜨린 약 건너뛴' },
+  { key: 'notes', name: '일기·아이디어', path: RECORD, words: '메모 다이어리 생각 기록 적어 두기 노트 하루 한 줄' },
   { key: 'lifeKinds', name: '생활 종류 관리', path: MANAGE, words: '생일 생신 종류 이름 바꾸기' },
   { key: 'payees', name: '납부 대상 관리', path: MANAGE, words: '관리비 가스비 전기 수도 보험 통신비 지난 납부 넣기 납입 만기' },
   { key: 'payKinds', name: '납부 종류 관리', path: '납부 대상 관리 → 종류 관리', words: '분류 카테고리 항목' },
   { key: 'pensionList', name: '연금 관리', path: MANAGE, words: '연금보험 국민연금 퇴직연금 개시일 보증 기간 지난 입금 넣기' },
-  { key: 'calories', name: '칼로리·당 찾기', path: MANAGE, words: '음식 열량 탄수화물 당류 다이어트 식품' },
+  { key: 'calories', name: '칼로리·당 찾기', path: RECORD, words: '음식 열량 탄수화물 당류 다이어트 식품' },
   { key: 'lock', name: '앱 잠금', path: PREFERENCES, words: '비밀번호 비번 암호 지문 보안 숫자 바꾸기 남이 못 보게' },
   { key: 'backup', name: '백업과 복원', path: MANAGE, words: '저장 파일 옮기기 휴대폰 바꾸기 새 휴대폰 되살리기 전체 삭제 초기화 지우기' },
   { key: 'backupLock', name: '백업 파일 잠금', path: BACKUP, words: '비밀번호 암호 비번 보안' },

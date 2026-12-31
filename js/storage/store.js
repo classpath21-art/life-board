@@ -9,7 +9,7 @@ import { BACKUP_CYCLES, DEFAULT_BACKUP_CYCLE } from '../rules/backup.js';
 import { DEFAULT_VOICE_WAIT, VOICE_WAITS } from '../voice/values.js';
 import { DEFAULT_FAVORITES, favoritesProblem } from '../rules/favorites.js';
 import { INSTALL_MARKS } from '../rules/install.js';
-import { AVERAGE_PLACES } from '../rules/measures.js';
+import { AVERAGE_PLACES, MEASURE_VIEWS } from '../rules/measures.js';
 import { SUN_STYLES } from '../rules/rays.js';
 import { isLock } from '../rules/lock.js';
 import { DEFAULT_THEME, themeProblem } from '../rules/theme.js';
@@ -24,6 +24,7 @@ export const SUN_KEY = 'lifeboard:sun';
 export const FAVORITES_KEY = 'lifeboard:favorites';
 export const INSTALL_KEY = 'lifeboard:install';
 export const MEASURE_CLINIC_KEY = 'lifeboard:measure-clinic';
+const MEASURE_VIEW_KEY = 'lifeboard:measure-view';
 export const MEASURE_PLACE_KEY = 'lifeboard:measure-place';
 export const BACKUP_CYCLE_KEY = 'lifeboard:backup-cycle';
 export const VOICE_WAIT_KEY = 'lifeboard:voice-wait';
@@ -273,6 +274,27 @@ export function createStore(backend = browserBackend) {
     }
   }
 
+  /** 혈압과 혈당 가운데 마지막에 고른 것. 없거나 잘못되었으면 혈압이다. */
+  function loadMeasureView() {
+    try {
+      const view = backend.getItem(MEASURE_VIEW_KEY);
+      return MEASURE_VIEWS.includes(view) ? view : MEASURE_VIEWS[0];
+    } catch {
+      return MEASURE_VIEWS[0];
+    }
+  }
+
+  /** 저장하지 못해도 화면은 그대로 쓰므로 알리지 않는다. */
+  function saveMeasureView(view) {
+    if (!MEASURE_VIEWS.includes(view)) return failure('invalid', '기억하지 않는 것입니다.');
+    try {
+      backend.setItem(MEASURE_VIEW_KEY, view);
+      return { ok: true };
+    } catch {
+      return failure('write-failed', '마지막에 고른 것을 저장하지 못했습니다.');
+    }
+  }
+
   /** 혈압·혈당의 평균을 낼 기록. 없거나 잘못되었으면 집에서 잰 것이다. */
   function loadMeasurePlace() {
     try {
@@ -477,7 +499,7 @@ export function createStore(backend = browserBackend) {
     }
   }
 
-  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadLetters, saveLetters, loadFolds, saveFolds, loadSunStyle, saveSunStyle, loadFavorites, saveFavorites, loadMeasurePlace, saveMeasurePlace, loadMeasureClinic, saveMeasureClinic, loadInstall, saveInstall, loadBackupCycle, saveBackupCycle, loadReminded, saveReminded, loadDirectVoice, saveDirectVoice, loadVoiceWait, saveVoiceWait, loadReadAloud, saveReadAloud, loadLock, saveLock, loadBackupLock, saveBackupLock };
+  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadLetters, saveLetters, loadFolds, saveFolds, loadSunStyle, saveSunStyle, loadFavorites, saveFavorites, loadMeasurePlace, saveMeasurePlace, loadMeasureView, saveMeasureView, loadMeasureClinic, saveMeasureClinic, loadInstall, saveInstall, loadBackupCycle, saveBackupCycle, loadReminded, saveReminded, loadDirectVoice, saveDirectVoice, loadVoiceWait, saveVoiceWait, loadReadAloud, saveReadAloud, loadLock, saveLock, loadBackupLock, saveBackupLock };
 }
 
 /**

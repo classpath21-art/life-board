@@ -2,6 +2,7 @@
 
 import { countUsage, latestVisitDate } from '../rules/clinics.js';
 import { aliasLine } from './alias-field.js';
+import { callLink } from './call.js';
 import { createCatalogList } from './catalog.js';
 import { button, h, labeled } from './dom.js';
 import { formatDate } from './format.js';
@@ -32,8 +33,7 @@ function clinicCard(clinic, data, today, actions) {
     clinic.memo ? h('p', { class: 'card-memo' }, clinic.memo) : null,
     questionsButton(data, clinic.id, clinic.name, actions),
     h('div', { class: 'entry-actions' },
-      // 누르면 기기의 전화 앱이 번호를 채워 열린다. 바로 걸리지는 않는다.
-      clinic.phone ? h('a', { class: 'link-button', href: `tel:${clinic.phone.replace(/[^\d+]/g, '')}`, 'aria-label': `${clinic.name} 전화` }, '전화') : null,
+      clinic.phone ? callLink(clinic.name, clinic.phone) : null,
       clinic.address ? button('주소 복사', () => copyAddress(clinic.address), { 'aria-label': `${clinic.name} 주소 복사` }) : null,
       button('수정', () => actions.editClinic(clinic.id), { 'aria-label': `${clinic.name} 수정` })),
   ] };

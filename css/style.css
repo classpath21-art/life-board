@@ -472,6 +472,7 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
   font-weight: 600;
   text-decoration: none;
 }
+.call-area:not(:empty) { margin-top: 0.5rem; }
 .form-actions .wide { flex-basis: 100%; }
 
 .types { min-width: 0; margin: 0 0 1.25rem; padding: 0; border: 0; }

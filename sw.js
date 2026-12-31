@@ -97,6 +97,7 @@ const FILES = [
   './js/ui/update.js', './js/ui/version.js', './js/ui/totals.js',
   './js/ui/voice-entry.js',
   './js/ui/alias-field.js',
+  './js/ui/call.js',
   './js/ui/voice-field.js',
   './js/ui/voice-fill.js',
   './js/voice/field.js',

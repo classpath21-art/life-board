@@ -124,6 +124,18 @@ test('방문을 기록하며 병원에서 잰 것을 함께 넣고, 되돌리면
   assert.deepEqual(undoCompleteAndAdded(edited, 'v', null, visit, false, done.taken, done.measured).data.measures.map(({ high }) => high), [137]);
 });
 
+test('혈압과 혈당 가운데 마지막에 고른 것을 기억하고 검사 수치는 기억하지 않는다', () => {
+  const saved = new Map();
+  const store = createStore({ getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value), removeItem: (key) => saved.delete(key) });
+  assert.equal(store.loadMeasureView(), 'pressure');
+  store.saveMeasureView('sugar');
+  assert.equal(store.loadMeasureView(), 'sugar');
+  assert.equal(store.saveMeasureView('lab').ok, false);
+  assert.equal(store.loadMeasureView(), 'sugar');
+  saved.set('lifeboard:measure-view', 'x');
+  assert.equal(store.loadMeasureView(), 'pressure');
+});
+
 test('평균 낼 기록은 이 기기에 남고 처음에는 집이다', () => {
   const saved = new Map();
   const store = createStore({ getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value), removeItem: (key) => saved.delete(key) });

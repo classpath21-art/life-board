@@ -10,6 +10,7 @@ import { isYearlyKind, upcoming } from '../rules/life.js';
 import { recentItems } from '../rules/lists.js';
 import { itemTitle } from '../rules/names.js';
 import { createBillPaste } from './bill-paste.js';
+import { callLink } from './call.js';
 import { button, h } from './dom.js';
 import { addBeside, createField, dateInput, moneyInput, numberInput, showErrors, timeInput } from './field.js';
 import { CYCLE_HINT, CYCLE_LABEL, DUE_LABEL, MEDICINE_COST_HINT, REPEAT_LABEL, TYPE_LABEL, formatFullDate, groupDigits } from './format.js';
@@ -116,7 +117,18 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     after();
   };
   addBeside(fields.clinicId, '병원', onAddClinic, added(fields.clinicId, () => fillVisitDate()));
-  fields.clinicId.control.addEventListener('change', () => fillVisitDate());
+  fields.clinicId.control.addEventListener('change', () => {
+    fillVisitDate();
+    showCall();
+  });
+
+  // 방문을 열면 그 병원에 바로 전화할 수 있게 한다. 적어 둔 번호가 있을 때만 나온다.
+  const callArea = h('div', { class: 'call-area' });
+  fields.clinicId.element.append(callArea);
+  function showCall() {
+    const clinic = previous?.type === 'visit' ? findEntry(loadData().clinics, fields.clinicId.control.value) : null;
+    callArea.replaceChildren(...(clinic?.phone ? [callLink(clinic.name, clinic.phone, `전화 ${clinic.phone}`)] : []));
+  }
 
   // 고른 약이나 납부 대상이 무엇인지 바로 아래에 보여준다.
   let shownEntry = 'null';
@@ -355,6 +367,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     fill(previous);
     for (const name of ['dueDate', 'startDate', 'time']) fields[name].control.value = previous[name] ?? '';
     if (isPaid) fields.paidDate.control.value = previous.completedAt;
+    showCall();
     if (isVisited) fields.advice.control.value = previous.advice;
     if (isVisited) for (const name of ['treatmentCost', 'medicineCost']) fields[name].control.value = groupDigits(previous[name] ?? '');
   } else {

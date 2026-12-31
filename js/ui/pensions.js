@@ -4,6 +4,7 @@ import { addMonths, todayLocal } from '../rules/dates.js';
 import { guaranteePeriod, monthDeposits, nextPendingMonth, payDate, remainingCount, yearDeposits, yearTotals } from '../rules/pensions.js';
 import { createCatalogList } from './catalog.js';
 import { changeMark, changeText, depositAmount, depositTag, movedText, pensionTitle, portion } from './deposit.js';
+import { callLink } from './call.js';
 import { button, h, labeled } from './dom.js';
 import { foldGroup } from './fold.js';
 import { HOLIDAY_RULE_LABEL, PENSION_KIND_LABEL, formatDate, formatFullDate, formatGuarantee, formatMoney, formatMonth, formatPensionCycle, formatShortDate } from './format.js';
@@ -208,7 +209,7 @@ function pensionCard(pension, data, today, actions) {
     line('받는 은행', pension.bank),
     pension.memo ? h('p', { class: 'card-memo' }, pension.memo) : null,
     h('div', { class: 'entry-actions' },
-      pension.phone ? h('a', { class: 'link-button', href: `tel:${pension.phone.replace(/[^\d+]/g, '')}`, 'aria-label': `${pension.name} 전화` }, '전화') : null,
+      pension.phone ? callLink(pension.name, pension.phone) : null,
       button('수정', () => actions.editPension(pension.id), { 'aria-label': `${pension.name} 수정` }),
       button('지난 입금 넣기', () => actions.pastDeposits(pension.id), { 'aria-label': `${pension.name} 지난 입금 넣기` })),
   ] };
