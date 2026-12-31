@@ -19,6 +19,23 @@ const SAME = [
 const compact = (text) => text.normalize('NFC').replace(/[\s·.,]/g, '').toLowerCase();
 const wordsLike = (name) => SAME.map((words) => words.map(compact)).find((words) => words.includes(compact(name))) ?? [compact(name)];
 
+/** 종류를 알려 주지만 그 자체로도 뜻이 있어 누구·무엇에 남겨 둘 말. "엔진오일 교체"는 자동차 정비이고 엔진오일도 적어 둔다. */
+const TELLING = new Set(['결혼기념일', '회식', '동창회', '대청소', '집정리', '정수기', '정수기필터', '엔진오일', '타이어', '민원', '등본']);
+
+/**
+ * 말한 글에 든 종류를 고른다. { id, words }를 돌려준다. words는 누구·무엇에서 뺄 말이고 없으면 null이다.
+ * 이름이 여럿 들었으면 가장 긴 것이다. "여행·캠핑"처럼 나눠 쓴 이름은 하나만 말해도 찾는다.
+ */
+export function spokenKind(kinds, text) {
+  const said = compact(text);
+  const longest = (words) => words.filter((word) => word.length >= 2 && said.includes(word)).toSorted((a, b) => b.length - a.length)[0] ?? null;
+  const found = kinds.map(({ id, name }) => {
+    const words = [...wordsLike(name), ...name.split('·').map(compact)];
+    return { id, best: longest(words), words: longest(words.filter((word) => !TELLING.has(word))) };
+  }).filter(({ best }) => best !== null).toSorted((a, b) => b.best.length - a.best.length);
+  return found.length > 0 ? { id: found[0].id, words: found[0].words } : null;
+}
+
 /** 뜻이 같은 종류가 이미 있으면 그것을, 없으면 null을 돌려준다. exceptId는 고치고 있는 종류이다. */
 export function similarKind(kinds, name, exceptId = null) {
   const words = wordsLike(name);

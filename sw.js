@@ -95,6 +95,7 @@ const FILES = [
   './js/ui/toast.js', './js/ui/unsaved.js',
   './js/ui/update.js', './js/ui/version.js', './js/ui/totals.js',
   './js/ui/voice-entry.js',
+  './js/ui/voice-field.js',
   './js/ui/voice-setting.js',
 ];
 

@@ -1,7 +1,8 @@
-// 말한 글자(키보드의 음성 입력)에서 방문이나 납부에 넣을 값을 찾는다. 숫자는 "2시"와 "두 시"처럼 두 가지로 온다.
+// 말한 글자(키보드의 음성 입력)에서 방문, 납부, 생활 일정에 넣을 값이나 칸 하나에 넣을 값을 찾는다. 숫자는 "2시"와 "두 시"처럼 두 가지로 온다.
 // 정해진 말만 알아듣고, 찾지 못한 것은 null로 둔다. 말한 글자는 저장하지 않는다.
 
 import { addDays, addMonths, daysBetween, endOfMonth, isValidDate, weekday } from './dates.js';
+import { spokenKind } from './life.js';
 import { payKindOf } from './payees.js';
 
 const NATIVE = { 한: 1, 하나: 1, 두: 2, 세: 3, 석: 3, 네: 4, 넉: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10, 열한: 11, 열두: 12 };
@@ -53,6 +54,8 @@ function createReader(text) {
       if (match) rest = `${rest.slice(0, match.index)} · ${rest.slice(match.index + match[0].length)}`;
       return match;
     },
+    /** 아직 읽지 않은 말. */
+    rest: () => rest,
   };
 }
 
@@ -216,8 +219,25 @@ const VISIT_WORDS = /병원|의원|예약|진료|검진|내원|방문|치과|안
 const PAYMENT_WORDS = /납부|고지서|공과금|요금|세금|이체|[가-힣](?:세|비|료)(?=[\s,.은는]|$)/;
 const MEDICINE_WORDS = /약국|처방|복용|(?<![가-힣])약(?=[\s을은이]|$)/;
 
+/** 띄어쓰기와 관계없이 그 말을 찾는 식. */
+const spaced = (words) => [...words.replace(/\s/g, '')].map((letter) => letter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s·]*');
+const LEFT_OVER = /^(?:에는|에서|에|까지|부터|쯤|마다|으로|로|은|는|이|가|을|를|의|날)(?=\s|$)\s*/;
+const ASKING = /\s*(?:등록|추가)(?:\s*(?:해\s*줘|해\s*주세요|하기|할게|해))?$/;
+
+/** 종류와 날짜, 시간, 반복을 빼고 남은 말. 생활 일정의 누구·무엇이 된다. */
+function readTitle(said, kindName, today, isPast) {
+  const reader = createReader(said.replace(/[.!?]+$/, '').replace(ASKING, ''));
+  if (kindName) reader.take(spaced(kindName));
+  readRepeat(reader);
+  readDate(reader, today, isPast);
+  readTime(reader);
+  readAmount(reader);
+  return reader.rest().split(' · ').map((part) => part.trim().replace(LEFT_OVER, '').replace(/^생활(?=\s|$)\s*/, '').trim()).filter(Boolean).join(' ');
+}
+
 /**
- * type은 'visit', 'payment'이고 알 수 없으면 null이다. 다른 값도 찾지 못하면 null이다.
+ * type은 'visit', 'payment', 'life'이고 알 수 없으면 null이다. 다른 값도 찾지 못하면 null이다.
+ * 병원이나 납부라고 볼 말이 없으면 생활로 본다. lifeKindId는 등록해 둔 종류이고 title은 생활의 누구·무엇이다.
  * clinic과 payee는 { id, isMany }. repeat.kind가 'unsupported'이면 앱에 없는 반복이다.
  */
 export function readSpeech(text, data, today) {
@@ -227,8 +247,9 @@ export function readSpeech(text, data, today) {
   const reader = createReader(said);
   // 이름에 든 숫자를 날짜나 금액으로 읽지 않는다.
   for (const { name } of [clinic, payee]) {
-    if (name) reader.take([...name.replace(/\s/g, '')].map((letter) => letter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'));
+    if (name) reader.take(spaced(name));
   }
+  const kind = spokenKind(data.lifeKinds, said);
   const isPast = /다녀왔|다녀온|갔다\s*왔/.test(said);
   const repeat = readRepeat(reader);
   const { date, weekdayDiffers } = readDate(reader, today, isPast);
@@ -238,12 +259,63 @@ export function readSpeech(text, data, today) {
   const costless = said.replace(/(?:진료|병원|치료)비/g, '');
   const visit = clinic.weight + (VISIT_WORDS.test(costless) ? 1 : 0);
   const payment = payee.weight + (PAYMENT_WORDS.test(costless) ? 1 : 0) + (amount === null ? 0 : 1);
+  const isMedicine = clinic.weight + payee.weight === 0 && kind === null && MEDICINE_WORDS.test(said);
+  const title = readTitle(said, kind?.words, today, isPast);
   let type = null;
   if (visit > payment) type = 'visit';
   if (payment > visit) type = 'payment';
+  // 종류의 이름을 말했으면 병원이나 납부 대상의 이름을 모두 말한 때만 그쪽으로 본다.
+  if (kind ? Math.max(visit, payment) < 4 : visit + payment === 0 && title !== '' && !isMedicine) type = 'life';
   return {
-    type, isMedicine: clinic.weight + payee.weight === 0 && MEDICINE_WORDS.test(said),
+    type, isMedicine, lifeKindId: kind?.id ?? null, title,
     clinic: { id: clinic.id, isMany: clinic.isMany }, payee: { id: payee.id, isMany: payee.isMany },
     date, weekdayDiffers, time, timeGuessed: guessed, amount, repeat,
   };
 }
+
+const ENDING = /(?:이에요|예요|입니다|이요|요)?[.!?\s]*$/;
+const EACH_DIGIT = { ...DIGITS, 영: 0, 공: 0 };
+const UNIT = '(?:원|일분|일|개월|년|번|점|퍼센트|프로|밀리그램|밀리|세제곱미터|입방미터|루베|킬로와트시|킬로와트|톤|[a-zA-Z%³/]+)';
+
+/** 하나씩 읽은 숫자("사 구 이 공")를 이어 붙인다. 아니면 null. */
+function readEachDigit(text) {
+  const letters = text.replace(/ /g, '');
+  if (/^\d(?: \d)+$/.test(text)) return letters;
+  return letters.length > 1 && [...letters].every((letter) => letter in EACH_DIGIT) ? [...letters].map((letter) => EACH_DIGIT[letter]).join('') : null;
+}
+
+/**
+ * 숫자 칸에 넣을 글자. "백이십팔", "만 이천 원", "칠 점 일"을 읽는다. 숫자 하나가 아니면 null이다.
+ * isDecimal이면 소수점을 받고, isDays이면 "삼십일"을 30일로 본다.
+ */
+export function readNumberField(text, { isDecimal = false, isDays = false } = {}) {
+  let said = text.normalize('NFKC').replace(/\s+/g, ' ').trim();
+  // "육십이요"는 62인지 60인지 알 수 없다.
+  if (/[십백천만]\s*이(?:요|에요)[.!?\s]*$/.test(said)) return null;
+  said = said.replace(ENDING, '').replace(/(?<=\d),(?=\d{3})/g, '').replace(/(?<=\d)\s*일$/, '');
+  if (isDays) said = said.replace(/(?<=[십백])\s*일$/, '');
+  // "팔십일"의 일은 단위가 아니라 숫자이므로 단위 없이 먼저 읽는다.
+  return readSaidNumber(said, isDecimal) ?? readSaidNumber(said.replace(new RegExp(`\\s*${UNIT}$`), ''), isDecimal);
+}
+
+function readSaidNumber(said, isDecimal) {
+  const [, whole, part] = said.match(/^([^.점]+?)(?:\s*(?:\.|점)\s*([\d영공일이삼사오육륙칠팔구 ]+))?$/) ?? [];
+  if (whole === undefined || (part !== undefined && !isDecimal)) return null;
+  const digits = readEachDigit(whole);
+  const head = digits ?? (/^[영공]$/.test(whole) ? 0 : readNumber(whole));
+  if (/\d\s+\d/.test(whole) && digits === null) return null;
+  if (digits === null && !Number.isSafeInteger(head)) return null;
+  return part === undefined ? String(head) : `${head}.${[...part.replace(/\s/g, '')].map((letter) => EACH_DIGIT[letter] ?? letter).join('')}`;
+}
+
+/** 전화번호 칸에 넣을 글자. 숫자가 아닌 말이 섞이면 null이다. */
+export function readPhoneField(text) {
+  const digits = [...text.normalize('NFKC').replace(ENDING, '').replace(/[\s\-.에]/g, '')].map((letter) => EACH_DIGIT[letter] ?? letter).join('');
+  return /^\d{4,}$/.test(digits) ? digits : null;
+}
+
+/** 날짜 칸에 넣을 값. isPast이면 연도나 달을 말하지 않은 날짜를 지난날로 본다. 없으면 null이다. */
+export const readDateField = (text, today, isPast = false) => readDate(createReader(text.normalize('NFKC').replace(/\s+/g, ' ').trim()), today, isPast).date;
+
+/** 시간 칸에 넣을 값 { time, guessed }. guessed는 오전인지 말하지 않아 오후로 본 것이다. */
+export const readTimeField = (text) => readTime(createReader(text.normalize('NFKC').replace(/\s+/g, ' ').trim()));

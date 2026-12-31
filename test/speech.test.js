@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readSpeech } from '../js/rules/speech.js';
+import { readDateField, readNumberField, readPhoneField, readSpeech, readTimeField } from '../js/rules/speech.js';
 
 // 2026-12-28은 월요일이다.
 const today = '2026-12-28';
@@ -8,6 +8,7 @@ const data = {
   clinics: [{ id: 'a', name: '예시의원' }, { id: 'b', name: '가짜 정형외과의원' }, { id: 'c', name: '샘플치과' }, { id: 'd', name: '예시삼일한의원' }],
   payees: [{ id: 'p', name: '예시 관리비', kindId: 'care' }, { id: 'q', name: '예시도시가스', kindId: 'gas' }, { id: 'r', name: '가짜 보험', kindId: null }, { id: 's', name: '샘플 보험', kindId: null }],
   payKinds: [{ id: 'care', name: '관리비' }, { id: 'gas', name: '가스비' }],
+  lifeKinds: [{ id: 'birthday', name: '생일' }, { id: 'supplies', name: '필터·소모품 교체' }, { id: 'car', name: '자동차 검사' }, { id: 'care-car', name: '자동차 정비' }, { id: 'book', name: '책 반납' }],
 };
 const read = (text, day = today) => readSpeech(text, data, day);
 const date = (text, day) => read(text, day).date;
@@ -17,7 +18,7 @@ const repeat = (text) => read(text).repeat;
 
 test('방문을 한 문장으로 말하면 병원, 날짜, 시간, 반복을 찾는다', () => {
   assert.deepEqual(read('다음 주 화요일 오후 2시 30분 예시의원 두 달에 한번'), {
-    type: 'visit', isMedicine: false, clinic: { id: 'a', isMany: false }, payee: { id: null, isMany: false },
+    type: 'visit', isMedicine: false, lifeKindId: null, title: '예시의원', clinic: { id: 'a', isMany: false }, payee: { id: null, isMany: false },
     date: '2027-01-05', weekdayDiffers: false, time: '14:30', timeGuessed: false, amount: null, repeat: { kind: 'everyNMonths', months: 2 },
   });
 });
@@ -156,4 +157,35 @@ test('요금, 세, 비, 료를 붙여 말해도 등록한 납부 대상을 찾�
   assert.equal(payee('요금 3만 원'), null);
   // 뗀 말로 병원을 찾지는 않는다.
   assert.equal(readSpeech('샘플비 3만 원', data, today).clinic.id, null);
+});
+
+test('병원도 납부도 아닌 말은 생활로 보고, 직접 만든 종류와 뜻이 비슷한 말도 찾는다', () => {
+  const life = (text) => { const { type, lifeKindId, title } = read(text); return [type, lifeKindId, title]; };
+  assert.deepEqual([...life('책 반납 이번 주 일요일 예시도서관'), date('책 반납 이번 주 일요일 예시도서관')], ['life', 'book', '예시도서관', '2027-01-03']);
+  assert.deepEqual(life('어머니 생신 3월 9일에 등록해 줘'), ['life', 'birthday', '어머니']);
+  assert.deepEqual(life('정수기 필터 교체 1월 15일'), ['life', 'supplies', '정수기']);
+  // 무엇인지 알려 주는 말은 남긴다.
+  assert.deepEqual(life('엔진오일 교체 내일'), ['life', 'care-car', '엔진오일 교체']);
+  assert.deepEqual(life('우체국 가기 내일 오후 3시'), ['life', null, '우체국 가기']);
+  // 이름의 일부만 같은 납부 대상보다 종류의 이름이 먼저이고, 이름을 모두 말한 것은 그대로다.
+  const own = { ...data, payees: [{ id: 'tax', name: '자동차세', kindId: null }] };
+  assert.deepEqual([readSpeech('자동차 검사 다음 달 10일', own, today).type, readSpeech('자동차세 5만 원', own, today).type], ['life', 'payment']);
+  assert.equal(life('예시의원 예약 내일')[0], 'visit');
+  assert.equal(life('혈압약 처방')[0], null);
+});
+
+test('칸 하나에 말한 숫자를 읽는다', () => {
+  for (const text of ['만 이천 원', '1만 2천원', '12,000원', '12000']) assert.equal(readNumberField(text), '12000', text);
+  for (const text of ['백이십팔', '128이요', '백이십팔이요', '128 입니다.']) assert.equal(readNumberField(text), '128', text);
+  for (const text of ['사구이공', '4 9 2 0', '4920']) assert.equal(readNumberField(text), '4920', text);
+  assert.deepEqual([readNumberField('팔십일'), readNumberField('30일'), readNumberField('삼십일', { isDays: true })], ['81', '30', '30']);
+  assert.deepEqual(['칠 점 일', '7.1', '7.1%', '오점칠 퍼센트'].map((text) => readNumberField(text, { isDecimal: true })), ['7.1', '7.1', '7.1', '5.7']);
+  // 숫자가 둘이거나, 알 수 없거나, 소수점을 받지 않는 칸이면 넣지 않는다.
+  for (const text of ['128에 82', '128 82', '육십이요', '7.1', '안녕', '']) assert.equal(readNumberField(text), null, text);
+});
+
+test('칸 하나에 말한 날짜, 시간, 전화번호를 읽는다', () => {
+  assert.deepEqual([readDateField('25일', today), readDateField('25일', today, true), readDateField('다음 주 금요일', today), readDateField('안녕', today)], ['2027-01-25', '2026-12-25', '2027-01-08', null]);
+  assert.deepEqual([readTimeField('오후 두 시 반').time, readTimeField('세 시').guessed, readTimeField('안녕').time], ['14:30', true, null]);
+  assert.deepEqual([readPhoneField('공이 공공공 공공공공'), readPhoneField('02-000-0000'), readPhoneField('예시')], ['020000000', '020000000', null]);
 });

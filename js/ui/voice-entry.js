@@ -2,7 +2,9 @@
 
 import { findEntry } from '../rules/catalog.js';
 import { todayLocal } from '../rules/dates.js';
+import { isYearlyKind } from '../rules/life.js';
 import { readSpeech } from '../rules/speech.js';
+import { particle } from '../rules/words.js';
 import { button, h, labeled } from './dom.js';
 import { createField } from './field.js';
 import { DUE_LABEL, TYPE_LABEL, formatFullDate, formatMoney, formatRepeat, formatTime } from './format.js';
@@ -11,7 +13,7 @@ import { kindIcon } from './kind.js';
 import { canListen, cancelListening, listen } from './listen.js';
 import { foldToggle } from './fold.js';
 
-const EXAMPLES = ['다음 주 화요일 오후 2시 예시의원', '관리비 10만 원 25일까지'];
+const EXAMPLES = ['다음 주 화요일 오후 2시 예시의원', '관리비 10만 원 25일까지', '어머니 생일 3월 9일'];
 
 /**
  * 말한 글자를 종류에 맞는 값으로 나눈다. values는 칸에 넣을 값, found는 찾은 것의 [이름, 내용],
@@ -22,36 +24,44 @@ function describe(speech, type, data) {
   const found = [];
   const missing = {};
   const notes = [];
-  const isVisit = type === 'visit';
-  const key = isVisit ? 'clinicId' : 'payeeId';
-  const label = isVisit ? '병원' : '납부 대상';
-  const { id, isMany } = isVisit ? speech.clinic : speech.payee;
+  const isPayment = type === 'payment';
+  const { key, label, list, said: { id, isMany } } = {
+    visit: { key: 'clinicId', label: '병원', list: data.clinics, said: speech.clinic },
+    payment: { key: 'payeeId', label: '납부 대상', list: data.payees, said: speech.payee },
+    life: { key: 'lifeKindId', label: '무슨 일', list: data.lifeKinds, said: { id: speech.lifeKindId, isMany: false } },
+  }[type];
   if (id) {
     values[key] = id;
-    found.push([label, findEntry(isVisit ? data.clinics : data.payees, id).name]);
+    found.push([label, findEntry(list, id).name]);
   } else if (isMany) missing[key] = `비슷한 ${label}이 여럿입니다. 골라 주세요.`;
-  else missing[key] = `등록해 둔 ${isVisit ? '병원' : '납부 대상'}에서 찾지 못했습니다. 고르거나 새로 추가해 주세요.`;
+  else missing[key] = `등록해 둔 ${type === 'life' ? '생활 종류' : label}에서 찾지 못했습니다. 고르거나 새로 추가해 주세요.`;
+  if (type === 'life' && speech.title) {
+    values.title = speech.title;
+    found.push(['누구·무엇', speech.title]);
+  }
 
   if (speech.date) {
     values.dueDate = speech.date;
     found.push([DUE_LABEL[type], formatFullDate(speech.date)]);
     if (speech.weekdayDiffers) notes.push('말한 요일과 날짜의 요일이 다릅니다. 날짜를 확인해 주세요.');
-  } else missing.dueDate = `${DUE_LABEL[type]}을 찾지 못했습니다. 골라 주세요.`;
+  } else missing.dueDate = `${particle(DUE_LABEL[type], '을', '를')} 찾지 못했습니다. 골라 주세요.`;
 
-  if (isVisit && speech.time) {
+  if (!isPayment && speech.time) {
     values.time = speech.time;
     found.push(['시간', formatTime(speech.time)]);
     if (speech.timeGuessed) notes.push('오전인지 오후인지 말하지 않아 오후로 넣습니다.');
   }
-  if (!isVisit && speech.amount !== null) {
+  if (isPayment && speech.amount !== null) {
     values.amount = speech.amount;
     found.push(['금액', formatMoney(speech.amount)]);
   }
-  if (isVisit && speech.amount !== null) notes.push('병원비는 방문을 완료할 때 적습니다.');
+  if (type === 'visit' && speech.amount !== null) notes.push('병원비는 방문을 완료할 때 적습니다.');
+  if (type === 'life' && speech.amount !== null) notes.push('생활 일정에는 금액 칸이 없어 금액은 넣지 않습니다. 메모에 적어 주세요.');
   if (speech.repeat?.kind === 'unsupported') notes.push('말한 반복은 앱에 없어 넣지 않습니다.');
-  else if (speech.repeat) {
-    values.repeat = speech.repeat;
-    found.push([isVisit ? '반복' : '내는 주기', formatRepeat(speech.repeat)]);
+  const repeat = speech.repeat ?? (type === 'life' && isYearlyKind(id) ? { kind: 'yearly' } : null);
+  if (repeat && repeat.kind !== 'unsupported') {
+    values.repeat = repeat;
+    found.push([isPayment ? '내는 주기' : '반복', formatRepeat(repeat)]);
   }
   return { values, found, missing, notes };
 }
@@ -75,7 +85,7 @@ export function createVoiceEntry({ loadData, loadDirectVoice, onToggle, onFill }
   let picked = null; // 직접 고른 종류. 다시 말해도 그대로 둔다.
 
   function typeChoices(type) {
-    return h('div', { class: 'choices', role: 'group', 'aria-label': '말한 내용의 종류' }, ['visit', 'payment'].map((value) => button(
+    return h('div', { class: 'choices', role: 'group', 'aria-label': '말한 내용의 종류' }, ['visit', 'payment', 'life'].map((value) => button(
       [kindIcon(value), h('span', {}, TYPE_LABEL[value])], () => {
         picked = value;
         update();
@@ -146,7 +156,7 @@ export function createVoiceEntry({ loadData, loadDirectVoice, onToggle, onFill }
       return;
     }
     if (type === null) {
-      status.textContent = '병원 방문인지 납부인지 골라 주세요.';
+      status.textContent = '병원, 납부, 생활 가운데 골라 주세요.';
       results.replaceChildren(typeChoices(type));
       return;
     }

@@ -295,7 +295,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
   function fillSpoken({ type: spokenType, values: spoken, missing, notes }) {
     chooseType(spokenType);
     for (const field of Object.values(allFields)) field.setError(null);
-    for (const name of ['clinicId', 'payeeId', 'dueDate', 'time']) if (spoken[name]) fields[name].control.value = spoken[name];
+    for (const name of ['clinicId', 'payeeId', 'lifeKindId', 'title', 'dueDate', 'time']) if (spoken[name]) fields[name].control.value = spoken[name];
     if (spoken.amount !== undefined) fields.amount.control.value = groupDigits(spoken.amount);
     if (spoken.repeat) {
       fields.repeat.control.value = spoken.repeat.kind;

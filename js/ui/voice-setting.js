@@ -29,8 +29,8 @@ export function createVoiceSetting({ loadDirectVoice, onChange }) {
       element.disabled = value && !canListen();
     }
     if (!canListen()) note.textContent = '이 브라우저에서는 구글 음성 인식을 쓸 수 없습니다. 말로 등록을 누른 뒤 키보드의 마이크를 누릅니다.';
-    else if (isOn) note.textContent = '말로 등록을 누르면 바로 듣습니다. 듣는 동안의 목소리가 구글 서버로 전송됩니다.';
-    else note.textContent = '말로 등록을 누른 뒤 키보드의 마이크를 한 번 더 누릅니다. 이 앱은 목소리를 보내지 않습니다.';
+    else if (isOn) note.textContent = '말로 등록을 누르면 바로 듣습니다. 입력 칸을 누르면 그 옆에 말하기가 나옵니다. 듣는 동안의 목소리가 구글 서버로 전송됩니다.';
+    else note.textContent = '말로 등록을 누른 뒤 키보드의 마이크를 한 번 더 누릅니다. 입력 칸 옆의 말하기는 나오지 않습니다. 이 앱은 목소리를 보내지 않습니다.';
   }
 
   return {
