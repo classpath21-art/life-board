@@ -66,6 +66,7 @@ function describe(speech, type, data) {
   if (speech.memo) {
     values.memo = speech.memo;
     found.push(['메모', speech.memo]);
+    if (speech.memoGuessed) notes.push('메모는 바로 앞의 낱말만 넣었습니다. 길면 맨 뒤에 "메모는 …"이라고 말하세요.');
   }
   return { values, found, missing, notes };
 }
