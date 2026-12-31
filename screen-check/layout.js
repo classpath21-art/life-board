@@ -62,7 +62,7 @@ export function layoutProblems() {
     const isIcon = element.matches('svg.icon');
     const hasText = !element.closest('svg') && [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim());
     const style = getComputedStyle(element);
-    if (hasText && parseFloat(style.fontSize) < 16) problems.push(`작은 글자: ${name(element)}`);
+    if (hasText && parseFloat(style.fontSize) < 16 && !element.closest('.copyright')) problems.push(`작은 글자: ${name(element)}`);
     if ((!hasText && !isIcon) || element.closest(':disabled')) continue;
     const [one, other] = [luminance(style.color), luminance(behind(isIcon ? element.parentElement : element))];
     const contrast = (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05);

@@ -12,7 +12,7 @@ const uses = (property) => [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].flatMap((
 
 test('정한 크기는 디자인 문서의 표와 같다', () => {
   assert.deepEqual(tokens, {
-    '--size-note': 16, '--size-body': 17, '--size-title': 18, '--size-large': 20, '--size-heading': 24, '--size-number': 28,
+    '--size-small': 14, '--size-note': 16, '--size-body': 17, '--size-title': 18, '--size-large': 20, '--size-heading': 24, '--size-number': 28,
     '--round-mark': 4, '--round-small': 8, '--round-button': 14, '--round': 18,
   });
   for (const [name, size] of Object.entries(tokens)) assert.ok(design.includes(`\`${name}\` | ${size}px |`), name);
@@ -26,6 +26,10 @@ test('글자 크기는 정한 것만 쓴다', () => {
   const named = (value) => /^var\(--size-[a-z]+\)$/.test(value) && value.slice(4, -1) in tokens;
   assert.deepEqual(found.filter(({ value }) => !named(value)).map(({ selector, value }) => `${selector} ${value}`), others);
   assert.deepEqual(uses('font').map(({ value }) => value).filter((value) => value !== 'inherit' && !value.startsWith('var(--size-body)/')), []);
+});
+
+test('14px는 저작권 표시에만 쓴다', () => {
+  assert.deepEqual(uses('font-size').filter(({ value }) => value === 'var(--size-small)').map(({ selector }) => selector), ['.copyright']);
 });
 
 test('색은 이름으로만 쓴다', () => {
