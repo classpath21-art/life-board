@@ -50,14 +50,15 @@ function chart({ entries, key, range, days, today, name, series, hasDates }) {
     hasDates ? [['0', 'start', addDays(today, 1 - days)], ['50%', 'middle', middle], ['100%', 'end', today]].map(([at, anchor, date]) => svg('text', { x: at, y: PLOT_TOP + PLOT_HEIGHT + 26, 'text-anchor': anchor }, shortDate(date))) : null);
 }
 
-export function createMeasuresPage({ load, loadMeasurePlace, actions }) {
+export function createMeasuresPage({ load, loadMeasurePlace, loadMeasureView, saveMeasureView, actions }) {
   const results = h('div', { class: 'measures' });
   const labs = createLabs(actions);
-  const picked = { kind: 'pressure', timing: 'before', days: DEFAULT_PERIOD };
+  const picked = { kind: loadMeasureView(), timing: 'before', days: DEFAULT_PERIOD };
 
   /** 하나를 고르는 줄. 고른 값은 picked에 두고 화면을 다시 그린 뒤 같은 버튼에 초점을 돌려준다. */
   const tabs = (name, label, options) => h('div', { class: 'choices', role: 'group', 'aria-label': label }, options.map(([value, text]) => button(text, () => {
     picked[name] = value;
+    if (name === 'kind') saveMeasureView(value); // 다음에 열 때도 이것부터 보인다.
     refresh();
     results.querySelector(`[data-pick="${name}-${value}"]`)?.focus();
   }, { 'aria-pressed': String(picked[name] === value), 'data-pick': `${name}-${value}` })));

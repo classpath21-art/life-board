@@ -9,6 +9,8 @@ export const MEASURE_PERIODS = [7, 30, 90];
 export const DEFAULT_PERIOD = 30;
 /** 평균을 낼 기록: 집에서 잰 것, 병원에서 잰 것, 모두. */
 export const AVERAGE_PLACES = ['home', 'clinic', 'all'];
+/** 다음에 열 때 먼저 보일 수 있는 것. 가끔 보는 검사 수치는 기억하지 않는다. 처음에는 혈압이다. */
+export const MEASURE_VIEWS = ['pressure', 'sugar'];
 
 /**
  * 일반 성인의 참고 범위. 출처의 숫자와 원문을 확인한 날은 docs/SPEC.md에 있다.

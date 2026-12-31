@@ -12,9 +12,17 @@ const NOT_HERE = new Set(['voice-text', 'bill-paste', 'medicine-paste', 'confirm
 // 이미 지난 일의 날짜라, 연도나 달을 말하지 않으면 지난날로 본다.
 const PAST = new Set(['paid-date', 'paidDate', 'claim-date', 'claim-received', 'deposit-date', 'measure-date', 'lab-date', 'reading-date', 'note-date', 'schedule-anchor']);
 
-export const useVoiceFields = ({ loadDirectVoice }) => startVoiceFields({
-  isOn: loadDirectVoice,
-  isSkipped: (field) => NOT_HERE.has(field.id) || field.matches('.password') || field.closest('.past-row, .past-fill') !== null,
-  isPast: (field) => PAST.has(field.id),
-  today: todayLocal, parts: { h, button, icon }, formatDate: formatFullDate, formatTime,
-});
+let fields = null;
+
+/** 앱을 열 때 한 번 부른다. */
+export function useVoiceFields({ loadDirectVoice }) {
+  fields = startVoiceFields({
+    isOn: loadDirectVoice,
+    isSkipped: (field) => NOT_HERE.has(field.id) || field.matches('.password') || field.closest('.past-row, .past-fill') !== null,
+    isPast: (field) => PAST.has(field.id),
+    today: todayLocal, parts: { h, button, icon }, formatDate: formatFullDate, formatTime,
+  });
+}
+
+/** 화면을 열 때마다 찾기 칸에 말하기를 붙인다. */
+export const pinSearches = (screen) => fields.pinSearches(screen);

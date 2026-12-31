@@ -71,7 +71,7 @@ import { createPayments } from './ui/payments.js';
 import { createPensionForm } from './ui/pension-form.js';
 import { createPensionList, createPensions } from './ui/pensions.js';
 import { cancelListening, useWait } from './voice/listen.js';
-import { useVoiceFields } from './ui/voice-field.js';
+import { pinSearches, useVoiceFields } from './ui/voice-field.js';
 import { useVoiceFill } from './ui/voice-fill.js';
 import { canHash } from './ui/secret.js';
 import { askNote, createNotesPage } from './ui/notes.js';
@@ -1008,7 +1008,7 @@ const installer = createInstaller({
   },
 });
 
-const context = { getInstall: installer.state, load: store.load, loadFolds: store.loadFolds, foldMemory, loadLastBackup: store.loadLastBackup, loadBackupCycle: store.loadBackupCycle, getKeepState: keeper.state, getBackupFolder: () => backupFolder, getBackupLock, loadTheme: store.loadTheme, loadLetters: store.loadLetters, loadSunStyle: store.loadSunStyle, loadFavorites: store.loadFavorites, loadMeasurePlace: store.loadMeasurePlace, loadMeasureClinic: store.loadMeasureClinic, loadDirectVoice: store.loadDirectVoice, loadVoiceWait: store.loadVoiceWait, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
+const context = { getInstall: installer.state, load: store.load, loadFolds: store.loadFolds, foldMemory, loadLastBackup: store.loadLastBackup, loadBackupCycle: store.loadBackupCycle, getKeepState: keeper.state, getBackupFolder: () => backupFolder, getBackupLock, loadTheme: store.loadTheme, loadLetters: store.loadLetters, loadSunStyle: store.loadSunStyle, loadFavorites: store.loadFavorites, loadMeasurePlace: store.loadMeasurePlace, loadMeasureView: store.loadMeasureView, saveMeasureView: store.saveMeasureView, loadMeasureClinic: store.loadMeasureClinic, loadDirectVoice: store.loadDirectVoice, loadVoiceWait: store.loadVoiceWait, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
   theme: createThemePage(context), letters: createLettersPage(context), sun: createSunPage(context), measures: createMeasuresPage(context), favorites: createFavoritesPage(context), folds: createFoldsPage(context), voice: createVoicePage(context), reading: createReadPage(context), backup: createBackupPage(context), backupLock: createBackupLockPage(context), backupCycle: createBackupCyclePage(context), about: createAboutPage(context), version: createVersionPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
@@ -1016,6 +1016,10 @@ const views = {
   payees: createPayeeList(context), payKinds: createPayKindList(context), lifeKinds: createLifeKindList(context), payments: createPayments(context),
   pensions: createPensions(context), pensionList: createPensionList(context),
 };
+
+useWait(store.loadVoiceWait);
+useVoiceFields({ loadDirectVoice: store.loadDirectVoice });
+useVoiceFill({ loadDirectVoice: store.loadDirectVoice });
 
 // 다른 메뉴를 보고 와도 쓰던 내용이 남도록 등록할 때까지 같은 화면을 쓴다.
 let addForm = null;
@@ -1306,6 +1310,7 @@ function show(name, id) {
   current = view;
   refresh();
   container.replaceChildren(view.element);
+  pinSearches(container);
   placeChanged();
   editing = name === 'edit' || name === 'doseTimes' || name === 'questions' || EDITORS[name] ? { element: view.element, start: formState(view.element) } : view.draft ? { element: view.draft, start: formState(view.draft) } : null;
   shownState = { name, id };
@@ -1401,9 +1406,6 @@ const lock = createLock({
   onOpen: () => { if (!document.querySelector('dialog')) focusHeading(); },
 });
 
-useWait(store.loadVoiceWait);
-useVoiceFields({ loadDirectVoice: store.loadDirectVoice });
-useVoiceFill({ loadDirectVoice: store.loadDirectVoice });
 
 // 앱으로 돌아오거나 자정이 지나거나 약 먹을 때가 되면 날짜와 때를 다시 계산한다. 입력 화면은 다시 그리지 않는다.
 document.addEventListener('visibilitychange', () => {

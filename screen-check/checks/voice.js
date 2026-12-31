@@ -205,16 +205,24 @@ export default async function check(open) {
   // 찾기 칸에도 말로 넣는다.
   await app.menu('일정');
   if (!await page.locator('#search').isVisible()) await button('목록').click();
-  await page.locator('#search').click();
+  // 누르기 전부터 말하기가 있고, 눌러도 자판이 열리지 않는다.
+  assert.equal(await speak.count(), 1);
   await app.look('8-search-ready');
   await say('둘째 예시 의원 찾아 줘');
   assert.equal(await value('#search'), '둘째 예시 의원');
   await app.look('8-search');
-  await app.openAll();
-  await page.locator('#find').click();
+  await app.menu('전체');
+  await app.look('8-find-ready');
   await say('글씨 크기');
+  assert.notEqual(await page.evaluate(() => document.activeElement.id), 'find');
   assert.equal(await value('#find'), '글씨 크기');
   await app.look('8-find');
+  // 직접 적으면 전에 들은 말은 지운다. 듣는 중에 다른 화면으로 가면 그만 듣는다.
+  await page.locator('#find').pressSequentially('1');
+  assert.equal(await heard.isVisible().catch(() => false) || await page.locator('.find-box + .field-heard').isVisible(), false);
+  await speak.click();
+  await app.menu('현황판');
+  assert.ok(await page.evaluate(() => window.heard.at(-1).isAborted));
 
   // 약 이름과 비밀번호처럼 잘못 들으면 안 되는 칸에는 두지 않는다.
   await app.openAll();
