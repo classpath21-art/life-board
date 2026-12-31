@@ -8,6 +8,7 @@ import { createChoiceField, createField, dateInput, numberInput, showErrors, tim
 import { formatDate } from './format.js';
 import { AVERAGE_LABEL, KIND_LABEL, PLACE_LABEL, TIMING_LABEL, rangeText } from './measures.js';
 import { createMoreFields } from './more-fields.js';
+import { voiceFill } from './voice-fill.js';
 
 /** parse()는 { ok, fields }나 { ok: false, errors }이다. 저장하면 'saved', extra(close)의 버튼은 저마다의 답을 준다. */
 export function askForm(title, label, { fields, parse, onSave, extra = () => null, onWrong = () => {} }, ...content) {
@@ -51,6 +52,7 @@ export function askMeasure(kind, entry, onSave) {
     onWrong: (errors) => { if (errors.pulse) more.open(); },
     extra: (close) => (entry ? button('삭제', () => close('delete'), { class: 'danger' }) : null),
   },
+  voiceFill(kind, fields, { next: entry ? '수정 저장' : '적기', more: { names: ['pulse', 'memo'], open: more.open } }),
   isPressure ? h('div', { class: 'field-pair' }, fields.high.element, fields.low.element) : [fields.value.element, fields.timing.element],
   fields.place.element, h('div', { class: 'measure-when' }, fields.date.element, fields.time.element), more.element);
 }

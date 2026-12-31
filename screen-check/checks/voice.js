@@ -126,7 +126,7 @@ export default async function check(open) {
 
   // 누른 칸 옆의 말하기: 그 칸에 맞는 값으로 넣고, 알아듣지 못하면 적어 둔 값을 남긴다.
   const speak = page.locator('.field-voice');
-  const heard = page.locator('.field-heard');
+  const heard = page.locator('.field-voice + .field-heard');
   const say = async (text) => {
     await speak.click();
     await page.evaluate((said) => window.heard.at(-1).say(said), text);
@@ -162,6 +162,59 @@ export default async function check(open) {
   await say('25일');
   assert.equal(await page.locator('#measure-date').inputValue(), '2026-12-25');
   await dialog.getByRole('button', { name: '닫기' }).click();
+
+  // 말로 채우기: 한마디로 여러 칸을 채우고 저장은 하지 않는다. 접어 둔 칸을 채웠으면 펼친다.
+  const fill = page.locator('.voice-fill .voice-toggle');
+  const told = page.locator('.voice-fill .field-heard');
+  const fillWith = async (text) => {
+    await fill.click();
+    await page.evaluate((said) => window.heard.at(-1).say(said), text);
+  };
+  const value = (id) => page.locator(id).inputValue();
+  const opened = await listens();
+  await button('혈압 적기').click();
+  assert.equal(await listens(), opened, '창을 열어도 듣지 않는다');
+  await app.look('6-fill-ready');
+  const colorOf = (locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+  await fill.click();
+  await page.waitForTimeout(300);
+  assert.notEqual(await colorOf(fill), await colorOf(dialog.locator('.primary')), '듣는 동안에도 진한 버튼은 하나다');
+  await app.look('6-fill-listening');
+  await page.evaluate(() => window.heard.at(-1).stop());
+  await page.evaluate(() => window.heard.at(-1).stop());
+  await fillWith('128에 82 맥박 70');
+  assert.deepEqual([await value('#measure-high'), await value('#measure-low'), await value('#measure-pulse')], ['128', '82', '70']);
+  await app.has('채운 칸: 위 혈압, 아래 혈압, 맥박', told);
+  await app.look('6-fill');
+  await fillWith('130');
+  await app.has('혈압의 숫자를 정하지 못해', told);
+  assert.equal(await value('#measure-high'), '128');
+  await fill.click();
+  await page.locator('#measure-high').pressSequentially('1');
+  assert.ok(await page.evaluate(() => window.heard.at(-1).isAborted));
+  await fill.click();
+  await dialog.getByRole('button', { name: '닫기' }).click();
+  await page.waitForFunction(() => window.heard.at(-1).isAborted);
+  await app.menu('현황판');
+  await page.locator('main').getByRole('button', { name: '예시 의원 다녀왔어요?', exact: true }).click();
+  await fillWith('진료비 만 이천 원 약값 팔천 원 들은 말 물을 자주 마시기');
+  assert.deepEqual([await value('#visit-treatment-cost'), await value('#visit-medicine-cost'), await value('#visit-advice')], ['12,000', '8,000', '물을 자주 마시기']);
+  await app.look('7-fill-visit');
+  await dialog.getByRole('button', { name: '닫기' }).click();
+
+  // 찾기 칸에도 말로 넣는다.
+  await app.menu('일정');
+  if (!await page.locator('#search').isVisible()) await button('목록').click();
+  await page.locator('#search').click();
+  await app.look('8-search-ready');
+  await say('둘째 예시 의원 찾아 줘');
+  assert.equal(await value('#search'), '둘째 예시 의원');
+  await app.look('8-search');
+  await app.openAll();
+  await page.locator('#find').click();
+  await say('글씨 크기');
+  assert.equal(await value('#find'), '글씨 크기');
+  await app.look('8-find');
 
   // 약 이름과 비밀번호처럼 잘못 들으면 안 되는 칸에는 두지 않는다.
   await app.openAll();

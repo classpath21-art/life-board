@@ -15,7 +15,7 @@ export const FEATURES = [
   { key: 'addMedicine', name: '약 등록', path: '등록 → 약', words: '처방 복용 추가 새로 넣기 약봉투' },
   { key: 'addPayment', name: '납부 등록', path: '등록 → 납부', words: '고지서 공과금 요금 세금 추가 새로 넣기 돈 내기' },
   { key: 'addLife', name: '생활 일정 등록', path: '등록 → 생활', words: '생일 생신 기념일 제사 모임 약속 청소 필터 교체 점검 수리 자동차 검사 정비 서류 스케줄 할 일 새로 넣기' },
-  { key: 'speak', name: '말로 등록', path: '등록 → 맨 위', words: '음성 마이크 목소리 말하기 말로 입력' },
+  { key: 'speak', name: '말로 등록', path: '등록 → 맨 위', words: '음성 마이크 목소리 말하기 말로 입력 말로 채우기' },
   { key: 'bill', name: '고지서 글자로 채우기', path: '등록 → 납부', words: '붙여넣기 복사 문자 사진' },
   { key: 'board', name: '현황판', path: '아래 메뉴', words: '홈 처음 화면 오늘 할 일 확인할 일' },
   { key: 'list', name: '일정 목록', path: '아래 메뉴 → 일정', words: '예정 지난 일정 완료 이력 취소 검색' },

@@ -9,8 +9,10 @@
 | `words.js` | 알아듣는 말의 목록. 말을 더할 때는 여기만 고친다 | 아니요 |
 | `values.js` | 날짜, 시간, 금액, 숫자, 전화번호, 반복 읽기 | 아니요 |
 | `sentence.js` | 한 문장을 칸 목록에 맞춰 나누기 | 아니요 |
+| `form.js` | 한마디를 창 하나의 여러 숫자 칸에 나누기 | 아니요 |
 | `listen.js` | 목소리를 글자로 바꾸기. **목소리가 브라우저 회사(크롬은 구글)의 서버로 간다** | 예 |
 | `field.js` | 누른 칸 옆의 말하기 버튼 | 예 |
+| `fill.js` | 창 맨 위의 말로 채우기 버튼 | 예 |
 
 날짜 계산은 `../rules/dates.js`를 함께 쓴다. 다른 앱으로 옮길 때는 이 폴더와 `dates.js`를 옮기고 `values.js`의 가져오는 경로만 고친다.
 
@@ -36,7 +38,18 @@ fillKind(read, lend);
 
 ## 칸 하나에 말하기
 
-`startVoiceFields`를 한 번 부르면 `class`가 `field`인 묶음 바로 안의 입력칸에 모두 붙는다. 무엇을 적는 칸인지는 `type`과 `inputmode`로 안다. 모양은 `css/style.css`의 `.has-voice`, `.field-voice`, `.field-heard`이다. 쓰는 보기는 `js/ui/voice-field.js`에 있다.
+`startVoiceFields`를 한 번 부르면 `class`가 `field`나 `find-box`(찾기 칸)인 묶음 바로 안의 입력칸에 모두 붙는다. 무엇을 적는 칸인지는 `type`과 `inputmode`로 안다. 모양은 `css/style.css`의 `.has-voice`, `.field-voice`, `.field-heard`이다. 쓰는 보기는 `js/ui/voice-field.js`에 있다.
+
+## 한마디로 여러 숫자 칸
+
+이름을 붙여 말한 숫자와 차례로 말한 숫자를 읽는다. 말하지 않은 칸은 `values`에 없고, 정할 수 없는 것은 `unclear`에 이름을 준다. 칸 목록의 모양은 `form.js`의 맨 위에 있다. 버튼까지 쓰려면 `fill.js`의 `createVoiceFill`에 `apply(values)`를 넘긴다.
+
+```js
+import { readForm } from './voice/form.js';
+
+const box = { numbers: [{ labels: ['크기'], names: ['width', 'height'], isDefault: true }, { labels: ['무게'], names: ['weight'], isDecimal: true }] };
+readForm('30에 20 무게는 1.5킬로', box, '2027-01-01').values; // { width: '30', height: '20', weight: '1.5' }
+```
 
 ## 지킬 것
 

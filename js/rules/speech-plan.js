@@ -43,3 +43,21 @@ export const speechPlan = (data) => ({
     ] },
   ],
 });
+
+// 한마디로 여러 칸을 채우는 창: 혈압 적기, 혈당 적기, 방문 기록. 모양은 js/voice/form.js에 있다.
+const TIMING = { name: 'timing', options: [['before', /공복|식전|(?:밥\s*)?먹기\s*전/], ['after', /식후|(?:밥\s*)?먹고|(?:밥\s*)?먹은/]] };
+const PLACE = { name: 'place', options: [['clinic', /병원에서(?:\s*(?:잰|쟀는데|재니))?/], ['home', /집에서(?:\s*(?:잰|쟀는데|재니))?/]] };
+const PRESSURE = { labels: ['혈압'], names: ['high', 'low'] };
+
+/** 창마다 보기로 보여 줄 말(example)과 칸 목록(form). */
+export const speechForms = {
+  pressure: { example: '128에 82 맥박 70', form: {
+    numbers: [{ ...PRESSURE, isDefault: true }, { labels: ['위', '수축기', '최고'], names: ['high'] }, { labels: ['아래', '이완기', '최저'], names: ['low'] }, { labels: ['맥박', '심박수'], names: ['pulse'] }],
+    picks: [PLACE], date: 'date', time: 'time', memo: 'memo',
+  } },
+  sugar: { example: '공복 110', form: { numbers: [{ labels: ['혈당', '당'], names: ['value'], isDefault: true }], picks: [TIMING, PLACE], date: 'date', time: 'time', memo: 'memo' } },
+  visit: { example: '진료비 만 이천 원 약값 팔천 원', form: {
+    numbers: [{ labels: ['진료비', '병원비', '치료비'], names: ['treatmentCost'], isMoney: true }, { labels: ['약값', '약제비', '약국'], names: ['medicineCost'], isMoney: true }, PRESSURE, { labels: ['혈당'], names: ['sugar'] }],
+    picks: [TIMING], texts: [{ name: 'advice', labels: ['들은 말', '들은말'] }],
+  } },
+};

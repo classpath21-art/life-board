@@ -1,8 +1,8 @@
-// 말한 글자에서 날짜, 시간, 금액, 숫자, 반복을 읽는다. 한 문장을 나누는 sentence.js와 칸 하나를 채우는 field.js가 함께 쓴다.
+// 말한 글자에서 날짜, 시간, 금액, 숫자, 반복을 읽는다. 한 문장을 나누는 sentence.js, 여러 칸을 채우는 form.js, 칸 하나를 채우는 field.js가 함께 쓴다.
 // 숫자는 "2시"와 "두 시"처럼 두 가지로 온다. 정해진 말만 알아듣고 찾지 못한 것은 null로 둔다.
 
 import { addDays, addMonths, daysBetween, endOfMonth, isValidDate, weekday } from '../rules/dates.js';
-import { AROUND_NUMBER, FILLERS, NUMBER_UNITS } from './words.js';
+import { AROUND_NUMBER, FILLERS, NUMBER_UNITS, SEARCHING } from './words.js';
 
 /** 말이 끊긴 뒤 이어 말하기를 기다리는 시간(초). 0이면 브라우저가 멈출 때 바로 끝낸다. */
 export const VOICE_WAITS = [0, 3, 6];
@@ -49,7 +49,7 @@ function readBelowMan(text) {
   return total + Number(current);
 }
 
-function readNumber(text) {
+export function readNumber(text) {
   const compact = text.replace(/[,\s]/g, '');
   if (Object.hasOwn(NATIVE, compact)) return NATIVE[compact];
   const [head, tail, ...rest] = compact.split('만');
@@ -240,7 +240,7 @@ function readPhoneIn(text) {
 
 /**
  * 칸 하나에 말한 것을 그 칸에 넣을 값으로 바꾼다. { value, guessed }이고 찾지 못하면 null이다.
- * kind는 'number', 'decimal', 'phone', 'date', 'time', 'text'이다. 새로운 칸의 종류는 여기에 더한다.
+ * kind는 'number', 'decimal', 'phone', 'date', 'time', 'search', 'text'이다. 새로운 칸의 종류는 여기에 더한다.
  * isPast이면 연도나 달을 말하지 않은 날짜를 지난날로, isDays이면 "삼십일"을 30으로 본다. guessed는 오전인지 말하지 않아 오후로 본 시간이다.
  */
 export function readField(kind, text, { today, isPast = false, isDays = false } = {}) {
@@ -254,6 +254,7 @@ export function readField(kind, text, { today, isPast = false, isDays = false } 
       const { time, guessed } = readTime(createReader(tidy(text)));
       return found(time, guessed);
     }
+    case 'search': return found(tidy(text).replace(new RegExp(`[\\s,.]*(?:${SEARCHING.join('|')})[.!?\\s]*$`), '').replace(/[.!?]+$/, '').trim());
     default: return found(text.trim()); // 글을 적는 칸은 들은 그대로 둔다.
   }
 }

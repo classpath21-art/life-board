@@ -108,7 +108,7 @@ function readRest(said, names, { drop = [] }, today, isPast) {
 const PLEASED = `(?:\\s*${any(PLEASE)})+`;
 const MEMO_BEFORE = new RegExp(`^(.*\\S)[\\s,.]+${any(MEMO)}(?:에는|는|은|에|로|${PLEASED})?[\\s,:]+(?!${any(PLEASE)}(?:[\\s.!?]|$))(\\S.*)$`);
 const MEMO_AFTER = new RegExp(`^(.*\\S)\\s+([^\\s]+?)\\s*(?:(?:이?라고|으?로)\\s*${any(MEMO)}(?:${PLEASED})?|\\s${any(MEMO)}${PLEASED})[.!?\\s]*$`);
-function splitMemo(said) {
+export function splitMemo(said) {
   // 음성 인식은 "가족 으로"처럼 조사를 띄어 쓰기도 한다.
   const after = said.replace(new RegExp(`\\s+(?=(?:이?라고|으로)\\s*${any(MEMO)})`), '').match(MEMO_AFTER);
   if (after) return { said: after[1], memo: after[2], isGuessed: true };
