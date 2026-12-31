@@ -21,7 +21,7 @@ export default async function check(open) {
 
   await openNotes(app);
   assert.equal(await app.title(), '일기·아이디어');
-  await app.hasNot('적은 것에서 찾기');
+  assert.equal(await page.locator('#note-search').isVisible(), false);
   await app.look('1-empty');
   await write('일기', '  ');
   await app.has('내용을 적어 주세요');
@@ -42,17 +42,20 @@ export default async function check(open) {
   await app.has('적은 것 1개');
   await app.hasNot('선반');
   await group('볼 것').getByRole('button', { name: '모두' }).click();
-  await app.hasNot('적은 것에서 찾기');
+  assert.equal(await page.locator('#note-search').isVisible(), false);
 
   // 고치고 지운다. 되돌릴 수 있다.
   await main.locator('.row').filter({ hasText: '산책' }).click();
   await page.locator('#note-date').fill('2026-12-20');
   await page.locator('#note-edit').fill('예시 산책을 1시간 했다.');
+  await page.locator('#note-date').fill('2026-10-20');
   await app.look('3-edit');
   await dialog.locator('button[type=submit]').click();
   await app.toasted('고쳤습니다');
   await dialog.waitFor({ state: 'detached' });
-  await app.has('12월 20일 (일)');
+  // 날짜를 고치면 그 달로 옮겨 간다.
+  await app.has('2026년 10월');
+  await app.has('10월 20일 (화)');
   await app.settle();
   await main.locator('.row').filter({ hasText: '산책' }).click();
   await dialog.getByRole('button', { name: '삭제' }).click();
@@ -75,12 +78,22 @@ export default async function check(open) {
   data.notes = Array.from({ length: 30 }, (_, index) => ({ id: `note-${index}`, kind: index % 3 ? 'diary' : 'idea', date: `2026-11-${String(index + 1).padStart(2, '0')}`, text: `예시 메모 ${index + 1}. 오늘 있었던 일을 짧게 적은 글입니다.` }));
   const many = await open({ data });
   await openNotes(many);
+  // 이번 달에 적은 것이 없으면 적은 것이 있는 마지막 달부터 보여준다.
+  await many.has('2026년 11월');
+  await many.has('적은 것 30개');
   await many.has('그 앞의 23개');
+  assert.equal(await many.button('이전 달').isDisabled(), true);
+  await many.button('다음 달').click();
+  await many.has('2026년 12월');
+  await many.has('이 달에 적은 것이 없습니다');
+  assert.equal(await many.button('다음 달').isDisabled(), true);
+  await many.button('이전 달').click();
   await many.look('5-many');
   await many.page.locator('#note-search').fill('예시');
   await many.hasNot('그 앞의');
   await many.page.locator('#note-search').fill('메모 30.');
-  await many.has('적은 것 1개');
+  await many.has('찾은 것 1개');
+  await many.hasNot('2026년 11월');
   await many.page.locator('#note-search').fill('없는 말');
   await many.has('찾는 말이 든 것이 없습니다');
   // 찾는 말은 쓰던 내용이 아니라서 묻지 않고 나간다.

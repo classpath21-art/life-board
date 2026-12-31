@@ -738,7 +738,8 @@ const actions = {
   notes: () => navigate('notes'),
   /** 적었으면 true. 못 적었으면 알린다. */
   addNote: (fields) => changeNotes((data) => addNote(data, fields), '적었습니다.'),
-  async openNote(note) {
+  /** onSaved(날짜)는 화면이 그 달을 보여주게 한다. */
+  async openNote(note, onSaved) {
     if (isDoubleTap()) return;
     let result = null;
     let before = null;
@@ -749,7 +750,10 @@ const actions = {
       });
       return result;
     });
-    if (answer === 'saved') afterNotes(result, before, '고쳤습니다.');
+    if (answer === 'saved') {
+      onSaved(result.data.notes.find(({ id }) => id === note.id).date);
+      afterNotes(result, before, '고쳤습니다.');
+    }
     if (answer === 'delete' && await confirmDeleteNote(note.text)) changeNotes((data) => removeNote(data, note.id), '삭제했습니다.');
   },
   install: () => installer.start(installer.state().way),

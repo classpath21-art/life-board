@@ -1,13 +1,14 @@
-// 일기·아이디어 화면: 짧게 적기, 구분과 낱말로 골라 보기, 고치고 지우는 창.
+// 일기·아이디어 화면: 짧게 적기, 달마다 넘겨 보기, 구분과 낱말로 골라 보기, 고치고 지우는 창.
 
-import { todayLocal } from '../rules/dates.js';
+import { addMonths, todayLocal } from '../rules/dates.js';
 import { MAX_NOTE_LENGTH } from '../rules/items.js';
-import { findNotes, noteLength, parseNote } from '../rules/notes.js';
+import { findNotes, noteLength, noteMonths, parseNote } from '../rules/notes.js';
 import { button, h } from './dom.js';
 import { createChoiceField, createField, dateInput } from './field.js';
 import { foldDetails } from './fold.js';
-import { formatDate } from './format.js';
+import { formatDate, formatMonth } from './format.js';
 import { backTo, pageHead } from './heading.js';
+import { icon } from './icon.js';
 import { askForm } from './measure-form.js';
 import { storageProblem } from './problem.js';
 import { rowAction } from './row.js';
@@ -26,7 +27,7 @@ function choices(label, options, get, onPick) {
 
 /** 글자 수를 세어 보여주는 글 칸. before()는 글자 수의 앞에 둘 글이다. */
 function createTextField(id, label, before = () => '') {
-  const field = createField(id, label, h('textarea', { rows: '3', placeholder: '짧게 적어 두세요' }), 'note');
+  const field = createField(id, label, h('textarea', { rows: '2', class: 'short', placeholder: '짧게 적어 두세요' }), 'note');
   const count = h('p', { class: 'hint' });
   const update = () => { count.textContent = `${before()}${noteLength(field.control.value)}/${MAX_NOTE_LENGTH}자`; };
   field.control.addEventListener('input', update);
@@ -38,6 +39,7 @@ function createTextField(id, label, before = () => '') {
 export function createNotesPage({ load, actions }) {
   let kind = 'diary';
   let shown = 'all';
+  let month = null; // 넘겨 보는 달. null이면 적은 것이 있는 마지막 달이다.
   const text = createTextField('note-text', '새로 적기', () => `${formatDate(todayLocal(), todayLocal())} · `);
   const form = h('form', { class: 'sheet', novalidate: true, onsubmit: (event) => {
     event.preventDefault();
@@ -48,6 +50,7 @@ export function createNotesPage({ load, actions }) {
       return;
     }
     // 저장하지 못하면 쓰던 글을 남긴다.
+    month = null;
     if (!actions.addNote(parsed.fields)) return;
     text.control.value = '';
     text.update();
@@ -58,20 +61,30 @@ export function createNotesPage({ load, actions }) {
     choices('적을 것', Object.entries(KIND_LABEL), () => kind, (value) => { kind = value; }),
     text.element, h('div', { class: 'form-actions' }, h('button', { type: 'submit', class: 'primary wide' }, '적기'))));
 
-  const search = h('input', { type: 'search', id: 'note-search', autocomplete: 'off', oninput: () => refresh() });
+  const search = h('input', { type: 'search', id: 'note-search', autocomplete: 'off', placeholder: '적은 것에서 찾기', 'aria-label': '적은 것에서 찾기', oninput: () => refresh() });
   const filter = h('div');
   const drawFilter = () => filter.replaceChildren(choices('볼 것', [['all', '모두'], ...Object.entries(KIND_LABEL)], () => shown, (value) => { shown = value; refresh(); }));
   drawFilter();
   const title = h('h2', { class: 'section-title' });
-  const finder = h('div', { class: 'field' }, h('label', { for: 'note-search' }, '적은 것에서 찾기'), search);
+  const finder = h('div', { class: 'find-box' }, icon('search'), search);
   const results = h('div');
-  const list = h('section', { class: 'group' }, title, filter, finder, results);
+  const steps = h('div', { class: 'month-steps' });
+  const list = h('section', { class: 'group' }, title, filter, finder, steps, results);
+
+  function drawSteps(now, { first, last }) {
+    const step = (direction, label, content) => button(content, () => {
+      month = addMonths(`${now}-01`, direction).slice(0, 7);
+      refresh();
+      steps.querySelector(`[aria-label="${label}"]:not(:disabled)`)?.focus();
+    }, { 'aria-label': label, disabled: direction < 0 ? now <= first : now >= last });
+    steps.replaceChildren(step(-1, '이전 달', [icon('next', 'back'), '이전']), h('h3', { role: 'status' }, formatMonth(now)), step(1, '다음 달', ['다음', icon('next')]));
+  }
   const element = h('div', { class: 'narrow notes' }, backTo('전체', () => actions.settings()), pageHead(['note', 'evening'], '일기·아이디어'), form, list,
     h('p', { class: 'hint' }, '이 휴대폰에만 저장되고 백업 파일에도 들어갑니다. 휴대폰 안에서는 암호화하지 않으니, 남이 볼까 걱정되면 앱 잠금과 백업 파일 잠금을 켜 두세요.'));
 
   const row = (note, today) => button([h('span', { class: 'row-text' },
     h('span', {}, h('span', { class: `month-badge note-${note.kind}` }, KIND_LABEL[note.kind]), ' ', h('span', { class: 'row-note' }, formatDate(note.date, today))),
-    h('span', { class: 'note-text' }, note.text)), rowAction('수정')], () => actions.openNote(note), { class: 'row' });
+    h('span', { class: 'note-text' }, note.text)), rowAction('수정')], () => actions.openNote(note, (date) => { month = date.slice(0, 7); }), { class: 'row' });
 
   function refresh() {
     const today = todayLocal();
@@ -80,17 +93,21 @@ export function createNotesPage({ load, actions }) {
     form.hidden = !result.ok;
     list.hidden = result.ok && result.data.notes.length === 0;
     title.hidden = filter.hidden = !result.ok;
-    finder.hidden = true;
+    finder.hidden = steps.hidden = true;
     if (!result.ok) {
       results.replaceChildren(storageProblem(result, actions));
       return;
     }
     const isFound = search.value.trim() !== '';
     finder.hidden = !isFound && result.data.notes.length <= FEW;
-    const notes = findNotes(result.data.notes, { kind: shown, query: search.value });
-    title.textContent = `적은 것 ${notes.length}개`;
+    const range = noteMonths(result.data.notes, today);
+    const now = month ?? range.latest;
+    steps.hidden = isFound; // 찾을 때는 모든 달에서 찾는다.
+    drawSteps(now, range);
+    const notes = findNotes(result.data.notes, { kind: shown, query: search.value, month: isFound ? null : now });
+    title.textContent = isFound ? `찾은 것 ${notes.length}개` : `적은 것 ${notes.length}개`;
     const rows = notes.map((note) => row(note, today));
-    results.replaceChildren(notes.length === 0 ? h('p', { class: 'none' }, isFound ? '찾는 말이 든 것이 없습니다.' : `적은 ${{ all: '것이', diary: '일기가', idea: '아이디어가' }[shown]} 없습니다.`)
+    results.replaceChildren(notes.length === 0 ? h('p', { class: 'none' }, isFound ? '찾는 말이 든 것이 없습니다.' : `이 달에 적은 ${{ all: '것이', diary: '일기가', idea: '아이디어가' }[shown]} 없습니다.`)
       : h('div', { class: 'sheet' }, isFound ? rows : rows.slice(0, SHOWN),
         !isFound && rows.length > SHOWN ? foldDetails(`그 앞의 ${rows.length - SHOWN}개`, ...rows.slice(SHOWN)) : null));
   }

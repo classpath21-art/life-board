@@ -823,6 +823,7 @@ summary > .fold-mark { flex: none; }
 .group-note { margin: 0 0.375rem 0.5rem; }
 .note-idea { background: light-dark(#fdeecb, #3d331a); }
 .note-text { overflow-wrap: anywhere; white-space: pre-line; }
+.notes .find-box { margin-bottom: 0.75rem; }
 .notes form { margin-bottom: 1.25rem; }
 .notes form .form-actions { margin-top: 0.75rem; }
 .life-note { margin: 0.75rem 0.375rem; }
@@ -832,6 +833,7 @@ summary > .fold-mark { flex: none; }
 
 /* 월별 납부. */
 .month-steps { display: grid; grid-template-columns: auto 1fr auto; align-items: center; margin-bottom: 0.75rem; text-align: center; }
+.month-steps h3 { font-size: var(--size-title); }
 .month-steps button { display: flex; align-items: center; justify-content: center; gap: 0.25rem; padding-inline: 0.75rem; }
 /* 지출이 늘면 살펴볼 것이라 빨강, 줄면 파랑. 같으면 기본색이다. */
 .pay-facts > p { padding-block: 0.625rem; }
