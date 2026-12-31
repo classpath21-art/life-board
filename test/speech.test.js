@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readDateField, readNumberField, readPhoneField, readSpeech, readTimeField } from '../js/rules/speech.js';
+import { readSpeech } from '../js/rules/speech.js';
+import { readField } from '../js/rules/spoken-values.js';
 
 // 2026-12-28은 월요일이다.
 const today = '2026-12-28';
@@ -18,7 +19,7 @@ const repeat = (text) => read(text).repeat;
 
 test('방문을 한 문장으로 말하면 병원, 날짜, 시간, 반복을 찾는다', () => {
   assert.deepEqual(read('다음 주 화요일 오후 2시 30분 예시의원 두 달에 한번'), {
-    type: 'visit', isMedicine: false, lifeKindId: null, title: '예시의원', clinic: { id: 'a', isMany: false }, payee: { id: null, isMany: false },
+    type: 'visit', isMedicine: false, lifeKindId: null, title: '예시의원', memo: null, clinic: { id: 'a', isMany: false }, payee: { id: null, isMany: false },
     date: '2027-01-05', weekdayDiffers: false, time: '14:30', timeGuessed: false, amount: null, repeat: { kind: 'everyNMonths', months: 2 },
   });
 });
@@ -174,18 +175,55 @@ test('병원도 납부도 아닌 말은 생활로 보고, 직접 만든 종류�
   assert.equal(life('혈압약 처방')[0], null);
 });
 
+test('메모라고 말한 뒤의 말은 메모에 넣는다', () => {
+  const parts = (text) => { const { type, title, date: day, memo } = read(text); return [type, title, day, memo]; };
+  assert.deepEqual(parts('책 반납 이번 주 일요일 예시도서관 메모는 가족 책'), ['life', '예시도서관', '2027-01-03', '가족 책']);
+  // 메모의 날짜와 금액은 읽지 않는다.
+  assert.deepEqual(parts('책 반납 내일 메모 1월 5일에 빌린 책이라고 적어 줘'), ['life', '', '2026-12-29', '1월 5일에 빌린 책']);
+  assert.deepEqual([read('예시의원 내일 메모에 신분증 챙기기').clinic.id, read('예시의원 내일 메모에 신분증 챙기기').memo], ['a', '신분증 챙기기']);
+  assert.deepEqual([read('관리비 10만 원 메모는 2만 원 더 나옴').amount, read('메모장 사기 내일').memo, read('메모 정리 내일').memo], [100000, null, null]);
+});
+
+const field = (kind, text, options) => readField(kind, text, { today, ...options })?.value ?? null;
+
+// 새로 알아듣게 한 말은 이 표에 더한다. [말, 종류, 생활 종류, 누구·무엇, 날짜]
+test('말의 순서와 말투가 달라도 같은 칸에 넣는다', () => {
+  const book = ['life', 'book', '예시도서관', '2027-01-03'];
+  const sunday = '2027-01-03';
+  for (const [text, ...expected] of [
+    ['책 반납 일요일 예시도서관', ...book],
+    ['이번 주 일요일에 예시도서관에 책 반납', ...book],
+    ['일요일까지 책 반납해야 해 예시도서관', ...book],
+    ['예시도서관에 책 반납하는 거 이번 주 일요일이야', ...book],
+    ['음 그러니까 일요일에 예시도서관 책 반납', ...book],
+    ['책을 일요일에 반납해야 돼', 'life', 'book', '', sunday],
+    ['책 반납하는 날 일요일이에요 꼭', 'life', 'book', '', sunday],
+    ['엄마 생일이 1월 3일이야', 'life', 'birthday', '엄마', sunday],
+    ['일요일에 우체국 가야 돼', 'life', null, '우체국', sunday],
+    ['일요일에 우산 수선 있어', 'life', null, '우산 수선', sunday],
+    ['아이 학교 상담 일요일', 'life', null, '아이 학교 상담', sunday],
+    ['일요일에 친구 만나기로 했어', 'life', null, '친구 만나기', sunday],
+    ['담 주 일요일 친구 만나기', 'life', null, '친구 만나기', '2027-01-10'],
+    ['일요일 이야기 모임 추가해 줘', 'life', null, '이야기 모임', sunday],
+  ]) {
+    const { type, lifeKindId, title, date: day } = read(text);
+    assert.deepEqual([type, lifeKindId, title, day], expected, text);
+  }
+  assert.deepEqual(['어 관리비가 십만 원 나왔어 30일까지 내야 돼', '30일까지 관리비 십만 원 내야 돼'].map((text) => { const { payee, amount: money, date: day } = read(text); return [payee.id, money, day]; }), [['p', 100000, '2026-12-30'], ['p', 100000, '2026-12-30']]);
+});
+
 test('칸 하나에 말한 숫자를 읽는다', () => {
-  for (const text of ['만 이천 원', '1만 2천원', '12,000원', '12000']) assert.equal(readNumberField(text), '12000', text);
-  for (const text of ['백이십팔', '128이요', '백이십팔이요', '128 입니다.']) assert.equal(readNumberField(text), '128', text);
-  for (const text of ['사구이공', '4 9 2 0', '4920']) assert.equal(readNumberField(text), '4920', text);
-  assert.deepEqual([readNumberField('팔십일'), readNumberField('30일'), readNumberField('삼십일', { isDays: true })], ['81', '30', '30']);
-  assert.deepEqual(['칠 점 일', '7.1', '7.1%', '오점칠 퍼센트'].map((text) => readNumberField(text, { isDecimal: true })), ['7.1', '7.1', '7.1', '5.7']);
+  for (const text of ['만 이천 원', '1만 2천원', '12,000원', '12000']) assert.equal(field('number', text), '12000', text);
+  for (const text of ['백이십팔', '음 백이십팔 나왔어', '약 128 정도', '128이요', '백이십팔이요', '128 입니다.']) assert.equal(field('number', text), '128', text);
+  for (const text of ['사구이공', '4 9 2 0', '4920']) assert.equal(field('number', text), '4920', text);
+  assert.deepEqual([field('number', '팔십일'), field('number', '30일'), field('number', '삼십일', { isDays: true })], ['81', '30', '30']);
+  assert.deepEqual(['칠 점 일', '7.1', '7.1%', '오점칠 퍼센트'].map((text) => field('decimal', text)), ['7.1', '7.1', '7.1', '5.7']);
   // 숫자가 둘이거나, 알 수 없거나, 소수점을 받지 않는 칸이면 넣지 않는다.
-  for (const text of ['128에 82', '128 82', '육십이요', '7.1', '안녕', '']) assert.equal(readNumberField(text), null, text);
+  for (const text of ['128에 82', '128 82', '육십이요', '7.1', '안녕', '']) assert.equal(field('number', text), null, text);
 });
 
 test('칸 하나에 말한 날짜, 시간, 전화번호를 읽는다', () => {
-  assert.deepEqual([readDateField('25일', today), readDateField('25일', today, true), readDateField('다음 주 금요일', today), readDateField('안녕', today)], ['2027-01-25', '2026-12-25', '2027-01-08', null]);
-  assert.deepEqual([readTimeField('오후 두 시 반').time, readTimeField('세 시').guessed, readTimeField('안녕').time], ['14:30', true, null]);
-  assert.deepEqual([readPhoneField('공이 공공공 공공공공'), readPhoneField('02-000-0000'), readPhoneField('예시')], ['020000000', '020000000', null]);
+  assert.deepEqual([field('date', '25일'), field('date', '25일', { isPast: true }), field('date', '다음 주 금요일'), field('date', '안녕')], ['2027-01-25', '2026-12-25', '2027-01-08', null]);
+  assert.deepEqual([field('time', '오후 두 시 반'), readField('time', '세 시').guessed, field('time', '안녕')], ['14:30', true, null]);
+  assert.deepEqual([field('phone', '공이 공공공 공공공공'), field('phone', '02-000-0000'), field('phone', '예시')], ['020000000', '020000000', null]);
 });
