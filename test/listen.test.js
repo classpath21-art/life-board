@@ -14,7 +14,7 @@ globalThis.SpeechRecognition = class {
     this.onend();
   }
 };
-const { cancelListening, listen, useWait } = await import('../js/ui/listen.js');
+const { cancelListening, listen, useWait } = await import('../js/voice/listen.js');
 
 function begin() {
   made.length = 0;

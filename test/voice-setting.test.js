@@ -70,7 +70,7 @@ test('음성 기능은 listen.js와 speak.js만 쓰고, 그 밖에 밖으로 보
   const root = new URL('../js/', import.meta.url);
   const files = readdirSync(root, { recursive: true }).filter((file) => file.endsWith('.js'));
   const using = (pattern) => files.filter((file) => pattern.test(readFileSync(new URL(file, root), 'utf8'))).map((file) => file.replaceAll('\\', '/'));
-  assert.deepEqual(using(/SpeechRecognition/), ['ui/listen.js']);
+  assert.deepEqual(using(/SpeechRecognition/), ['voice/listen.js']);
   assert.deepEqual(using(/globalThis\.speechSynthesis|SpeechSynthesisUtterance/), ['ui/speak.js']);
   assert.deepEqual(using(/\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|getUserMedia|RTCPeerConnection/), []);
 });

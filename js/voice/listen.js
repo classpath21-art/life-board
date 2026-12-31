@@ -1,7 +1,7 @@
-// 말로 등록의 구글 음성 인식. 마이크를 쓰고 목소리를 밖으로 보내는 유일한 파일이다.
+// 목소리를 글자로 바꾼다. 마이크를 쓰고 목소리를 밖으로 보내는 유일한 파일이다.
 // 브라우저의 음성 인식을 쓰므로 목소리는 브라우저 회사의 서버(크롬은 구글)로 간다. 설정에서 동의하고 골랐을 때만 부른다.
 
-import { MAX_LISTENING } from '../rules/spoken-values.js';
+import { MAX_LISTENING } from './values.js';
 
 const Recognition = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition;
 

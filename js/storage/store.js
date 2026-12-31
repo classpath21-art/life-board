@@ -6,7 +6,7 @@ import { SCHEMA_VERSION, emptyData, upgradeData, validateData } from '../rules/i
 import { DEFAULT_FOLDS, foldsProblem } from '../rules/folds.js';
 import { DEFAULT_LETTERS, lettersProblem } from '../rules/letters.js';
 import { BACKUP_CYCLES, DEFAULT_BACKUP_CYCLE } from '../rules/backup.js';
-import { DEFAULT_VOICE_WAIT, VOICE_WAITS } from '../rules/spoken-values.js';
+import { DEFAULT_VOICE_WAIT, VOICE_WAITS } from '../voice/values.js';
 import { DEFAULT_FAVORITES, favoritesProblem } from '../rules/favorites.js';
 import { INSTALL_MARKS } from '../rules/install.js';
 import { AVERAGE_PLACES } from '../rules/measures.js';
