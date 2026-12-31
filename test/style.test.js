@@ -45,3 +45,12 @@ test('모서리는 정한 것만 쓴다', () => {
   const named = (value) => value === '0' || value === '50%' || (/^var\(--round[a-z-]*\)$/.test(value) && value.slice(4, -1) in tokens);
   assert.deepEqual(found.filter(({ value }) => !named(value)).map(({ selector, value }) => `${selector} ${value}`), pictures);
 });
+
+test('오늘 복용의 해는 앱 아이콘과 하늘, 언덕, 해가 같다', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const icon = read('../icons/icon.svg');
+  const colors = [...icon.matchAll(/fill="(#[0-9a-f]{6})"/g)].map((match) => match[1]);
+  const sun = [css.match(/--sun-sky: (#[0-9a-f]{6})/)[1], ...[1, 2, 3].map((nth) => css.match(new RegExp(`\\.sun-hills path:nth-child\\(${nth}\\) \\{ fill: (#[0-9a-f]{6})`))[1]), css.match(/\.sun-disc \{ fill: (#[0-9a-f]{6})/)[1]];
+  assert.deepEqual(sun, colors);
+  for (const [, hill] of icon.matchAll(/<path d="(M0 [^"]+)" fill/g)) assert.ok(read('../js/ui/sun.js').includes(hill), hill);
+});
