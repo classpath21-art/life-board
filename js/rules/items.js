@@ -3,9 +3,9 @@
 import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 24;
+export const SCHEMA_VERSION = 25;
 
-const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses', 'questions', 'measures', 'measureRanges', 'claims', 'labTests', 'labs', 'meterReadings', 'lifeKinds'];
+const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses', 'questions', 'measures', 'measureRanges', 'claims', 'labTests', 'labs', 'meterReadings', 'lifeKinds', 'notes'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
 const TYPE_KEYS = {
   payment: ['payeeId', 'amount', 'repeat', 'skipped'],
@@ -67,6 +67,10 @@ const PAY_KINDS = [
 export const METER_KINDS = { gas: 'm³', electricity: 'kWh', water: 'm³' };
 export const MAX_READING = 9999999;
 
+/** 짧은 메모의 구분과 글자 수의 한도. */
+export const NOTE_KINDS = ['diary', 'idea'];
+export const MAX_NOTE_LENGTH = 200;
+
 /** 생활 종류의 묶음. 화면에 보이는 순서다. */
 export const LIFE_GROUPS = ['family', 'home', 'car', 'other'];
 // 처음부터 있는 생활 종류. id는 저장하는 값이라 바꾸지 않는다.
@@ -98,7 +102,7 @@ const DOSE_KEYS = ['medicineId', 'date', 'slot', 'status', 'time'];
 export function emptyData() {
   return {
     schemaVersion: SCHEMA_VERSION, clinics: [], medicines: [], allergies: [], payees: [], payKinds: defaultPayKinds(), pensions: [], deposits: [], items: [],
-    doseTimes: { ...DOSE_TIMES }, doses: [], questions: [], measures: [], measureRanges: { high: null, low: null, before: null, after: null }, claims: [], labTests: [], labs: [], meterReadings: [], lifeKinds: defaultLifeKinds(),
+    doseTimes: { ...DOSE_TIMES }, doses: [], questions: [], measures: [], measureRanges: { high: null, low: null, before: null, after: null }, claims: [], labTests: [], labs: [], meterReadings: [], lifeKinds: defaultLifeKinds(), notes: [],
   };
 }
 
@@ -289,6 +293,9 @@ const upgradeTo23 = (data) => ({ meterReadings: [], ...data, schemaVersion: 23 }
 // 23 → 24: 생활 일정과 그 종류(lifeKinds)를 더한다.
 const upgradeTo24 = (data) => ({ lifeKinds: defaultLifeKinds(), ...data, schemaVersion: 24 });
 
+// 24 → 25: 일기·아이디어(notes)를 더한다.
+const upgradeTo25 = (data) => ({ notes: [], ...data, schemaVersion: 25 });
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -316,6 +323,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 21) upgraded = upgradeTo22(upgraded);
   if (upgraded.schemaVersion === 22) upgraded = upgradeTo23(upgraded);
   if (upgraded.schemaVersion === 23) upgraded = upgradeTo24(upgraded);
+  if (upgraded.schemaVersion === 24) upgraded = upgradeTo25(upgraded);
   return upgraded;
 }
 
@@ -558,6 +566,12 @@ function validateMeasureRanges(ranges) {
     ? null : '혈압·혈당의 참고 범위가 올바르지 않습니다.';
 }
 
+function validateNote(note) {
+  const isRight = isObject(note) && hasExactKeys(note, ['id', 'kind', 'date', 'text']) && isNonEmptyText(note.id) && NOTE_KINDS.includes(note.kind) && isValidDate(note.date)
+    && isNonEmptyText(note.text) && [...note.text].length <= MAX_NOTE_LENGTH;
+  return isRight ? null : '일기·아이디어가 올바르지 않습니다.';
+}
+
 function validateLifeKind(kind) {
   const isRight = isObject(kind) && hasExactKeys(kind, ['id', 'group', 'name']) && isNonEmptyText(kind.id) && isNonEmptyText(kind.name) && LIFE_GROUPS.includes(kind.group);
   return isRight ? null : '생활 종류가 올바르지 않습니다.';
@@ -677,6 +691,7 @@ export function validateData(data) {
     ?? validateMeasureRanges(data.measureRanges)
     ?? validateList(data.labTests, validateLabTest, '검사 항목', labTestIds)
     ?? validateList(data.labs, validateLab, '검사 결과', new Set())
+    ?? validateList(data.notes, validateNote, '일기·아이디어', new Set())
     ?? validateList(data.lifeKinds, validateLifeKind, '생활 종류', lifeKindIds)
     ?? validateList(data.meterReadings, validateReading, '지침', new Set())
     ?? validateList(data.claims, validateClaim, '실손보험 청구 표시', new Set())

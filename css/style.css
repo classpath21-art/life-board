@@ -821,6 +821,10 @@ summary > .fold-mark { flex: none; }
 
 /* 납부 대상과 종류. */
 .group-note { margin: 0 0.375rem 0.5rem; }
+.note-idea { background: light-dark(#fdeecb, #3d331a); }
+.note-text { overflow-wrap: anywhere; white-space: pre-line; }
+.notes form { margin-bottom: 1.25rem; }
+.notes form .form-actions { margin-top: 0.75rem; }
 .life-note { margin: 0.75rem 0.375rem; }
 .field .choices { margin: 0; }
 .field .choices button { margin: 0; }

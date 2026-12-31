@@ -16,6 +16,7 @@ import { addClaim, dropVisits, entriesTotal, removeClaim, restoreClaims, setRece
 import { addReading, removeReading, restoreReadings, updateReading } from './rules/meters.js';
 import { addLab, removeLab, restoreLab, setLabRange, setLabTests, shownTests, updateLab } from './rules/labs.js';
 import { addMeasures, hasVisitMeasures, removeMeasure, restoreMeasure, setRanges, updateMeasure, visitedClinics } from './rules/measures.js';
+import { addNote, removeNote, restoreNotes, updateNote } from './rules/notes.js';
 import { addQuestion, removeQuestion, restoreQuestion, setAsked } from './rules/questions.js';
 import { findSameLife, lifeKindCatalog, upcoming } from './rules/life.js';
 import { payKindCatalog, payeeCatalog } from './rules/payees.js';
@@ -39,7 +40,7 @@ import { createClinicForm } from './ui/clinic-form.js';
 import { createClinicList } from './ui/clinics.js';
 import { askDeposit, askPension } from './ui/deposit.js';
 import {
-  askBackupFolder, askExisting, askNewClinic, askNewMedicine, askNewLifeKind, askNewPayKind, askNewPayee, askPayment, askVisited, confirmBackup, confirmTable, confirmBackupUnlock, confirmClear, confirmDelete, confirmDeleteLab, confirmDeleteReading, confirmDeleteMeasure, confirmPlan, confirmSkipMust,
+  askBackupFolder, askExisting, askNewClinic, askNewMedicine, askNewLifeKind, askNewPayKind, askNewPayee, askPayment, askVisited, confirmBackup, confirmTable, confirmBackupUnlock, confirmClear, confirmDelete, confirmDeleteLab, confirmDeleteNote, confirmDeleteReading, confirmDeleteMeasure, confirmPlan, confirmSkipMust,
   confirmDeleteEntry, confirmDirectVoice, confirmLeave, confirmNewDraft, confirmReadAloud, confirmRestore, showPhoto,
 } from './ui/dialogs.js';
 import { createDoseTimesScreen } from './ui/dose-times.js';
@@ -71,6 +72,7 @@ import { createPensionForm } from './ui/pension-form.js';
 import { createPensionList, createPensions } from './ui/pensions.js';
 import { cancelListening } from './ui/listen.js';
 import { canHash } from './ui/secret.js';
+import { askNote, createNotesPage } from './ui/notes.js';
 import { createQuestionsPage } from './ui/questions.js';
 import { createSettings } from './ui/settings.js';
 import { createStoryPage } from './ui/story.js';
@@ -373,6 +375,26 @@ function claimChange(apply) {
     return step.result;
   };
   return step;
+}
+
+function afterNotes(result, before, message) {
+  afterChange(message, () => {
+    const undone = change((data) => restoreNotes(data, before, result.data.notes));
+    if (undone.ok) afterChange('바꾸기 전으로 되돌렸습니다.');
+    else reportFailure(undone);
+  });
+}
+
+/** 일기·아이디어를 바꾸고 되돌릴 수 있게 알린다. */
+function changeNotes(apply, message) {
+  let before = null;
+  const result = change((data) => {
+    before = data.notes;
+    return apply(data);
+  });
+  if (result.ok) afterNotes(result, before, message);
+  else reportFailure(result);
+  return result.ok;
 }
 
 function afterClaim({ result, before }, message) {
@@ -711,6 +733,24 @@ const actions = {
       if (restored.ok) afterChange('다시 넣었습니다.');
       else reportFailure(restored);
     });
+  },
+  /** 일기·아이디어. */
+  notes: () => navigate('notes'),
+  /** 적었으면 true. 못 적었으면 알린다. */
+  addNote: (fields) => changeNotes((data) => addNote(data, fields), '적었습니다.'),
+  async openNote(note) {
+    if (isDoubleTap()) return;
+    let result = null;
+    let before = null;
+    const answer = await askNote(note, (fields) => {
+      result = change((data) => {
+        before = data.notes;
+        return updateNote(data, note.id, fields);
+      });
+      return result;
+    });
+    if (answer === 'saved') afterNotes(result, before, '고쳤습니다.');
+    if (answer === 'delete' && await confirmDeleteNote(note.text)) changeNotes((data) => removeNote(data, note.id), '삭제했습니다.');
   },
   install: () => installer.start(installer.state().way),
   closeInstall() {
@@ -1226,7 +1266,7 @@ const ADD_BUTTON = {
 const PARENT_VIEW = {
   theme: 'settings', letters: 'settings', sun: 'settings', favorites: 'settings', measures: 'settings', measureCompare: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', backupLock: 'settings', backupCycle: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', allergy: 'settings', hospital: 'settings', questions: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments', meter: 'payments', claims: 'payments', medicalYear: 'payments',
-  payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', lifeKinds: 'settings', lifeKind: 'settings', pastPayments: 'settings',
+  payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', lifeKinds: 'settings', lifeKind: 'settings', notes: 'settings', pastPayments: 'settings',
 };
 
 function show(name, id) {
@@ -1243,6 +1283,7 @@ function show(name, id) {
   if (name === 'payCategory') view = createPayCategory(context, id);
   if (name === 'claims') view = createClaims(context, id);
   if (name === 'meter') view = createMeter(context, id);
+  if (name === 'notes') view = createNotesPage(context); // 열 때마다 새로 시작한다.
   if (name === 'medicalYear') view = createMedicalYear(context, id);
   if (name === 'payTrend') view = createPayTrend(context, id);
   if (name === 'doses') view = createDoseHistory(context, id === 'board');
@@ -1259,7 +1300,7 @@ function show(name, id) {
   refresh();
   container.replaceChildren(view.element);
   placeChanged();
-  editing = name === 'edit' || name === 'doseTimes' || name === 'questions' || EDITORS[name] ? { element: view.element, start: formState(view.element) } : null;
+  editing = name === 'edit' || name === 'doseTimes' || name === 'questions' || EDITORS[name] ? { element: view.element, start: formState(view.element) } : view.draft ? { element: view.draft, start: formState(view.draft) } : null;
   shownState = { name, id };
   for (const element of navButtons) {
     const shown = { add: addFrom, edit: editFrom, doses: id ?? 'doses', hospital: id ?? 'hospital', questions: id?.from, claims: id ?? 'claims', medicalYear: id?.from ?? 'medicalYear', meter: id?.from ?? 'meter' }[name] ?? name;

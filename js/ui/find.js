@@ -23,6 +23,7 @@ export const FEATURE_VIEWS = {
   paymentsYear: ['wallet', 'payment', (actions) => actions.openTotals('payments', { isYear: true })],
   pensions: ['bank', 'pension', (actions) => actions.pensions()],
   meter: ['card', 'payment', (actions) => actions.meter('gas')],
+  notes: ['note', 'evening', (actions) => actions.notes()],
   claims: ['card', 'payment', (actions) => actions.claims()],
   medicalYear: ['hospital', 'visit', (actions) => actions.medicalYear(todayLocal().slice(0, 4))],
   clinics: ['hospital', 'visit', (actions) => actions.clinics()],

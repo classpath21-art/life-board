@@ -33,6 +33,7 @@ export const FEATURES = [
   { key: 'labs', name: '병원 검사 수치', path: `${MANAGE} → 혈압·혈당·검사`, words: '당화혈색소 콜레스테롤 LDL HDL 중성지방 간 콩팥 신장 피검사 혈액검사 건강검진 결과지' },
   { key: 'doseTimes', name: '복용 시간 정하기', path: MANAGE, words: '아침 점심 저녁 자기 전 약 먹는 시간 알람' },
   { key: 'doses', name: '복용 기록', path: MANAGE, words: '먹었는지 약 먹은 기록 빠뜨린 약 건너뛴' },
+  { key: 'notes', name: '일기·아이디어', path: MANAGE, words: '메모 다이어리 생각 기록 적어 두기 노트 하루 한 줄' },
   { key: 'lifeKinds', name: '생활 종류 관리', path: MANAGE, words: '생일 생신 종류 이름 바꾸기' },
   { key: 'payees', name: '납부 대상 관리', path: MANAGE, words: '관리비 가스비 전기 수도 보험 통신비 지난 납부 넣기 납입 만기' },
   { key: 'payKinds', name: '납부 종류 관리', path: '납부 대상 관리 → 종류 관리', words: '분류 카테고리 항목' },
