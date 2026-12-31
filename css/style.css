@@ -620,12 +620,12 @@ dialog .field textarea.short { min-height: 3rem; }
 .hero p { color: var(--muted); }
 .hero .soon { color: var(--today); font-weight: 700; }
 /* 앱 아이콘을 닮은 해. 아이콘처럼 밝은 화면과 어두운 화면의 색이 같다. 햇살의 여러 색이 보이도록 초록은 아이콘보다 진하다. 켜지 않은 햇살은 가늘고 어둡다. */
-:root { --sun-sky: #2c8a69; }
+:root { --sun-sky: #45b78f; }
 .sun { flex: none; width: 5rem; height: 5rem; overflow: hidden; border-radius: 1.375rem; }
 .sun-sky { fill: var(--sun-sky); }
-.sun-hills path:nth-child(1) { fill: #267d5e; }
-.sun-hills path:nth-child(2) { fill: #217254; }
-.sun-hills path:nth-child(3) { fill: #1d684c; }
+.sun-hills path:nth-child(1) { fill: #33a57f; }
+.sun-hills path:nth-child(2) { fill: #278f6d; }
+.sun-hills path:nth-child(3) { fill: #1d7758; }
 .sun-disc { fill: #ffe08a; }
 .sun-ray { fill: none; stroke: var(--ray); stroke-width: 6.5; stroke-linecap: round; }
 .sun-off { stroke: #0e3528; stroke-width: 4; }
