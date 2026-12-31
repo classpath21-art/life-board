@@ -38,7 +38,7 @@ fillKind(read, lend);
 
 ## 칸 하나에 말하기
 
-`startVoiceFields`를 한 번 부르면 `class`가 `field`나 `find-box`(찾기 칸)인 묶음 바로 안의 입력칸에 모두 붙는다. 무엇을 적는 칸인지는 `type`과 `inputmode`로 안다. 모양은 `css/style.css`의 `.has-voice`, `.field-voice`, `.field-heard`이다. 쓰는 보기는 `js/ui/voice-field.js`에 있다. 돌려받은 `speakInto(칸)`은 칸을 누르지 않아도 그 칸에 바로 듣기 시작한다. 말로 하겠다고 쓴 버튼에만 쓴다.
+`startVoiceFields`를 한 번 부르면 `class`가 `field`나 `find-box`(찾기 칸)인 묶음 바로 안의 입력칸에 모두 붙는다. 무엇을 적는 칸인지는 `type`과 `inputmode`로 안다. 모양은 `css/style.css`의 `.has-voice`, `.field-voice`, `.field-heard`이다. 쓰는 보기는 `js/ui/voice-field.js`에 있다.
 
 ## 한마디로 여러 숫자 칸
 
