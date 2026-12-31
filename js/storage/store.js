@@ -29,7 +29,6 @@ export const BACKUP_CYCLE_KEY = 'lifeboard:backup-cycle';
 export const VOICE_WAIT_KEY = 'lifeboard:voice-wait';
 const REMINDED_KEY = 'lifeboard:backup-reminded';
 export const DIRECT_VOICE_KEY = 'lifeboard:direct-voice';
-const MIC_TIP_KEY = 'lifeboard:mic-tip';
 export const READ_ALOUD_KEY = 'lifeboard:read-aloud';
 export const LOCK_KEY = 'lifeboard:lock';
 export const BACKUP_LOCK_KEY = 'lifeboard:backup-lock';
@@ -154,7 +153,7 @@ export function createStore(backend = browserBackend) {
   function clearAll() {
     try {
       // 중간에 실패해도 지금 저장본이 남도록 뒤에 지운다. 내용이 남은 채로 잠금만 풀리지 않게 잠금은 맨 끝이다.
-      for (const key of [DIRECT_VOICE_KEY, MIC_TIP_KEY, READ_ALOUD_KEY, LAST_BACKUP_KEY, REMINDED_KEY, BACKUP_KEY, DATA_KEY, BACKUP_LOCK_KEY, LOCK_KEY]) backend.removeItem(key);
+      for (const key of [DIRECT_VOICE_KEY, READ_ALOUD_KEY, LAST_BACKUP_KEY, REMINDED_KEY, BACKUP_KEY, DATA_KEY, BACKUP_LOCK_KEY, LOCK_KEY]) backend.removeItem(key);
       return { ok: true };
     } catch {
       return failure('write-failed', '데이터를 모두 지우지 못했습니다. 다시 시도해 주세요.');
@@ -418,24 +417,6 @@ export function createStore(backend = browserBackend) {
     }
   }
 
-  /** 현황판의 마이크 설명을 이미 보았는지. 읽을 수 없으면 되풀이하지 않게 본 것으로 한다. */
-  function loadMicTipSeen() {
-    try {
-      return backend.getItem(MIC_TIP_KEY) === 'seen';
-    } catch {
-      return true;
-    }
-  }
-
-  function saveMicTipSeen() {
-    try {
-      backend.setItem(MIC_TIP_KEY, 'seen');
-      return { ok: true };
-    } catch {
-      return failure('write-failed', '설명을 본 것을 저장하지 못했습니다.');
-    }
-  }
-
   /** 약 설명 읽어 주기에 동의했는지. 없거나 읽을 수 없으면 동의하지 않은 것이다. */
   function loadReadAloud() {
     try {
@@ -496,7 +477,7 @@ export function createStore(backend = browserBackend) {
     }
   }
 
-  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadLetters, saveLetters, loadFolds, saveFolds, loadSunStyle, saveSunStyle, loadFavorites, saveFavorites, loadMeasurePlace, saveMeasurePlace, loadMeasureClinic, saveMeasureClinic, loadInstall, saveInstall, loadBackupCycle, saveBackupCycle, loadReminded, saveReminded, loadDirectVoice, saveDirectVoice, loadMicTipSeen, saveMicTipSeen, loadVoiceWait, saveVoiceWait, loadReadAloud, saveReadAloud, loadLock, saveLock, loadBackupLock, saveBackupLock };
+  return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadLetters, saveLetters, loadFolds, saveFolds, loadSunStyle, saveSunStyle, loadFavorites, saveFavorites, loadMeasurePlace, saveMeasurePlace, loadMeasureClinic, saveMeasureClinic, loadInstall, saveInstall, loadBackupCycle, saveBackupCycle, loadReminded, saveReminded, loadDirectVoice, saveDirectVoice, loadVoiceWait, saveVoiceWait, loadReadAloud, saveReadAloud, loadLock, saveLock, loadBackupLock, saveBackupLock };
 }
 
 /**
