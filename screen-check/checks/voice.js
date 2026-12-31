@@ -175,6 +175,13 @@ export default async function check(open) {
   await button('혈압 적기').click();
   assert.equal(await listens(), opened, '창을 열어도 듣지 않는다');
   await app.look('6-fill-ready');
+  const colorOf = (locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+  await fill.click();
+  await page.waitForTimeout(300);
+  assert.notEqual(await colorOf(fill), await colorOf(dialog.locator('.primary')), '듣는 동안에도 진한 버튼은 하나다');
+  await app.look('6-fill-listening');
+  await page.evaluate(() => window.heard.at(-1).stop());
+  await page.evaluate(() => window.heard.at(-1).stop());
   await fillWith('128에 82 맥박 70');
   assert.deepEqual([await value('#measure-high'), await value('#measure-low'), await value('#measure-pulse')], ['128', '82', '70']);
   await app.has('채운 칸: 위 혈압, 아래 혈압, 맥박', told);

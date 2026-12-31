@@ -419,12 +419,16 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .field.has-voice:not(.is-narrow) > :not(input, textarea, .field-voice) { grid-column: 1 / -1; }
 :is(.field, .find-box) .field-voice { flex: none; display: flex; align-items: center; justify-content: center; gap: 0.375rem; margin: 0; padding-inline: 0.75rem; border-color: var(--accent); color: var(--accent); white-space: nowrap; }
 :is(.field, .find-box) .field-voice.is-on { background: var(--soft); }
-.find-box.has-voice { display: flex; gap: 0.5rem; }
-.find-box.has-voice > input { min-width: 0; }
+/* 글자를 키워 자리가 모자라면 말하기가 아래로 내려간다. 돋보기는 찾기 칸의 가운데에 남는다. */
+.find-box.has-voice { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.find-box.has-voice > input { flex: 1 1 11rem; width: auto; min-width: 0; }
+.find-box.has-voice > .icon { top: 1.625rem; }
 .field-heard { overflow-wrap: anywhere; }
 .find-box + .field-heard { margin: -0.25rem 0 0.75rem; }
 .voice-fill { margin-bottom: 1rem; }
 .voice-fill .hint { margin-top: 0.25rem; }
+/* 창에는 진한 버튼이 이미 있으므로 듣는 동안에도 옅은 바탕을 쓴다. */
+.voice-fill.is-listening .voice-toggle { background: var(--soft); color: var(--accent); }
 .field-heard.is-problem { color: var(--today); }
 
 .period { margin-bottom: 1rem; }
