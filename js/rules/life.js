@@ -1,11 +1,12 @@
 // 생활 일정: 종류(생일, 자동차 검사처럼)의 목록과 입력 검사, 뜻이 같은 종류 찾기, 지난 날짜로 적은 매년 일정의 다음 날.
 
+import { parseAliases, withAliases } from './aliases.js';
 import { createCatalog, findEntry } from './catalog.js';
 import { nextDueDate } from './dates.js';
 import { LIFE_GROUPS } from './items.js';
 import { particle } from './words.js';
 
-export const lifeKindCatalog = createCatalog({ list: 'lifeKinds', ref: 'lifeKindId', label: '생활 종류', describeUsage: (items) => `일정 ${items.length}건` });
+export const lifeKindCatalog = withAliases(createCatalog({ list: 'lifeKinds', ref: 'lifeKindId', label: '생활 종류', describeUsage: (items) => `일정 ${items.length}건` }));
 
 export const lifeKindOf = (data, item) => findEntry(data.lifeKinds, item.lifeKindId);
 
@@ -29,7 +30,7 @@ export function similarKind(kinds, name, exceptId = null) {
 }
 
 /** 찾기에서 함께 볼 말. "생신"으로 찾아도 생일이 나온다. */
-export const kindWords = (kind) => (kind ? wordsLike(kind.name).join(' ') : '');
+export const kindWords = (kind) => (kind ? [...wordsLike(kind.name), ...kind.aliases].join(' ') : '');
 
 /** confirmed는 뜻이 비슷한 것이 있어도 따로 만들겠다고 한 번 더 누른 이름이다. */
 export function parseLifeKind(values, kinds, exceptId = null, confirmed = null) {
@@ -40,7 +41,12 @@ export function parseLifeKind(values, kinds, exceptId = null, confirmed = null) 
   // 이름까지 같으면 저장할 때 알린다.
   else if (similar && compact(similar.name) !== compact(name)) errors.name = `뜻이 비슷한 ${particle(similar.name, '이', '가')} 이미 있습니다. 그것을 쓰세요. 그래도 따로 만들려면 한 번 더 누르세요.`;
   if (!LIFE_GROUPS.includes(values.group)) errors.group = '묶음을 골라 주세요.';
-  return Object.keys(errors).length > 0 ? { ok: false, errors, isSimilar: errors.name !== undefined && similar !== null } : { ok: true, fields: { name, group: values.group } };
+  const aliases = parseAliases(values.aliases, name);
+  // "생신"처럼 앱이 이미 다른 종류로 아는 말은 적지 않게 한다.
+  const known = (aliases.value ?? []).map((word) => [word, similarKind(kinds, word, exceptId)]).find(([, kind]) => kind);
+  if (aliases.error) errors.aliases = aliases.error;
+  else if (known) errors.aliases = `${particle(known[0], '은', '는')} 이미 ${particle(known[1].name, '을', '를')} 찾는 말입니다.`;
+  return Object.keys(errors).length > 0 ? { ok: false, errors, isSimilar: errors.name !== undefined && similar !== null } : { ok: true, fields: { name, group: values.group, aliases: aliases.value } };
 }
 
 /** 처음부터 매년으로 맞춰 둘 종류. */

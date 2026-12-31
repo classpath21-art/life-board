@@ -89,7 +89,8 @@ export function filterItems(data, { state, type, query }, today) {
     .filter((item) => stateOf(item) === state
       && isInScope(item, type)
       && [item.title, itemTitle(item, data), findEntry(data.clinics, item.clinicId)?.name ?? '',
-        findEntry(data.payees, item.payeeId)?.organization ?? '', item.type === 'life' ? kindWords(lifeKindOf(data, item)) : ''].join('\n').normalize('NFC').toLowerCase().includes(needle))
+        findEntry(data.payees, item.payeeId)?.organization ?? '',
+        ...(findEntry(data.clinics, item.clinicId)?.aliases ?? []), ...(findEntry(data.payees, item.payeeId)?.aliases ?? []), item.type === 'life' ? kindWords(lifeKindOf(data, item)) : ''].join('\n').normalize('NFC').toLowerCase().includes(needle))
     .sort(state === 'done'
       ? (a, b) => compareText(b.completedAt, a.completedAt) || byUrgency(b, a)
       : byUrgency);

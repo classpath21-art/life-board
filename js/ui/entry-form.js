@@ -6,7 +6,7 @@ import { createMoreFields } from './more-fields.js';
 
 /**
  * fields는 칸 이름이 저장 항목과 같은 입력칸, checkbox는 { name, input, label } 또는 null이다.
- * more는 { names: 덜 쓰는 칸의 이름들, summary, onHide }이고, 그 칸들을 저장 버튼 위의 더 적기에 접어 둔다. 입력 검사에서 틀릴 수 있는 칸은 넣지 않는다.
+ * more는 { names: 덜 쓰는 칸의 이름들, summary, onHide }이고, 그 칸들을 저장 버튼 위의 더 적기에 접어 둔다. 안의 칸이 틀렸으면 펼쳐서 알린다.
  * parse(values)는 입력 검사, onSave(fields)는 저장 결과를 돌려준다. 실패해도 입력한 내용은 그대로 남는다. 나가는 버튼은 화면의 제목 위나 창의 제목 옆에 있다.
  */
 export function createEntryForm({ fields, checkbox = null, more = null, parse, addLabel, previous = null, onSave, onDelete = null }) {
@@ -21,18 +21,31 @@ export function createEntryForm({ fields, checkbox = null, more = null, parse, a
   const pickFields = (test) => Object.fromEntries(Object.entries(fields).filter(([name]) => test(name)));
   const moreFields = more && createMoreFields('more-fields', more.summary, pickFields(isMore), more);
 
+  // 접어 둔 칸이 틀렸으면 펼쳐서 보여준다.
+  function tell(errors) {
+    if (Object.keys(errors).some(isMore)) moreFields.open();
+    showErrors(fields, errors);
+  }
+
   function submit(event) {
     event.preventDefault();
     formError.hidden = true;
     const values = Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.control.value]));
     if (checkbox) values[checkbox.name] = checkbox.input.checked;
     const parsed = parse(values);
-    showErrors(fields, parsed.ok ? {} : parsed.errors);
-    if (!parsed.ok) return;
+    if (!parsed.ok) {
+      tell(parsed.errors);
+      return;
+    }
+    showErrors(fields, {});
     const result = onSave(parsed.fields);
     if (result.ok) return;
     if (result.error.code === 'duplicate-name') {
-      showErrors(fields, { name: result.error.message });
+      tell({ name: result.error.message });
+      return;
+    }
+    if (result.error.code === 'duplicate-alias') {
+      tell({ [result.error.field]: result.error.message });
       return;
     }
     formError.textContent = `${result.error.message} 입력한 내용은 남아 있습니다.`;

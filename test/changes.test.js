@@ -4,8 +4,8 @@ import { findPending, mergeFields, updateItem } from '../js/rules/changes.js';
 import { createItem, emptyData, validateData } from '../js/rules/items.js';
 
 const today = '2026-12-28';
-const clinic = (id) => ({ id, name: `가짜 의원 ${id}`, phone: null, address: null, memo: '', sensitive: false });
-const payee = { id: 'p', name: '가짜 관리비', kindId: null, organization: null, method: null, varies: true, endDate: null, memo: '', sensitive: false };
+const clinic = (id) => ({ id, name: `가짜 의원 ${id}`, phone: null, address: null, aliases: [], memo: '', sensitive: false });
+const payee = { id: 'p', name: '가짜 관리비', kindId: null, organization: null, method: null, varies: true, endDate: null, aliases: [], memo: '', sensitive: false };
 const pay = (id, dueDate, patch = {}) => createItem({ type: 'payment', payeeId: 'p', dueDate, amount: 80000, repeat: { kind: 'monthly' }, ...patch }, id);
 const visit = (id, dueDate, patch = {}) => createItem({ type: 'visit', clinicId: 'a', dueDate, ...patch }, id);
 const dataWith = (...items) => ({ ...emptyData(), clinics: [clinic('a'), clinic('b')], payees: [payee, { ...payee, id: 'q' }], items });

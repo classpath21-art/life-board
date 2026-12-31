@@ -7,7 +7,7 @@ import {
 } from '../js/rules/labs.js';
 
 const TODAY = '2026-12-27';
-const clinic = { id: 'a', name: '가짜 의원', phone: null, address: null, memo: '', sensitive: false };
+const clinic = { id: 'a', name: '가짜 의원', phone: null, address: null, aliases: [], memo: '', sensitive: false };
 const picked = setLabTests({ ...emptyData(), clinics: [clinic] }, ['hba1c', 'ldl', 'own'], [{ id: 'own', name: '가짜 검사', unit: '' }]).data;
 const sheet = (date, values, clinicId = 'a') => ({ date, clinicId, values });
 const add = (data, id, ...fields) => addLab(data, sheet(...fields), id).data;

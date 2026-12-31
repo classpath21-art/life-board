@@ -10,7 +10,7 @@ import { createItem, emptyData, upgradeData, validateData } from '../js/rules/it
 import { isHidden, itemTitle } from '../js/rules/names.js';
 import { DATA_KEY, createStore } from '../js/storage/store.js';
 
-const values = (extra = {}) => ({ name: '가짜 의원', phone: '', address: '', memo: '', sensitive: false, ...extra });
+const values = (extra = {}) => ({ name: '가짜 의원', phone: '', address: '', aliases: '', memo: '', sensitive: false, ...extra });
 const fields = (extra) => parseClinicForm(values(extra)).fields;
 const visit = (id, dueDate, extra = {}) => ({ ...createItem({ type: 'visit', clinicId: 'c', dueDate }, id), ...extra });
 
@@ -73,7 +73,7 @@ test('전화번호에 하이픈을 넣고 다른 모양은 그대로 둔다', ()
 
 test('병원 입력을 검사한다', () => {
   assert.deepEqual(fields({ name: ' 가짜 의원 ', phone: ' 020000000 ', address: ' 가짜 주소 ' }),
-    { name: '가짜 의원', phone: '02-000-0000', address: '가짜 주소', memo: '', sensitive: false });
+    { name: '가짜 의원', phone: '02-000-0000', address: '가짜 주소', aliases: [], memo: '', sensitive: false });
   assert.deepEqual([fields().phone, fields().address], [null, null]);
   assert.deepEqual(Object.keys(parseClinicForm(values({ name: ' ', phone: '전화' })).errors), ['name', 'phone']);
   assert.ok(parseClinicForm(values({ phone: '--' })).errors.phone);

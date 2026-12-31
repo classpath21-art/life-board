@@ -2,6 +2,7 @@
 
 import { nextPayment, payKindOf } from '../rules/payees.js';
 import { PAY_CATEGORIES } from '../rules/items.js';
+import { aliasLine } from './alias-field.js';
 import { createCatalogList } from './catalog.js';
 import { button, h, labeled } from './dom.js';
 import { CATEGORY_LABEL, METHOD_LABEL, formatAmount, formatDate, formatRepeat, formatShortDate } from './format.js';
@@ -32,6 +33,7 @@ function payeeCard(payee, data, today, actions) {
   return { badge: kindBadge('payment'), line, body: [
     payee.sensitive ? h('p', {}, '현황판에서 이름 숨김') : null,
     payeeInfo(payee, data, today),
+    aliasLine(payee),
     payee.memo ? h('p', { class: 'card-memo' }, payee.memo) : null,
     h('div', { class: 'entry-actions' },
       button('수정', () => actions.editPayee(payee.id), { 'aria-label': `${payee.name} 수정` }),

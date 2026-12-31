@@ -1,5 +1,6 @@
 // 병원 정보: 입력 검사, 추가·수정·삭제와 방문일.
 
+import { parseAliases, withAliases } from './aliases.js';
 import { createCatalog } from './catalog.js';
 
 /** 방문과 약의 수. */
@@ -8,13 +9,13 @@ export function countUsage(items) {
   return { visits, medicines: items.length - visits };
 }
 
-const catalog = createCatalog({
+const catalog = withAliases(createCatalog({
   list: 'clinics', ref: 'clinicId', label: '병원',
   describeUsage(items) {
     const { visits, medicines } = countUsage(items);
     return `방문 ${visits}건, 약 ${medicines}건`;
   },
-});
+}));
 
 /** 병원을 지우면 그 병원에서 물어볼 것도 지우고, 되돌리면 함께 되돌린다. */
 export const clinicCatalog = {
@@ -55,7 +56,9 @@ export function parseClinicForm(values) {
   const errors = {};
   const name = values.name.trim();
   const phone = values.phone.trim();
+  const aliases = parseAliases(values.aliases, name);
   if (!name) errors.name = '병원 이름을 입력해 주세요.';
+  if (aliases.error) errors.aliases = aliases.error;
   if (phone && !isPhone(phone)) {
     errors.phone = '전화번호는 숫자와 하이픈(-)으로 입력해 주세요.';
   }
@@ -63,7 +66,7 @@ export function parseClinicForm(values) {
   return {
     ok: true,
     fields: {
-      name, phone: phone ? formatPhone(phone) : null, address: values.address.trim() || null,
+      name, aliases: aliases.value, phone: phone ? formatPhone(phone) : null, address: values.address.trim() || null,
       memo: values.memo, sensitive: values.sensitive,
     },
   };

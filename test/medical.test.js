@@ -9,11 +9,11 @@ import { medicalByClinic, medicalCsv, medicalYear, visitedIn } from '../js/rules
 import { monthPayments } from '../js/rules/payments.js';
 import { categoryTrend, yearPayments } from '../js/rules/paystats.js';
 
-const clinic = (id, sensitive = false) => ({ id, name: `가짜 의원 ${id}`, phone: null, address: null, memo: '', sensitive });
+const clinic = (id, sensitive = false) => ({ id, name: `가짜 의원 ${id}`, phone: null, address: null, aliases: [], memo: '', sensitive });
 const visit = (id, clinicId, dueDate, treatmentCost = null, medicineCost = null, patch = {}) => ({
   ...createItem({ type: 'visit', clinicId, dueDate, treatmentCost, medicineCost }, id), completedAt: dueDate, ...patch,
 });
-const payee = { id: 'p', name: '가짜 관리비', kindId: 'maintenance', organization: null, method: null, varies: true, endDate: null, memo: '', sensitive: false };
+const payee = { id: 'p', name: '가짜 관리비', kindId: 'maintenance', organization: null, method: null, varies: true, endDate: null, aliases: [], memo: '', sensitive: false };
 const pay = (id, dueDate, amount, completedAt) => ({ ...createItem({ type: 'payment', payeeId: 'p', dueDate, amount }, id), completedAt });
 const dataWith = (...items) => ({ ...emptyData(), clinics: [clinic('a'), clinic('b'), clinic('s', true)], payees: [payee], items });
 
@@ -28,7 +28,7 @@ test('버전 11 방문에 병원비 항목을 더하고 나머지는 그대로 �
   const { treatmentCost, medicineCost, ...old } = visit('v', 'a', '2027-01-10');
   const before = { ...dataWith(old), schemaVersion: 11 };
   const upgraded = upgradeData(before);
-  assert.deepEqual(upgraded, { ...before, schemaVersion: 25, items: [{ ...old, treatmentCost: null, medicineCost: null, advice: '' }] });
+  assert.deepEqual(upgraded, { ...before, schemaVersion: 26, items: [{ ...old, treatmentCost: null, medicineCost: null, advice: '' }] });
   assert.equal(validateData(upgraded), null);
   assert.deepEqual(parseBackup(JSON.stringify(before)).data, upgraded);
   assert.equal('treatmentCost' in before.items[0], false);

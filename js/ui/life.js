@@ -1,8 +1,10 @@
 // 생활 일정의 화면: 모두, 병원·약·납부, 생활 가운데 골라 보기, 등록할 때 종류 고르기, 생활 종류 관리.
 
+import { aliasText } from '../rules/aliases.js';
 import { findEntry } from '../rules/catalog.js';
 import { LIFE_GROUPS } from '../rules/items.js';
 import { parseLifeKind } from '../rules/life.js';
+import { createAliasField } from './alias-field.js';
 import { createCatalogList } from './catalog.js';
 import { button, h } from './dom.js';
 import { createEntryForm } from './entry-form.js';
@@ -41,10 +43,11 @@ export function createLifeKindForm({ loadKinds, ...options }) {
     group: createField('life-kind-group', '묶음', h('select', {}, h('option', { value: '' }, '묶음을 골라 주세요'),
       LIFE_GROUPS.map((group) => h('option', { value: group }, GROUP_LABEL[group]))), 'list'),
     name: createField('life-kind-name', '종류 이름', textInput(), 'calendar'),
+    aliases: createAliasField('life-kind-aliases', '책 돌려주기, 도서 반납'),
   };
   fields.name.element.append(h('p', { class: 'hint' }, '예: 여행, 화분 물 주기. 누구의 일인지는 등록할 때 따로 적습니다.'));
   return createEntryForm({
-    ...options, fields, addLabel: '종류 추가',
+    ...options, previous: options.previous && { ...options.previous, aliases: aliasText(options.previous) }, fields, addLabel: '종류 추가',
     parse(values) {
       const parsed = parseLifeKind(values, loadKinds(), options.previous?.id ?? null, confirmed);
       confirmed = parsed.isSimilar ? values.name.trim() : confirmed;

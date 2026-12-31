@@ -5,7 +5,7 @@ import { barParts, categoryTrend, kindTrend, monthCompare, paidBySeries, paidExt
 import { parseForm } from '../js/rules/form.js';
 import { groupDigits } from '../js/ui/format.js';
 
-const payee = (id, kindId, patch) => ({ id, name: `가짜 ${id}`, kindId, organization: null, method: null, varies: false, endDate: null, memo: '', sensitive: false, ...patch });
+const payee = (id, kindId, patch) => ({ id, name: `가짜 ${id}`, kindId, organization: null, method: null, varies: false, endDate: null, aliases: [], memo: '', sensitive: false, ...patch });
 const pay = (id, payeeId, dueDate, amount, patch) => ({ ...createItem({ type: 'payment', payeeId, dueDate, amount }, id), completedAt: dueDate, ...patch });
 
 const data = {

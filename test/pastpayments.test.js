@@ -7,7 +7,7 @@ import { nextPayment } from '../js/rules/payees.js';
 import { yearPayments } from '../js/rules/paystats.js';
 
 const today = '2027-04-10';
-const payee = (id) => ({ id, name: `가짜 ${id}`, kindId: null, organization: null, method: null, varies: true, endDate: null, memo: '', sensitive: false });
+const payee = (id) => ({ id, name: `가짜 ${id}`, kindId: null, organization: null, method: null, varies: true, endDate: null, aliases: [], memo: '', sensitive: false });
 const pay = (id, payeeId, dueDate, patch) => ({ ...createItem({ type: 'payment', payeeId, dueDate, amount: 500, repeat: { kind: 'monthly' } }, id), ...patch });
 const data = { ...emptyData(), payees: [payee('a'), payee('b')], items: [pay('1', 'a', '2027-03-31'), pay('2', 'b', '2027-01-05', { completedAt: '2027-01-05' })] };
 

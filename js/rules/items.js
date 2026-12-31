@@ -3,7 +3,7 @@
 import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 25;
+export const SCHEMA_VERSION = 26;
 
 const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses', 'questions', 'measures', 'measureRanges', 'claims', 'labTests', 'labs', 'meterReadings', 'lifeKinds', 'notes'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
@@ -20,7 +20,7 @@ const REPEAT_KEYS = {
   everyNMonths: ['kind', 'anchorDate', 'months'],
 };
 
-const CLINIC_KEYS = ['id', 'name', 'phone', 'address', 'memo', 'sensitive'];
+const CLINIC_KEYS = ['id', 'name', 'aliases', 'phone', 'address', 'memo', 'sensitive'];
 // 비어 있으면 null인 약의 글자 항목: 병명, 복용 방법, 제조사, 효능·효과, 용법·용량.
 const MEDICINE_TEXTS = ['condition', 'directions', 'manufacturer', 'effects', 'dosage'];
 const MEDICINE_KEYS = ['id', 'name', ...MEDICINE_TEXTS, 'memo', 'slots', 'schedule', 'look', 'photo', 'ray', 'must', 'prescribed'];
@@ -38,7 +38,7 @@ export const MAX_LAB_VALUE = 100000;
 export const MEASURE_LIMITS = { high: [50, 300], low: [20, 200], pulse: [20, 250], value: [20, 600] };
 export const isMeasureNumber = (value, limit) => Number.isInteger(value) && value >= MEASURE_LIMITS[limit][0] && value <= MEASURE_LIMITS[limit][1];
 
-const PAYEE_KEYS = ['id', 'name', 'kindId', 'organization', 'method', 'varies', 'endDate', 'memo', 'sensitive'];
+const PAYEE_KEYS = ['id', 'name', 'aliases', 'kindId', 'organization', 'method', 'varies', 'endDate', 'memo', 'sensitive'];
 const PAY_KIND_KEYS = ['id', 'category', 'name'];
 
 const PENSION_KEYS = [
@@ -71,6 +71,10 @@ export const MAX_READING = 9999999;
 export const NOTE_KINDS = ['diary', 'idea'];
 export const MAX_NOTE_LENGTH = 200;
 
+/** 말로 찾을 때 함께 볼 다른 말의 수와 글자 수의 한도. */
+export const MAX_ALIASES = 5;
+export const MAX_ALIAS_LENGTH = 20;
+
 /** 생활 종류의 묶음. 화면에 보이는 순서다. */
 export const LIFE_GROUPS = ['family', 'home', 'car', 'other'];
 // 처음부터 있는 생활 종류. id는 저장하는 값이라 바꾸지 않는다.
@@ -79,7 +83,7 @@ const LIFE_KINDS = [
   ['cleaning', 'home', '청소·정리'], ['supplies', 'home', '필터·소모품 교체'], ['repair', 'home', '점검·수리'],
   ['car-inspection', 'car', '자동차 검사'], ['car-care', 'car', '자동차 정비'], ['papers', 'other', '서류·신고'],
 ];
-const defaultLifeKinds = () => LIFE_KINDS.map(([id, group, name]) => ({ id, group, name }));
+const defaultLifeKinds = () => LIFE_KINDS.map(([id, group, name]) => ({ id, group, name, aliases: [] }));
 
 const defaultPayKinds = () => PAY_KINDS.map(([id, category, name]) => ({ id, category, name }));
 
@@ -296,6 +300,12 @@ const upgradeTo24 = (data) => ({ lifeKinds: defaultLifeKinds(), ...data, schemaV
 // 24 → 25: 일기·아이디어(notes)를 더한다.
 const upgradeTo25 = (data) => ({ notes: [], ...data, schemaVersion: 25 });
 
+// 25 → 26: 병원, 납부 대상, 생활 종류에 부르는 다른 말(aliases)을 더한다.
+function upgradeTo26(data) {
+  const withAliases = (list) => (Array.isArray(list) ? list.map((entry) => (isObject(entry) ? { aliases: [], ...entry } : entry)) : list);
+  return { ...data, schemaVersion: 26, clinics: withAliases(data.clinics), payees: withAliases(data.payees), lifeKinds: withAliases(data.lifeKinds) };
+}
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -324,6 +334,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 22) upgraded = upgradeTo23(upgraded);
   if (upgraded.schemaVersion === 23) upgraded = upgradeTo24(upgraded);
   if (upgraded.schemaVersion === 24) upgraded = upgradeTo25(upgraded);
+  if (upgraded.schemaVersion === 25) upgraded = upgradeTo26(upgraded);
   return upgraded;
 }
 
@@ -442,10 +453,14 @@ export function validateItem(item) {
   return validateRepeat(item.repeat, item.dueDate);
 }
 
+const areAliases = (words) => Array.isArray(words) && words.length <= MAX_ALIASES
+  && words.every((word) => isNonEmptyText(word) && word.length <= MAX_ALIAS_LENGTH) && new Set(words).size === words.length;
+
 function validateClinic(clinic) {
   if (!isObject(clinic) || !hasExactKeys(clinic, CLINIC_KEYS)) return '병원 항목이 빠졌거나 더 있습니다.';
   if (!isNonEmptyText(clinic.id)) return '병원 id가 올바르지 않습니다.';
   if (!isNonEmptyText(clinic.name)) return '병원 이름이 비어 있습니다.';
+  if (!areAliases(clinic.aliases)) return '병원을 부르는 다른 말이 올바르지 않습니다.';
   if (clinic.phone !== null && !isNonEmptyText(clinic.phone)) return '병원 전화번호가 올바르지 않습니다.';
   if (clinic.address !== null && !isNonEmptyText(clinic.address)) return '병원 주소가 올바르지 않습니다.';
   if (typeof clinic.memo !== 'string') return '병원 메모가 올바르지 않습니다.';
@@ -573,7 +588,7 @@ function validateNote(note) {
 }
 
 function validateLifeKind(kind) {
-  const isRight = isObject(kind) && hasExactKeys(kind, ['id', 'group', 'name']) && isNonEmptyText(kind.id) && isNonEmptyText(kind.name) && LIFE_GROUPS.includes(kind.group);
+  const isRight = isObject(kind) && hasExactKeys(kind, ['id', 'group', 'name', 'aliases']) && areAliases(kind.aliases) && isNonEmptyText(kind.id) && isNonEmptyText(kind.name) && LIFE_GROUPS.includes(kind.group);
   return isRight ? null : '생활 종류가 올바르지 않습니다.';
 }
 
@@ -589,6 +604,7 @@ function validatePayee(payee) {
   if (!isObject(payee) || !hasExactKeys(payee, PAYEE_KEYS)) return '납부 대상의 항목이 빠졌거나 더 있습니다.';
   if (!isNonEmptyText(payee.id)) return '납부 대상의 id가 올바르지 않습니다.';
   if (!isNonEmptyText(payee.name)) return '납부 대상의 이름이 비어 있습니다.';
+  if (!areAliases(payee.aliases)) return '납부 대상을 부르는 다른 말이 올바르지 않습니다.';
   if (payee.kindId !== null && !isNonEmptyText(payee.kindId)) return '납부 대상의 종류가 올바르지 않습니다.';
   if (payee.organization !== null && !isNonEmptyText(payee.organization)) return '납부 기관이 올바르지 않습니다.';
   if (![null, 'auto', 'manual'].includes(payee.method)) return '내는 방법이 올바르지 않습니다.';
