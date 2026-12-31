@@ -44,7 +44,7 @@ export function createVoiceSetting({ loadDirectVoice, loadVoiceWait, onChange, o
     waitNote.textContent = wait === 0 ? '말이 잠깐 끊기면 바로 끝납니다.'
       : `잠깐 쉬어도 ${wait}초쯤 기다렸다가 이어 듣습니다. 다 말했으면 그만 듣기나 멈추기를 누르세요. 기다리는 동안에도 목소리가 전송되고, 길어도 1분이면 끝납니다.`;
     if (!canListen()) note.textContent = '이 브라우저에서는 구글 음성 인식을 쓸 수 없습니다. 말로 등록을 누른 뒤 키보드의 마이크를 누릅니다.';
-    else if (isOn) note.textContent = '말로 등록을 누르면 바로 듣습니다. 입력 칸을 누르면 그 옆에 말하기가, 혈압과 혈당 적기, 방문 기록에는 말로 채우기가, 현황판에는 말로 찾기가 나옵니다. 듣는 동안의 목소리가 구글 서버로 전송됩니다.';
+    else if (isOn) note.textContent = '말로 등록을 누르면 바로 듣습니다. 입력 칸을 누르면 그 옆에 말하기가, 혈압과 혈당 적기, 방문 기록에는 말로 채우기가, 현황판의 날짜 옆에는 말로 찾는 마이크가 나옵니다. 듣는 동안의 목소리가 구글 서버로 전송됩니다.';
     else note.textContent = '말로 등록을 누른 뒤 키보드의 마이크를 한 번 더 누릅니다. 입력 칸 옆의 말하기는 나오지 않습니다. 이 앱은 목소리를 보내지 않습니다.';
   }
 

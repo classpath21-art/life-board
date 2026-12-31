@@ -30,5 +30,5 @@ export function useVoiceFields({ loadDirectVoice }) {
 /** 칸에 바로 말하기 시작한다. 말로 하겠다고 쓴 버튼을 눌렀을 때만 부른다. */
 export const speakInto = (field) => fields.speakInto(field);
 
-/** 현황판의 말로 찾기. 구글 음성 인식을 고르지 않았으면 null이다. */
-export const speakToFind = (onclick) => (canListen() && isOn() ? button([icon('mic'), h('span', {}, '말로 찾기')], onclick, { class: 'speak-to-find' }) : null);
+/** 현황판의 말로 찾기. 그림만 있는 하나뿐인 버튼이다. 구글 음성 인식을 고르지 않았으면 null이다. */
+export const speakToFind = (onclick) => (canListen() && isOn() ? button(icon('mic'), onclick, { class: 'speak-to-find', 'aria-label': '말로 찾기', title: '말로 찾기' }) : null);

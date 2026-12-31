@@ -220,6 +220,13 @@ export default async function check(open) {
   const find = page.locator('main .speak-to-find');
   await app.menu('현황판');
   await app.look('9-board');
+  // 마이크가 있어도 맨 위는 한 줄이고, 가장 큰 글자에서도 화면을 벗어나지 않는다.
+  const head = (await page.locator('.menu-head').boundingBox()).height;
+  assert.ok(head < 40, `현황판의 맨 위가 한 줄이 아니다: ${head}`);
+  assert.equal(await find.getAttribute('aria-label'), '말로 찾기');
+  await page.evaluate(() => { document.documentElement.style.fontSize = '130%'; });
+  await app.look('9-board-large');
+  await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
   const count = await listens();
   await find.click();
   assert.equal(await listens(), count + 1);
