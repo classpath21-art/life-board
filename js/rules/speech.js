@@ -66,20 +66,28 @@ function readTitle(said, kindWords, today, isPast) {
   return trimEdges(reader.rest().split(' · ').map(trimEdges).filter(Boolean).join(' '));
 }
 
-/** "메모는 가족 책"처럼 메모라고 말한 뒤의 말은 모두 메모다. 앞에 다른 말이 없으면 메모로 보지 않는다. */
-const MEMO_PART = new RegExp(`^(.*\\S)[\\s,.]+${any(MEMO)}(?:에는|는|은|에|로)?[\\s,:]+(\\S.*)$`);
+/**
+ * "메모는 가족 책"이나 "메모해 줘 가족 책"처럼 메모라고 말한 뒤의 말은 모두 메모다. 앞에 다른 말이 없으면 메모로 보지 않는다.
+ * "가족이라고 메모해 줘"처럼 뒤에 말하면 어디부터 메모인지 알 수 없어 바로 앞의 낱말 하나만 메모로 보고 isGuessed로 알린다.
+ */
+const PLEASED = `(?:\\s*${any(PLEASE)})+`;
+const MEMO_BEFORE = new RegExp(`^(.*\\S)[\\s,.]+${any(MEMO)}(?:에는|는|은|에|로|${PLEASED})?[\\s,:]+(?!${any(PLEASE)}(?:[\\s.!?]|$))(\\S.*)$`);
+const MEMO_AFTER = new RegExp(`^(.*\\S)\\s+([^\\s]+?)\\s*(?:(?:이?라고|으?로)\\s*${any(MEMO)}(?:${PLEASED})?|\\s${any(MEMO)}${PLEASED})[.!?\\s]*$`);
 function splitMemo(said) {
-  const match = said.match(MEMO_PART);
-  return match ? { said: match[1], memo: withoutAsking(match[2]) || null } : { said, memo: null };
+  // 음성 인식은 "가족 으로"처럼 조사를 띄어 쓰기도 한다.
+  const after = said.replace(new RegExp(`\\s+(?=(?:이?라고|으로)\\s*${any(MEMO)})`), '').match(MEMO_AFTER);
+  if (after) return { said: after[1], memo: after[2], isGuessed: true };
+  const before = said.match(MEMO_BEFORE);
+  return before ? { said: before[1], memo: withoutAsking(before[2]) || null, isGuessed: false } : { said, memo: null, isGuessed: false };
 }
 
 /**
  * type은 'visit', 'payment', 'life'이고 알 수 없으면 null이다. 다른 값도 찾지 못하면 null이다.
- * 병원이나 납부라고 볼 말이 없으면 생활로 본다. lifeKindId는 등록해 둔 종류이고 title은 생활의 누구·무엇, memo는 메모라고 말한 뒤의 말이다.
+ * 병원이나 납부라고 볼 말이 없으면 생활로 본다. lifeKindId는 등록해 둔 종류이고 title은 생활의 누구·무엇, memo는 메모이고 memoGuessed는 앞의 낱말 하나만 넣은 것이다.
  * clinic과 payee는 { id, isMany }. repeat.kind가 'unsupported'이면 앱에 없는 반복이다.
  */
 export function readSpeech(text, data, today) {
-  const { said, memo } = splitMemo(tidy(text));
+  const { said, memo, isGuessed } = splitMemo(tidy(text));
   const clinic = findNamed(data.clinics, said, (entry) => entry.name);
   const payee = findNamed(data.payees, sameWords(said), (entry) => sameWords(`${entry.name} ${payKindOf(data, entry)?.name ?? ''}`), true);
   const reader = createReader(said);
@@ -105,7 +113,7 @@ export function readSpeech(text, data, today) {
   // 종류의 이름을 말했으면 병원이나 납부 대상의 이름을 모두 말한 때만 그쪽으로 본다.
   if (kind ? Math.max(visit, payment) < 4 : visit + payment === 0 && title !== '' && !isMedicine) type = 'life';
   return {
-    type, isMedicine, lifeKindId: kind?.id ?? null, title, memo,
+    type, isMedicine, lifeKindId: kind?.id ?? null, title, memo, memoGuessed: isGuessed,
     clinic: { id: clinic.id, isMany: clinic.isMany }, payee: { id: payee.id, isMany: payee.isMany },
     date, weekdayDiffers, time, timeGuessed: guessed, amount, repeat,
   };
