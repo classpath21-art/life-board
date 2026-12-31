@@ -87,7 +87,7 @@ test('버전 7 약은 모양을 고르지 않은 것으로 읽고, 고른 모양
   const data = upgradeData(before);
   assert.deepEqual(before, version7());
   assert.equal(validateData(data), null);
-  assert.deepEqual(data, { ...before, schemaVersion: 26, medicines: [{ ...before.medicines[0], look: null, photo: null, ray: null, must: false, prescribed: true }] });
+  assert.deepEqual(data, { ...before, schemaVersion: 27, medicines: [{ ...before.medicines[0], look: null, photo: null, ray: null, must: false, prescribed: true }] });
   assert.deepEqual(parseBackup(JSON.stringify(before)).data, data);
 
   const look = { shape: 'capsule', color: 'yellow' };
@@ -106,7 +106,7 @@ test('버전 8 약은 사진이 없는 것으로 읽고, 넣은 사진은 백업
   const data = upgradeData(before);
   assert.deepEqual(before, version8());
   assert.equal(validateData(data), null);
-  assert.deepEqual(data, { ...before, schemaVersion: 26, medicines: [{ ...before.medicines[0], photo: null }] });
+  assert.deepEqual(data, { ...before, schemaVersion: 27, medicines: [{ ...before.medicines[0], photo: null }] });
 
   const added = medicineCatalog.add(emptyData(), fields({ photo: '/9j/AAAA' }), 'x').data;
   assert.equal(added.medicines[0].photo, '/9j/AAAA');

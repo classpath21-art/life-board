@@ -3,7 +3,7 @@
 import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 26;
+export const SCHEMA_VERSION = 27;
 
 const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses', 'questions', 'measures', 'measureRanges', 'claims', 'labTests', 'labs', 'meterReadings', 'lifeKinds', 'notes'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
@@ -335,6 +335,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 23) upgraded = upgradeTo24(upgraded);
   if (upgraded.schemaVersion === 24) upgraded = upgradeTo25(upgraded);
   if (upgraded.schemaVersion === 25) upgraded = upgradeTo26(upgraded);
+  if (upgraded.schemaVersion === 26) upgraded = { ...upgraded, schemaVersion: 27 }; // 내는 방법에 카드 납부(card)가 생겼다. 있던 값은 그대로다.
   return upgraded;
 }
 
@@ -607,7 +608,7 @@ function validatePayee(payee) {
   if (!areAliases(payee.aliases)) return '납부 대상을 부르는 다른 말이 올바르지 않습니다.';
   if (payee.kindId !== null && !isNonEmptyText(payee.kindId)) return '납부 대상의 종류가 올바르지 않습니다.';
   if (payee.organization !== null && !isNonEmptyText(payee.organization)) return '납부 기관이 올바르지 않습니다.';
-  if (![null, 'auto', 'manual'].includes(payee.method)) return '내는 방법이 올바르지 않습니다.';
+  if (![null, 'auto', 'card', 'manual'].includes(payee.method)) return '내는 방법이 올바르지 않습니다.';
   if (typeof payee.varies !== 'boolean') return '금액이 매번 다른지가 올바르지 않습니다.';
   if (payee.endDate !== null && !isValidDate(payee.endDate)) return '납입 만기가 올바르지 않습니다.';
   if (typeof payee.memo !== 'string') return '납부 대상의 메모가 올바르지 않습니다.';

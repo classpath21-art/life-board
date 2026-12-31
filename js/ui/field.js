@@ -6,12 +6,16 @@ import { formatWeekday, groupDigits } from './format.js';
 import { icon } from './icon.js';
 
 /**
- * 날짜 칸의 이름표 옆에 보일 요일. 직접 고를 때도, 앱이 값을 채울 때도 바뀐다.
+ * 날짜 칸의 이름과 같은 줄 오른쪽 끝에 보일 요일. 직접 고를 때도, 앱이 값을 채울 때도 바뀐다.
  * 값을 코드로 넣으면 이벤트가 없어서 이 칸의 value에 넣는 것을 함께 지켜본다.
  */
 function weekdayOf(control) {
   const text = h('span', { class: 'field-weekday', id: `${control.id}-weekday` });
-  const show = () => { text.textContent = isValidDate(control.value) ? `${formatWeekday(control.value)}요일` : ''; };
+  const show = () => {
+    const day = isValidDate(control.value) ? formatWeekday(control.value) : '';
+    text.textContent = day && `(${day})`;
+    text.setAttribute('aria-label', day && `${day}요일`);
+  };
   const { get, set } = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
   Object.defineProperty(control, 'value', {
     configurable: true,
