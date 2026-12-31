@@ -13,6 +13,7 @@ import { placeChanged } from './double-tap.js';
 import { icon } from './icon.js';
 import { untilOpen } from './lock.js';
 import { createMedicineForm } from './medicine-form.js';
+import { createLifeKindForm } from './life.js';
 import { createPayKindForm, createPayeeForm } from './payee-form.js';
 import { photoCanvas } from './photo.js';
 
@@ -239,6 +240,7 @@ export const askNewClinic = (onSave) => askNew('병원', createClinicForm, onSav
 export const askNewMedicine = (data, onSave) => askNew('약', (options) => createMedicineForm({ ...options, data }), onSave);
 
 export const askNewPayKind = (onSave) => askNew('납부 종류', createPayKindForm, onSave);
+export const askNewLifeKind = (loadKinds, onSave) => askNew('생활 종류', (options) => createLifeKindForm({ ...options, loadKinds }), onSave);
 /** context는 createPayeeForm에 넘길 { loadData, onAddKind }다. */
 export const askNewPayee = (context, onSave) => askNew('납부 대상', (options) => createPayeeForm({ ...options, ...context, withPayment: false }), onSave);
 

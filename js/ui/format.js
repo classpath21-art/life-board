@@ -2,8 +2,8 @@
 
 import { daysBetween, weekday } from '../rules/dates.js';
 
-export const TYPE_LABEL = { payment: '납부', visit: '병원', medicine: '약' };
-export const DUE_LABEL = { payment: '납부기한', visit: '방문일', medicine: '소진일' };
+export const TYPE_LABEL = { payment: '납부', visit: '병원', medicine: '약', life: '생활' };
+export const DUE_LABEL = { payment: '납부기한', visit: '방문일', medicine: '소진일', life: '날짜' };
 export const REPEAT_LABEL = { none: '없음', weekly: '매주', monthly: '매월', yearly: '매년', everyNMonths: 'N개월마다' };
 /** 납부에서는 반복을 내는 주기라고 부른다. 금액과 기한은 달라질 수 있기 때문이다. */
 export const CYCLE_LABEL = { ...REPEAT_LABEL, none: '한 번만' };
@@ -12,10 +12,11 @@ export const CYCLE_HINT = '금액과 기한은 매번 달라도 됩니다. 다�
 export const MEDICINE_COST_HINT = '약국에 낸 금액입니다. 약이 여러 가지여도 영수증의 합계를 한 번만 적으세요.';
 
 /** 완료 버튼과 완료한 뒤의 상태에 함께 쓴다. */
-const DONE_LABEL = { payment: '납부 완료', visit: '방문 완료', medicine: '복용 완료' };
+const DONE_LABEL = { payment: '납부 완료', visit: '방문 완료', medicine: '복용 완료', life: '완료' };
 const STATUS_LABEL = {
   payment: { planned: '납부 예정', today: '오늘 납부', check: '납부 확인 필요' },
   visit: { planned: '방문 예정', today: '오늘 방문', check: '방문 확인 필요' },
+  life: { planned: '예정', today: '오늘', check: '확인 필요' },
   medicine: { planned: '복용 시작 전', taking: '복용 중', check: '복용 확인 필요' },
 };
 

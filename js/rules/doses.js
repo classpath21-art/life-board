@@ -127,6 +127,10 @@ export function todayDoses(data, today, time) {
     .map(({ slot, entries }) => ({ slot, entries, state: stateOf(entries, due.includes(slot)) }));
 }
 
+/** 지금까지 먹을 때가 된 약 가운데 아직 기록하지 않은 수. */
+export const todayDosesLeft = (data, today, time) => todayDoses(data, today, time).filter(({ state }) => state === 'missing')
+  .reduce((total, { entries }) => total + entries.filter(({ dose }) => !dose).length, 0);
+
 /**
  * 오늘까지 7일의 기록. cells는 때마다 날짜 순서로 { date, slot, entries, state }이고, 약이 없으면 state가 null이다.
  * 기록을 시작하기 전의 날을 기록 없음으로 보지 않도록, 약마다 그때의 첫 기록보다 앞선 날은 뺀다.

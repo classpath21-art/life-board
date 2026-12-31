@@ -2,6 +2,7 @@
 
 import { findEntry } from './catalog.js';
 import { classifyDueDate, daysBetween } from './dates.js';
+import { kindWords, lifeKindOf } from './life.js';
 import { itemTitle } from './names.js';
 
 /**
@@ -27,15 +28,20 @@ export function byUrgency(a, b) {
     || compareText(a.title, b.title);
 }
 
-const BOARD_GROUP = { visit: 'visits', medicine: 'medicines', payment: 'payments' };
+/** 생활 일정과 그 밖의 일정(병원·약·납부)을 골라 볼 때 넣을 것인지. scope는 'all', 'care', 'life'나 종류 하나이다. */
+export const isInScope = (item, scope) => scope === 'all' || (scope === 'care' ? item.type !== 'life' : item.type === scope);
+
+export const hasLife = (items) => items.some(({ type }) => type === 'life');
+
+const BOARD_GROUP = { visit: 'visits', medicine: 'medicines', payment: 'payments', life: 'lives' };
 
 /**
  * 현황판의 묶음. 지난 일정과 오늘 일정은 종류와 상관없이 모으고, 그 뒤는 종류별로 나눈다.
- * 방문과 약은 날짜가 멀어도 보여주고, 납부는 30일보다 뒤이면 laterPayments에 건수만 세고 laterDate에 가장 빠른 날을 담는다.
+ * 방문과 약, 생활은 날짜가 멀어도 보여주고, 납부는 30일보다 뒤이면 laterPayments에 건수만 세고 laterDate에 가장 빠른 날을 담는다.
  * 각 묶음은 급한 순서다.
  */
 export function groupBoard(items, today) {
-  const groups = { overdue: [], today: [], visits: [], medicines: [], payments: [] };
+  const groups = { overdue: [], today: [], visits: [], medicines: [], payments: [], lives: [] };
   let laterPayments = 0;
   let laterDate = null;
   for (const item of items.filter((candidate) => candidate.completedAt === null).sort(byUrgency)) {
@@ -59,7 +65,7 @@ export function recentItems(items, type, limit = 5) {
   const seen = new Set();
   const recent = [];
   for (const item of items.filter((candidate) => candidate.type === type).reverse()) {
-    const key = JSON.stringify([item.title, item.medicineId ?? null, item.clinicId ?? null, item.payeeId ?? null]);
+    const key = JSON.stringify([item.title, item.medicineId ?? null, item.clinicId ?? null, item.payeeId ?? null, item.lifeKindId ?? null]);
     if (seen.has(key)) continue;
     seen.add(key);
     recent.push(item);
@@ -70,7 +76,7 @@ export function recentItems(items, type, limit = 5) {
 
 /**
  * 일정 화면의 목록. state는 'check' 확인 필요(기한이 지남), 'active' 예정·복용 중(오늘 포함), 'done' 완료 이력.
- * 완료 이력은 최근에 완료한 순서, 나머지는 급한 순서. type이 'all'이면 모든 종류. 이름과 병원, 납부 기관에서 찾는다.
+ * 완료 이력은 최근에 완료한 순서, 나머지는 급한 순서. type은 종류나 'all'(모두), 'care'(생활이 아닌 것)이다. 이름과 병원, 납부 기관에서 찾는다.
  */
 export function filterItems(data, { state, type, query }, today) {
   const needle = query.trim().normalize('NFC').toLowerCase();
@@ -81,9 +87,9 @@ export function filterItems(data, { state, type, query }, today) {
   };
   return data.items
     .filter((item) => stateOf(item) === state
-      && (type === 'all' || item.type === type)
+      && isInScope(item, type)
       && [item.title, itemTitle(item, data), findEntry(data.clinics, item.clinicId)?.name ?? '',
-        findEntry(data.payees, item.payeeId)?.organization ?? ''].join('\n').normalize('NFC').toLowerCase().includes(needle))
+        findEntry(data.payees, item.payeeId)?.organization ?? '', item.type === 'life' ? kindWords(lifeKindOf(data, item)) : ''].join('\n').normalize('NFC').toLowerCase().includes(needle))
     .sort(state === 'done'
       ? (a, b) => compareText(b.completedAt, a.completedAt) || byUrgency(b, a)
       : byUrgency);

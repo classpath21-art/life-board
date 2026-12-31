@@ -17,6 +17,7 @@ import { addReading, removeReading, restoreReadings, updateReading } from './rul
 import { addLab, removeLab, restoreLab, setLabRange, setLabTests, shownTests, updateLab } from './rules/labs.js';
 import { addMeasures, hasVisitMeasures, removeMeasure, restoreMeasure, setRanges, updateMeasure, visitedClinics } from './rules/measures.js';
 import { addQuestion, removeQuestion, restoreQuestion, setAsked } from './rules/questions.js';
+import { findSameLife, lifeKindCatalog, upcoming } from './rules/life.js';
 import { payKindCatalog, payeeCatalog } from './rules/payees.js';
 import { isHidden, itemTitle } from './rules/names.js';
 import { addPastDeposits, removePastDeposits } from './rules/pastdeposits.js';
@@ -38,7 +39,7 @@ import { createClinicForm } from './ui/clinic-form.js';
 import { createClinicList } from './ui/clinics.js';
 import { askDeposit, askPension } from './ui/deposit.js';
 import {
-  askBackupFolder, askExisting, askNewClinic, askNewMedicine, askNewPayKind, askNewPayee, askPayment, askVisited, confirmBackup, confirmTable, confirmBackupUnlock, confirmClear, confirmDelete, confirmDeleteLab, confirmDeleteReading, confirmDeleteMeasure, confirmPlan, confirmSkipMust,
+  askBackupFolder, askExisting, askNewClinic, askNewMedicine, askNewLifeKind, askNewPayKind, askNewPayee, askPayment, askVisited, confirmBackup, confirmTable, confirmBackupUnlock, confirmClear, confirmDelete, confirmDeleteLab, confirmDeleteReading, confirmDeleteMeasure, confirmPlan, confirmSkipMust,
   confirmDeleteEntry, confirmDirectVoice, confirmLeave, confirmNewDraft, confirmReadAloud, confirmRestore, showPhoto,
 } from './ui/dialogs.js';
 import { createDoseTimesScreen } from './ui/dose-times.js';
@@ -58,6 +59,7 @@ import { createLockKeys } from './ui/lock-keys.js';
 import { createLockPage } from './ui/lock-setting.js';
 import { createMedicineForm } from './ui/medicine-form.js';
 import { createMedicineList } from './ui/medicines.js';
+import { createLifeKindForm, createLifeKindList } from './ui/life.js';
 import { createPayKindForm, createPayeeForm } from './ui/payee-form.js';
 import { createPayKindList, createPayeeList } from './ui/payees.js';
 import { createPastDeposits, createPastPayments } from './ui/past-payments.js';
@@ -293,6 +295,19 @@ async function settleItem(item, { isNew = false, onSaved = refresh } = {}) {
   return result;
 }
 
+/** 생활은 확인할 것이 없어 바로 기록하고, 반복이면 다음 날짜를 알린다. */
+function settleLife(item) {
+  const result = change((data) => completeItem(data, item.id));
+  if (!result.ok || !result.changed) {
+    if (result.ok) refresh();
+    else reportFailure(result);
+    return;
+  }
+  const { nextId } = result.data.items.find(({ id }) => id === item.id);
+  const next = result.data.items.find(({ id }) => id === nextId);
+  afterRecord(`한 일로 기록했습니다.${next ? ` 다음은 ${formatDate(next.dueDate, todayLocal())}입니다.` : ''}`, () => undoCompletion(item.id, null, item));
+}
+
 /** 납부는 낸 금액과 낸 날을 확인하고 완료하거나, 이번만 건너뛴다. */
 async function settlePayment(item) {
   const data = loadData();
@@ -416,7 +431,8 @@ const actions = {
   },
   async complete(item) {
     if (isDoubleTap()) return;
-    await (item.type === 'payment' ? settlePayment(item) : settleItem(item));
+    if (item.type === 'life') settleLife(item);
+    else await (item.type === 'payment' ? settlePayment(item) : settleItem(item));
   },
   /** target은 { date, slot, medicineIds }. status가 null이면 기록을 지운다. */
   async recordDoses(target, status) {
@@ -670,6 +686,9 @@ const actions = {
   editPayee: (id) => navigate('payee', id),
   payKinds: () => navigate('payKinds'),
   addPayKind: () => navigate('payKind'),
+  lifeKinds: () => navigate('lifeKinds'),
+  addLifeKind: () => navigate('lifeKind'),
+  editLifeKind: (id) => navigate('lifeKind', id),
   editPayKind: (id) => navigate('payKind', id),
   showPhoto,
   /** 병원에서 보여 주기. 연 화면으로 돌아간다. */
@@ -947,7 +966,7 @@ const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
   theme: createThemePage(context), letters: createLettersPage(context), sun: createSunPage(context), measures: createMeasuresPage(context), favorites: createFavoritesPage(context), folds: createFoldsPage(context), voice: createVoicePage(context), reading: createReadPage(context), backup: createBackupPage(context), backupLock: createBackupLockPage(context), backupCycle: createBackupCyclePage(context), about: createAboutPage(context), version: createVersionPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
   clinics: createClinicList(context), medicines: createMedicineList(context),
-  payees: createPayeeList(context), payKinds: createPayKindList(context), payments: createPayments(context),
+  payees: createPayeeList(context), payKinds: createPayKindList(context), lifeKinds: createLifeKindList(context), payments: createPayments(context),
   pensions: createPensions(context), pensionList: createPensionList(context),
 };
 
@@ -964,6 +983,8 @@ const onAddClinic = () => askNewClinic((fields) => change((data) => clinicCatalo
 const onAddMedicine = () => askNewMedicine(loadData(), (fields) => change((data) => medicineCatalog.add(data, fields)));
 
 const onAddKind = () => askNewPayKind((fields) => change((data) => payKindCatalog.add(data, fields)));
+const loadLifeKinds = () => loadData().lifeKinds;
+const onAddLifeKind = () => askNewLifeKind(loadLifeKinds, (fields) => change((data) => lifeKindCatalog.add(data, fields)));
 const onAddPayee = () => askNewPayee({ loadData, onAddKind }, (fields) => change((data) => payeeCatalog.add(data, fields)));
 
 // 새로 등록하지 않고 이미 있는 일정을 고친다.
@@ -994,6 +1015,7 @@ function createAddForm(initial = null) {
     onAddClinic,
     onAddMedicine,
     onAddPayee,
+    onAddLifeKind,
     // 화면을 그대로 두고 이어서 등록한다. 남길 칸은 입력 화면이 정한다.
     onSaveMore(fields) {
       const result = change((data) => addItem(data, buildItem(fields)));
@@ -1001,8 +1023,9 @@ function createAddForm(initial = null) {
       return result;
     },
     async onSave(fields) {
-      const item = buildItem(fields);
+      const item = fields.type === 'life' ? upcoming(buildItem(fields), todayLocal()) : buildItem(fields);
       const data = loadData();
+      if (item.type === 'life' && findSameLife(data, item)) return { ok: false, error: { code: 'same', message: '같은 생활 일정이 이미 있습니다.' } };
       const existing = findPending(data, item, todayLocal());
       if (existing) {
         const merged = mergeFields(existing, item);
@@ -1043,6 +1066,7 @@ function createEditForm(id) {
     onAddClinic,
     onAddMedicine,
     onAddPayee,
+    onAddLifeKind,
     onCancel: leave,
     backName: { payments: '지출', medicalYear: '의료비 정리' }[editFrom] ?? '일정',
     onSave(fields) {
@@ -1132,6 +1156,7 @@ const EDITORS = {
   allergy: { list: 'allergies', view: 'medicines', label: '알레르기·부작용', backName: '약 관리', catalog: allergyCatalog, createEntry: createAllergyForm },
   payee: { list: 'payees', label: '납부 대상', catalog: payeeCatalog, createEntry: (options) => createPayeeForm({ ...options, loadData, onAddKind }) },
   payKind: { list: 'payKinds', label: '납부 종류', catalog: payKindCatalog, createEntry: createPayKindForm },
+  lifeKind: { list: 'lifeKinds', label: '생활 종류', catalog: lifeKindCatalog, createEntry: (options) => createLifeKindForm({ ...options, loadKinds: loadLifeKinds }) },
   pension: { list: 'pensions', view: 'pensionList', label: '연금', catalog: pensionCatalog, createEntry: (options) => createPensionForm({ ...options, loadData }) },
 };
 
@@ -1201,7 +1226,7 @@ const ADD_BUTTON = {
 const PARENT_VIEW = {
   theme: 'settings', letters: 'settings', sun: 'settings', favorites: 'settings', measures: 'settings', measureCompare: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', backupLock: 'settings', backupCycle: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', allergy: 'settings', hospital: 'settings', questions: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments', meter: 'payments', claims: 'payments', medicalYear: 'payments',
-  payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', pastPayments: 'settings',
+  payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', lifeKinds: 'settings', lifeKind: 'settings', pastPayments: 'settings',
 };
 
 function show(name, id) {
@@ -1292,7 +1317,7 @@ for (const element of navButtons) {
   // 지출과 연금은 메뉴에서 열 때마다 이번 달부터 보여준다.
   // 전체는 메뉴에서 열 때마다 찾던 말을 비운다. 찾은 화면에서 돌아올 때는 남긴다.
   element.addEventListener('click', () => {
-    if (view === 'settings') views.settings.reset();
+    if (view === 'settings' || view === 'board') views[view].reset();
     if (view === 'payments' || view === 'pensions') actions[view]();
     else navigate(view);
   });

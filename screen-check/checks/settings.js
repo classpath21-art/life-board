@@ -22,7 +22,7 @@ export default async function check(open) {
   // 처음에는 세 묶음이 접혀 있어 도구와 함께 한 화면에 들어온다.
   await app.menu('전체');
   const groups = page.locator('.settings .fold-button');
-  assert.deepEqual(await page.locator('.settings .fold-title').allInnerTexts(), ['하루챙김 관리 9개', '환경 설정 8개', '앱 정보 5개']);
+  assert.deepEqual(await page.locator('.settings .fold-title').allInnerTexts(), ['하루챙김 관리 10개', '환경 설정 8개', '앱 정보 5개']);
   assert.deepEqual(await groups.evaluateAll((all) => all.map((group) => group.getAttribute('aria-expanded'))), ['false', 'false', 'false']);
   const [last, nav] = [await groups.last().boundingBox(), await page.locator('.nav').boundingBox()];
   if (page.viewportSize().width < 600) assert.ok(last.y + last.height <= nav.y, '한 화면에 들어오지 않습니다');
@@ -31,7 +31,7 @@ export default async function check(open) {
   await app.look('1-settings');
   const pages = [
     ['병원 관리'], ['약 관리'], ['혈압·혈당·검사'], ['납부 대상 관리'], ['연금 관리'], ['복용 시간 정하기', '복용 시간'], ['복용 기록'], ['칼로리·당 찾기'],
-    ['화면 밝기'], ['글자체와 크기'], ['오늘 복용의 해 그림'], ['자주 쓰는 것'], ['접기와 펼치기'], ['말로 등록'], ['읽어 주기'], ['앱 잠금'], ['백업과 복원'], ['사용 방법'], ['알아 두세요'], ['버전'],
+    ['생활 종류 관리'], ['화면 밝기'], ['글자체와 크기'], ['오늘 복용의 해 그림'], ['자주 쓰는 것'], ['접기와 펼치기'], ['말로 등록'], ['읽어 주기'], ['앱 잠금'], ['백업과 복원'], ['사용 방법'], ['알아 두세요'], ['버전'],
   ];
   assert.equal(await page.locator('.settings .row').count(), pages.length + 2); // 이야기와 설치는 따로 본다.
   assert.deepEqual(await page.locator('.tool strong').allInnerTexts(), ['복용 기록', '칼로리·당 찾기', '백업과 복원', '사용 방법']);
@@ -110,7 +110,7 @@ export default async function check(open) {
   await app.look('4-guide');
   for (const index of [1, 2, 3]) await folds.nth(index).click();
   // 보기는 누를 수 없다.
-  assert.equal(await page.getByRole('img', { name: /^보기: / }).count(), 24);
+  assert.equal(await page.getByRole('img', { name: /^보기: / }).count(), 25);
   assert.deepEqual(await page.locator('.guide-sample :is(button, input)').evaluateAll((all) => all.filter((sample) => {
     sample.focus();
     const { left, top, width, height } = sample.getBoundingClientRect();
@@ -122,7 +122,7 @@ export default async function check(open) {
   await app.look('4-guide-colors');
   await button('사용 방법 화면으로 돌아가기').click();
   await app.look('4-help');
-  assert.deepEqual(await page.locator('main .fold-title').allInnerTexts(), ['일정과 약 22개', '지출과 연금 15개', '화면과 설정 8개', '백업과 보안 10개']);
+  assert.deepEqual(await page.locator('main .fold-title').allInnerTexts(), ['일정과 약 24개', '지출과 연금 15개', '화면과 설정 8개', '백업과 보안 10개']);
   for (const group of await page.locator('main .fold-button').all()) await group.click();
   const questions = page.locator('.help details');
   for (let index = 0; index < await questions.count(); index += 1) {

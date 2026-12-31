@@ -3,14 +3,15 @@
 import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 23;
+export const SCHEMA_VERSION = 24;
 
-const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses', 'questions', 'measures', 'measureRanges', 'claims', 'labTests', 'labs', 'meterReadings'];
+const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses', 'questions', 'measures', 'measureRanges', 'claims', 'labTests', 'labs', 'meterReadings', 'lifeKinds'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
 const TYPE_KEYS = {
   payment: ['payeeId', 'amount', 'repeat', 'skipped'],
   visit: ['clinicId', 'time', 'repeat', 'treatmentCost', 'medicineCost', 'advice'],
   medicine: ['startDate', 'days', 'months', 'clinicId', 'medicineId'],
+  life: ['lifeKindId', 'time', 'repeat'],
 };
 const REPEAT_KEYS = {
   weekly: ['kind', 'anchorDate'],
@@ -66,6 +67,16 @@ const PAY_KINDS = [
 export const METER_KINDS = { gas: 'm³', electricity: 'kWh', water: 'm³' };
 export const MAX_READING = 9999999;
 
+/** 생활 종류의 묶음. 화면에 보이는 순서다. */
+export const LIFE_GROUPS = ['family', 'home', 'car', 'other'];
+// 처음부터 있는 생활 종류. id는 저장하는 값이라 바꾸지 않는다.
+const LIFE_KINDS = [
+  ['birthday', 'family', '생일'], ['anniversary', 'family', '기념일'], ['memorial', 'family', '제사'], ['meeting', 'family', '모임·약속'],
+  ['cleaning', 'home', '청소·정리'], ['supplies', 'home', '필터·소모품 교체'], ['repair', 'home', '점검·수리'],
+  ['car-inspection', 'car', '자동차 검사'], ['car-care', 'car', '자동차 정비'], ['papers', 'other', '서류·신고'],
+];
+const defaultLifeKinds = () => LIFE_KINDS.map(([id, group, name]) => ({ id, group, name }));
+
 const defaultPayKinds = () => PAY_KINDS.map(([id, category, name]) => ({ id, category, name }));
 
 // 사진은 JPEG를 base64 글자로 바꾼 것이다. 브라우저가 저장할 수 있는 양(약 500만 자)을 저장본과 직전 저장본이
@@ -87,7 +98,7 @@ const DOSE_KEYS = ['medicineId', 'date', 'slot', 'status', 'time'];
 export function emptyData() {
   return {
     schemaVersion: SCHEMA_VERSION, clinics: [], medicines: [], allergies: [], payees: [], payKinds: defaultPayKinds(), pensions: [], deposits: [], items: [],
-    doseTimes: { ...DOSE_TIMES }, doses: [], questions: [], measures: [], measureRanges: { high: null, low: null, before: null, after: null }, claims: [], labTests: [], labs: [], meterReadings: [],
+    doseTimes: { ...DOSE_TIMES }, doses: [], questions: [], measures: [], measureRanges: { high: null, low: null, before: null, after: null }, claims: [], labTests: [], labs: [], meterReadings: [], lifeKinds: defaultLifeKinds(),
   };
 }
 
@@ -275,6 +286,9 @@ const upgradeTo22 = (data) => ({ labTests: [], labs: [], ...data, schemaVersion:
 // 22 → 23: 가스, 전기, 수도 계량기의 지침(meterReadings)을 더한다.
 const upgradeTo23 = (data) => ({ meterReadings: [], ...data, schemaVersion: 23 });
 
+// 23 → 24: 생활 일정과 그 종류(lifeKinds)를 더한다.
+const upgradeTo24 = (data) => ({ lifeKinds: defaultLifeKinds(), ...data, schemaVersion: 24 });
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -301,6 +315,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 20) upgraded = upgradeTo21(upgraded);
   if (upgraded.schemaVersion === 21) upgraded = upgradeTo22(upgraded);
   if (upgraded.schemaVersion === 22) upgraded = upgradeTo23(upgraded);
+  if (upgraded.schemaVersion === 23) upgraded = upgradeTo24(upgraded);
   return upgraded;
 }
 
@@ -335,6 +350,10 @@ export function createItem(fields, id = newId()) {
     item.treatmentCost ??= null;
     item.medicineCost ??= null;
     item.advice ??= '';
+  }
+  if (item.type === 'life') {
+    item.lifeKindId ??= null;
+    item.time ??= null;
   }
   item.repeat = item.repeat ? { anchorDate: item.dueDate, ...item.repeat } : null;
   return item;
@@ -407,7 +426,8 @@ export function validateItem(item) {
   }
   if (item.type === 'payment' && (typeof item.skipped !== 'boolean' || (item.skipped && item.completedAt === null))) return '건너뜀이 올바르지 않습니다.';
   if (item.type === 'visit' && !isNonEmptyText(item.clinicId)) return '방문의 병원이 올바르지 않습니다.';
-  if (item.type === 'visit' && item.time !== null && !isTime(item.time)) return '시간은 HH:MM 형식이어야 합니다.';
+  if (item.type === 'life' && !isNonEmptyText(item.lifeKindId)) return '생활 일정의 종류가 올바르지 않습니다.';
+  if (['visit', 'life'].includes(item.type) && item.time !== null && !isTime(item.time)) return '시간은 HH:MM 형식이어야 합니다.';
   if (item.type === 'visit' && [item.treatmentCost, item.medicineCost].some((cost) => cost !== null && !isAmount(cost))) {
     return '진료비와 약값은 0 이상의 정수여야 합니다.';
   }
@@ -538,6 +558,11 @@ function validateMeasureRanges(ranges) {
     ? null : '혈압·혈당의 참고 범위가 올바르지 않습니다.';
 }
 
+function validateLifeKind(kind) {
+  const isRight = isObject(kind) && hasExactKeys(kind, ['id', 'group', 'name']) && isNonEmptyText(kind.id) && isNonEmptyText(kind.name) && LIFE_GROUPS.includes(kind.group);
+  return isRight ? null : '생활 종류가 올바르지 않습니다.';
+}
+
 function validatePayKind(kind) {
   if (!isObject(kind) || !hasExactKeys(kind, PAY_KIND_KEYS)) return '납부 종류의 항목이 빠졌거나 더 있습니다.';
   if (!isNonEmptyText(kind.id)) return '납부 종류의 id가 올바르지 않습니다.';
@@ -638,6 +663,7 @@ export function validateData(data) {
   const payKindIds = new Set();
   const pensionIds = new Set();
   const labTestIds = new Set();
+  const lifeKindIds = new Set();
   const problem = validateList(data.clinics, validateClinic, '병원', clinicIds)
     ?? validateList(data.medicines, validateMedicine, '약', medicineIds)
     ?? validateList(data.allergies, validateAllergy, '알레르기·부작용', new Set())
@@ -651,6 +677,7 @@ export function validateData(data) {
     ?? validateMeasureRanges(data.measureRanges)
     ?? validateList(data.labTests, validateLabTest, '검사 항목', labTestIds)
     ?? validateList(data.labs, validateLab, '검사 결과', new Set())
+    ?? validateList(data.lifeKinds, validateLifeKind, '생활 종류', lifeKindIds)
     ?? validateList(data.meterReadings, validateReading, '지침', new Set())
     ?? validateList(data.claims, validateClaim, '실손보험 청구 표시', new Set())
     ?? validateDoseTimes(data.doseTimes)
@@ -675,6 +702,7 @@ export function validateData(data) {
   for (const item of data.items) {
     if ((item.clinicId ?? null) !== null && !clinicIds.has(item.clinicId)) return '일정에 적힌 병원이 목록에 없습니다.';
     if (item.type === 'medicine' && !medicineIds.has(item.medicineId)) return '일정에 적힌 약이 목록에 없습니다.';
+    if (item.type === 'life' && !lifeKindIds.has(item.lifeKindId)) return '일정에 적힌 생활 종류가 목록에 없습니다.';
     if (item.type === 'payment' && !payeeIds.has(item.payeeId)) return '일정에 적힌 납부 대상이 목록에 없습니다.';
   }
   return null;

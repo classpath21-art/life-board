@@ -20,7 +20,7 @@ test('버전 10 납부에 건너뜀을 더하고 나머지는 그대로 둔다',
   const { skipped, ...old } = pay('a', '2027-06-01', 10, { completedAt: '2027-06-02' });
   const before = { ...dataWith(old), schemaVersion: 10 };
   const data = upgradeData(before);
-  assert.deepEqual(data, { ...before, schemaVersion: 23, items: [{ ...old, skipped: false }] });
+  assert.deepEqual(data, { ...before, schemaVersion: 24, items: [{ ...old, skipped: false }] });
   assert.equal(validateData(data), null);
   assert.deepEqual(parseBackup(JSON.stringify(before)).data, data);
   assert.equal('skipped' in before.items[0], false);

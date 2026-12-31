@@ -55,6 +55,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
         row('card', 'payment', '납부 대상 관리', payeeNote, actions.payees),
         row('bank', 'pension', '연금 관리', pensionNote, actions.pensionList),
         row('calendar', 'bedtime', '복용 기록', '최근 7일', actions.doses),
+        row('calendar', 'life', '생활 종류 관리', '생일, 자동차 검사, 필터 교체', actions.lifeKinds),
         row('food', 'noon', '칼로리·당 찾기', '음식 이름으로', actions.calories),
         row('save', 'medicine', '백업과 복원', backupNote, actions.backup)),
       group('preferences', ['noon', 'morning'], '환경 설정', '화면 · 글자 · 소리 · 앱 잠금',

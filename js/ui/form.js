@@ -6,6 +6,7 @@ import { latestVisitDate } from '../rules/clinics.js';
 import { isLastPayment } from '../rules/completion.js';
 import { nextDueDate, todayLocal } from '../rules/dates.js';
 import { parseForm } from '../rules/form.js';
+import { isYearlyKind, upcoming } from '../rules/life.js';
 import { recentItems } from '../rules/lists.js';
 import { itemTitle } from '../rules/names.js';
 import { createBillPaste } from './bill-paste.js';
@@ -14,6 +15,7 @@ import { addBeside, createField, dateInput, moneyInput, numberInput, showErrors,
 import { CYCLE_HINT, CYCLE_LABEL, DUE_LABEL, MEDICINE_COST_HINT, REPEAT_LABEL, TYPE_LABEL, formatFullDate, groupDigits } from './format.js';
 import { backTo, pageHead } from './heading.js';
 import { KIND_ICON, kindIcon } from './kind.js';
+import { fillLifeKinds, kindButtons } from './life.js';
 import { medicineInfo } from './medicines.js';
 import { payeeInfo } from './payees.js';
 import { createPeriod, medicinePreview } from './period.js';
@@ -24,9 +26,13 @@ const TYPE_FIELDS = {
   payment: ['payeeId', 'dueDate', 'amount', 'repeat', 'memo'],
   visit: ['clinicId', 'title', 'dueDate', 'time', 'repeat', 'memo'],
   medicine: ['clinicId', 'medicineId', 'startDate', 'memo'],
+  life: ['lifeKindId', 'title', 'dueDate', 'time', 'repeat', 'memo'],
 };
 
+const PAYMENT_HINT = '납부는 관리비·공과금·보험·통신비·세금처럼 기한까지 내는 돈입니다. 병원비는 병원 방문에 적습니다.';
+
 function recentLabel(item, data) {
+  if (item.type === 'life') return itemTitle(item, data);
   const names = [itemTitle(item, data), item.type === 'visit' ? item.title : findEntry(data.clinics, item.clinicId)?.name];
   return names.filter(Boolean).join(' · ');
 }
@@ -37,7 +43,7 @@ function recentLabel(item, data) {
  * loadData()는 최근 등록과 목록에 쓸 데이터를, onAddClinic(), onAddMedicine(), onAddPayee()는 새로 추가한 항목이나 null을 돌려준다.
  * onSave(fields)와, 약을 이어서 등록하는 onSaveMore(fields)는 저장 결과를 돌려준다. onSave는 등록을 그만두면 null을 돌려줄 수 있다. 실패해도 입력한 내용은 그대로 남는다.
  */
-export function createForm({ previous = null, initial = null, loadData, loadDirectVoice, onAddClinic, onAddMedicine, onAddPayee, onSave, onSaveMore, onCancel, backName = '현황판', onDelete }) {
+export function createForm({ previous = null, initial = null, loadData, loadDirectVoice, onAddClinic, onAddMedicine, onAddPayee, onAddLifeKind, onSave, onSaveMore, onCancel, backName = '현황판', onDelete }) {
   let type = previous?.type ?? initial?.type ?? '';
 
   function pickType(value) {
@@ -57,7 +63,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
   const typeRadios = Object.entries(TYPE_LABEL).map(([value, label]) => h('label', { class: 'type-choice' },
     h('input', { type: 'radio', name: 'type', value, checked: value === type, onchange: () => { pickType(value); voiceNote.hidden = true; } }),
     kindIcon(value), h('span', {}, label), icon('check', 'choice-mark')));
-  const typeHint = h('p', { class: 'hint type-hint' }, '납부는 관리비·공과금·보험·통신비·세금처럼 기한까지 내는 돈입니다. 병원비는 병원 방문에 적습니다.');
+  const typeHint = h('p', { class: 'hint type-hint' }, PAYMENT_HINT);
   const typeArea = previous
     ? h('p', { class: 'fixed-type' }, `종류: ${TYPE_LABEL[type]}`)
     : h('fieldset', { class: 'types' }, h('legend', {}, '종류를 골라 주세요'), h('div', { class: 'type-choices' }, typeRadios),
@@ -67,6 +73,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     clinicId: createField('clinicId', '병원', h('select'), 'hospital'),
     medicineId: createField('medicineId', '약', h('select'), 'pill'),
     payeeId: createField('payeeId', '납부 대상', h('select'), 'card'),
+    lifeKindId: createField('lifeKindId', '무슨 일인가요?', h('select'), 'list'),
     title: createField('title', '방문 목적 (선택)', h('input', { type: 'text', autocomplete: 'off' }), 'note'),
     dueDate: createField('dueDate', '기한', dateInput(), 'calendar'),
     startDate: createField('startDate', '시작일', dateInput(), 'calendar'),
@@ -117,6 +124,20 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
   addBeside(fields.payeeId, '납부 대상', onAddPayee, added(fields.payeeId, () => update()));
   addBeside(fields.medicineId, '약', onAddMedicine, added(fields.medicineId, () => update()));
 
+  // 생활의 종류는 처음에 버튼으로 펼쳐 보여주고, 고르면 목록 칸으로 접는다.
+  addBeside(fields.lifeKindId, '생활 종류', onAddLifeKind, added(fields.lifeKindId, () => pickedKind()));
+  const kindArea = h('div', { class: 'life-kinds' });
+  const titleNote = h('p', { class: 'hint', role: 'status', hidden: true });
+  fields.lifeKindId.element.querySelector('.pick-line').before(kindArea);
+  fields.title.element.append(titleNote);
+  fields.lifeKindId.control.addEventListener('change', () => pickedKind());
+  // 생일, 기념일, 제사는 매년으로 맞춰 둔다. 직접 고른 반복은 바꾸지 않는다.
+  function pickedKind() {
+    fields.lifeKindId.setError(null);
+    if (!previous && isYearlyKind(fields.lifeKindId.control.value) && fields.repeat.control.value === 'none') fields.repeat.control.value = 'yearly';
+    update();
+  }
+
   // 병원의 최근 방문일로 채운 시작일. 직접 고치면 null이 되고 더는 바꾸지 않는다.
   let filledStart = null;
   const startNote = h('p', { class: 'hint', role: 'status', hidden: true });
@@ -140,6 +161,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     fields.clinicId.element,
     fields.medicineId.element,
     fields.payeeId.element,
+    fields.lifeKindId.element,
     info,
     billPaste,
     ['title', 'dueDate', 'startDate', 'amount', 'paidDate', 'time', 'treatmentCost', 'medicineCost', 'advice', 'repeat', 'months'].map((name) => fields[name].element),
@@ -164,11 +186,15 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
 
   function previewText() {
     // 이름을 아직 쓰지 않았어도 날짜는 미리 보여준다.
-    const parsed = parseForm({ ...values(), title: '-', clinicId: '-', medicineId: '-', payeeId: '-', amount: '', paidDate: undefined, treatmentCost: undefined, timeIncomplete: false });
+    const parsed = parseForm({ ...values(), title: '-', clinicId: '-', medicineId: '-', payeeId: '-', lifeKindId: '-', amount: '', paidDate: undefined, treatmentCost: undefined, timeIncomplete: false });
     if (type === 'medicine') return medicinePreview(parsed);
     if (fields.repeat.control.value === 'none') return '';
     if (!parsed.ok) return type === 'payment' ? '납부기한과 내는 주기를 넣으면 다음 납부기한을 보여 드립니다.' : '날짜와 반복을 넣으면 다음 반복일을 보여 드립니다.';
     const item = buildItem(parsed.fields, previous);
+    if (type === 'life' && !previous) {
+      const moved = upcoming(item, todayLocal());
+      if (moved.dueDate !== item.dueDate) return `지난 날짜라서 다음인 ${formatFullDate(moved.dueDate)}로 등록합니다.`;
+    }
     if (isLastPayment(loadData(), { ...item, payeeId: fields.payeeId.control.value })) return '다음 회차가 납입 만기보다 뒤라서 이번이 마지막 납부입니다.';
     const next = nextDueDate(item.repeat, item.dueDate);
     if (next && type === 'payment') return `다음 납부기한(예상): ${formatFullDate(next)}`;
@@ -178,6 +204,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
   function update() {
     details.hidden = type === '';
     typeHint.hidden = type === 'visit' || type === 'medicine';
+    typeHint.textContent = type === 'life' ? '생일, 자동차 검사, 필터 교체처럼 날짜가 있는 일입니다. 알림은 울리지 않습니다.' : PAYMENT_HINT;
     if (type === '') return;
     const visible = new Set(TYPE_FIELDS[type]);
     if (visible.has('repeat') && fields.repeat.control.value === 'everyNMonths') visible.add('months');
@@ -190,6 +217,13 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     showEntry();
     fields.clinicId.label.textContent = type === 'visit' ? '병원' : '처방 병원 (선택)';
     fields.dueDate.label.textContent = DUE_LABEL[type];
+    fields.title.label.textContent = type === 'life' ? '누구·무엇 (선택)' : '방문 목적 (선택)';
+    const { value: kindId, selectedOptions } = fields.lifeKindId.control;
+    fields.lifeKindId.control.hidden = kindId === '';
+    kindArea.hidden = kindId !== '';
+    const subject = fields.title.control.value.trim();
+    titleNote.hidden = type !== 'life' || kindId === '' || subject === '';
+    titleNote.textContent = titleNote.hidden ? '' : `이렇게 보입니다: ${selectedOptions[0].textContent} · ${subject}`;
     const isPayment = type === 'payment';
     fields.amount.label.textContent = isPaid ? '낸 금액 (원, 선택)' : '금액 (원, 선택)';
     fields.repeat.label.textContent = isPayment ? '내는 주기' : '반복';
@@ -229,6 +263,8 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     fillPicker(fields.clinicId.control, data.clinics, type === 'visit' ? '골라 주세요' : '고르지 않음');
     fillPicker(fields.medicineId.control, data.medicines, '골라 주세요');
     fillPicker(fields.payeeId.control, data.payees, '골라 주세요');
+    fillLifeKinds(fields.lifeKindId.control, data.lifeKinds);
+    kindArea.replaceChildren(...kindButtons(data.lifeKinds, (id) => { fields.lifeKindId.control.value = id; pickedKind(); fields.title.control.focus(); }));
     showEntry();
 
     const choices = previous || type === '' ? [] : recentItems(data.items, type);
@@ -282,7 +318,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
   }
 
   function fill(item) {
-    for (const name of ['title', 'clinicId', 'medicineId', 'payeeId', 'memo']) fields[name].control.value = item[name] ?? '';
+    for (const name of ['title', 'clinicId', 'medicineId', 'payeeId', 'lifeKindId', 'memo']) fields[name].control.value = item[name] ?? '';
     fields.amount.control.value = groupDigits(item.amount ?? '');
     fields.repeat.control.value = item.repeat?.kind ?? 'none';
     fields.months.control.value = item.repeat?.months ?? '';
@@ -300,7 +336,10 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     formError.hidden = true;
     const parsed = parseForm(values(), todayLocal());
     showErrors(allFields, parsed.ok ? {} : parsed.errors);
-    if (!parsed.ok) return;
+    if (!parsed.ok) {
+      if (parsed.errors.lifeKindId) kindArea.querySelector('button')?.focus(); // 목록 칸은 접혀 있다.
+      return;
+    }
     const result = await store(parsed.fields);
     if (!result) return;
     if (result.ok) {
@@ -338,6 +377,6 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     refresh,
     chooseType,
     /** 종류를 고른 것 말고도 적거나 고른 것이 있는지. */
-    hasDraft: () => ['clinicId', 'medicineId', 'payeeId', 'title', 'dueDate', 'startDate', 'amount', 'memo'].some((name) => fields[name].control.value !== ''),
+    hasDraft: () => ['clinicId', 'medicineId', 'payeeId', 'lifeKindId', 'title', 'dueDate', 'startDate', 'amount', 'memo'].some((name) => fields[name].control.value !== ''),
   };
 }
