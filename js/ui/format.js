@@ -7,7 +7,7 @@ export const DUE_LABEL = { payment: '납부기한', visit: '방문일', medicine
 export const REPEAT_LABEL = { none: '없음', weekly: '매주', monthly: '매월', yearly: '매년', everyNMonths: 'N개월마다' };
 /** 납부에서는 반복을 내는 주기라고 부른다. 금액과 기한은 달라질 수 있기 때문이다. */
 export const CYCLE_LABEL = { ...REPEAT_LABEL, none: '한 번만' };
-export const CYCLE_HINT = '금액과 기한은 매번 달라도 됩니다. 다음 납부를 예상으로 만들어 두니 고지서를 받으면 고치세요.';
+export const CYCLE_HINT = '금액과 기한은 매번 달라도 됩니다. 다음 납부를 미리 만들어 두니 고지서를 받으면 고치세요.';
 
 export const MEDICINE_COST_HINT = '약국에 낸 금액입니다. 약이 여러 가지여도 영수증의 합계를 한 번만 적으세요.';
 

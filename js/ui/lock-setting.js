@@ -5,7 +5,7 @@ import { confirmFinger, confirmLock, confirmUnlock, open } from './dialogs.js';
 import { button, h } from './dom.js';
 import { canUseFinger, isAskingFinger } from './fingerprint.js';
 import { codeNote, createPinPad, createPinSetup } from './pin-pad.js';
-import { row } from './row.js';
+import { goTo, row } from './row.js';
 import { canHash } from './secret.js';
 import { page } from './settings-pages.js';
 
@@ -132,7 +132,7 @@ export function createLockPage({ loadLock, saveLock, keys, loadLastBackup, actio
         h('p', {}, '화면을 가리는 잠금입니다. 기록을 암호로 바꾸지는 않습니다. 백업 파일은 백업과 복원의 백업 파일 잠금에서 따로 잠급니다.'),
         h('p', {}, '숫자를 잊으면 지문이나 복구 번호로 엽니다. 셋 다 안 되면 모두 지우고 백업 파일로 되살려야 하니 백업을 자주 해 주세요.'),
         h('p', {}, '휴대폰을 잃어버렸으면 이 잠금만 믿지 말고, 다른 기기에서 구글이나 삼성의 휴대폰 찾기로 잠그거나 지우세요.'),
-        h('div', { class: 'form-actions' }, button('백업과 복원', actions.backup)))),
+        goTo('백업과 복원', actions.backup))),
     refresh,
   };
 }

@@ -6,6 +6,7 @@ import { listCard } from './card.js';
 import { button, h } from './dom.js';
 import { createFoldState, foldDetails, foldText } from './fold.js';
 import { TYPE_LABEL } from './format.js';
+import { icon } from './icon.js';
 import { KIND_ORDER, kindBadge, kindIcon } from './kind.js';
 import { scopeChoices } from './life.js';
 import { storageProblem } from './problem.js';
@@ -52,7 +53,7 @@ export function createList({ load, foldMemory, actions }) {
   // 검색 중에 다시 그려도 입력칸은 그대로 두도록 결과만 바꾼다.
   const results = h('div', { class: 'results' });
   const search = h('input', {
-    id: 'search', type: 'search', autocomplete: 'off',
+    id: 'search', type: 'search', autocomplete: 'off', placeholder: '일정에서 찾기', 'aria-label': '일정에서 이름, 병원, 납부 기관으로 찾기',
     oninput: () => { filter.query = search.value; foundFolds.reset(); refresh(); },
   });
   const element = h('div', { class: 'narrow' },
@@ -60,7 +61,7 @@ export function createList({ load, foldMemory, actions }) {
     stateChoices.element,
     scopeArea,
     typeChoices.element,
-    h('div', { class: 'field' }, h('label', { for: 'search' }, '이름, 병원, 납부 기관 검색'), search),
+    h('div', { class: 'find-box' }, icon('search'), search),
     results);
 
   function refresh() {

@@ -44,6 +44,10 @@
   --round-small: 0.5rem;
   --round-button: 0.875rem;
   --round: 1.125rem;
+  /* 어두운 바탕의 알림 안에 있는 버튼과, 아이디어의 글자 뒤 바탕. */
+  --toast-action: light-dark(#8fd3b8, #1d5c48);
+  --on-toast-action: light-dark(#0d2a20, #ffffff);
+  --idea: light-dark(#fdeecb, #3d331a);
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -94,7 +98,7 @@
 .complete-mark { padding: 0.25rem 0.625rem; border-radius: var(--round-small); background: var(--soft); color: var(--accent); font-weight: 600; }
 /* 다른 화면으로 가는 짧은 버튼. 카드 안에서는 바탕색을 바꿔 구별한다. */
 .go-to { display: flex; align-items: center; gap: 0.5rem; width: 100%; margin-bottom: 0.75rem; border-color: transparent; background: var(--surface); text-align: left; }
-.sheet .go-to { margin-block: 0.75rem 0; background: var(--bg); }
+:is(.sheet, .panel) .go-to { margin-block: 0.75rem 0; background: var(--bg); }
 .go-links { display: flex; gap: 0.625rem; margin-top: 0.625rem; }
 .go-links > .go-to { flex: 1; margin: 0; }
 .back-to { display: inline-flex; align-items: center; gap: 0.25rem; margin: -0.5rem 0 0.125rem -0.25rem; padding-inline: 0.25rem 0.75rem; border-color: transparent; background: none; color: var(--accent); }
@@ -391,7 +395,7 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .flow-late { stroke: var(--overdue); }
 
 .choices { display: flex; gap: 0.25rem; margin-bottom: 0.75rem; padding: 0.25rem; border-radius: var(--round); background: var(--track); }
-.choices button { display: flex; flex: 1; align-items: center; justify-content: center; gap: 0.25rem; padding-inline: 0.25rem; border-color: transparent; background: none; color: var(--muted); font-weight: 400; }
+.choices button { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 0.25rem; padding-inline: 0.25rem; border-color: transparent; background: none; color: var(--muted); font-weight: 400; }
 .choices button[aria-pressed="true"] { background: var(--picked); color: var(--accent); font-weight: 700; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
 .bill-choice[aria-pressed="true"] { background: var(--soft); border-color: var(--accent); color: var(--accent); }
 .result-count { margin-bottom: 0.5rem; color: var(--muted); }
@@ -422,7 +426,6 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .concealed { -webkit-text-security: disc; }
 /* 고르는 칸과 새로 추가. 글자를 크게 해 좁아지면 버튼이 아래로 내려간다. */
 .life-kinds .recent-items button { font-weight: 400; }
-.life-kinds .hint { margin: 0.5rem 0 0.25rem; }
 .life-kinds { margin-bottom: 0.75rem; }
 .hidden-work { margin-bottom: 1rem; }
 .pick-line { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -508,6 +511,7 @@ input[type="radio"], input[type="checkbox"] { flex: none; width: 1.375rem; heigh
 .sun-choices button { justify-content: flex-start; gap: 0.75rem; padding: 0.75rem; text-align: left; }
 .letters-amount { font-size: var(--size-heading); font-weight: 700; }
 .letters-reset { width: 100%; }
+.letters-reset + .hint { margin-top: 0.5rem; }
 .theme-choices + .hint { margin-top: 0.75rem; }
 .theme-times { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 1rem; }
 .theme-times .field { margin: 0; }
@@ -549,7 +553,7 @@ input[type="radio"], input[type="checkbox"] { flex: none; width: 1.375rem; heigh
 .toast-more { display: flex; flex: 1 0 100%; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.25rem; padding-top: 0.625rem; border-top: 1px solid var(--muted); }
 .toast-more p { flex: 1 1 0; }
 /* 알림의 바탕은 화면과 밝기가 반대이다. */
-.toast .toast-more button { border-color: transparent; background: light-dark(#8fd3b8, #1d5c48); color: light-dark(#0d2a20, #ffffff); white-space: nowrap; }
+.toast .toast-more button { border-color: transparent; background: var(--toast-action); color: var(--on-toast-action); white-space: nowrap; }
 
 dialog {
   width: min(28rem, calc(100vw - 2rem));
@@ -821,9 +825,9 @@ summary > .fold-mark { flex: none; }
 
 /* 납부 대상과 종류. */
 .group-note { margin: 0 0.375rem 0.5rem; }
-.note-idea { background: light-dark(#fdeecb, #3d331a); }
+.note-idea { background: var(--idea); }
 .note-text { overflow-wrap: anywhere; white-space: pre-line; }
-.notes .find-box { margin-bottom: 0.75rem; }
+:is(.notes, .narrow) .find-box { margin-bottom: 0.75rem; }
 .notes form { margin-bottom: 1.25rem; }
 .notes form .form-actions { margin-top: 0.75rem; }
 .life-note { margin: 0.75rem 0.375rem; }
@@ -837,6 +841,7 @@ summary > .fold-mark { flex: none; }
 .month-steps button { display: flex; align-items: center; justify-content: center; gap: 0.25rem; padding-inline: 0.75rem; }
 /* 지출이 늘면 살펴볼 것이라 빨강, 줄면 파랑. 같으면 기본색이다. */
 .pay-facts > p { padding-block: 0.625rem; }
+:is(.pay-facts, .hint) + .go-to { margin-top: 0.75rem; }
 .pay-facts > p > span:first-child { color: var(--muted); }
 .change-more { color: var(--change-more); }
 .change-less { color: var(--change-less); }
@@ -875,6 +880,7 @@ summary > .fold-mark { flex: none; }
 .series-2 { --series: var(--series-2); }
 .series-3 { --series: var(--series-3); }
 .series-4 { --series: var(--series-4); }
+.series-payment { --series: var(--payment); }
 .pay-bar-paid[class*="series-"] { fill: var(--series); }
 .pay-bar-left[class*="series-"] { stroke: var(--series); }
 .pay-chart.is-split.has-picked g:not(.picked) { opacity: 0.55; }

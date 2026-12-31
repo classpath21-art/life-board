@@ -41,7 +41,7 @@ export default async function check(open) {
   await app.look('3-clear');
   await page.locator('#confirm-word').fill('삭제');
   await dialog.getByRole('button', { name: '모두 삭제' }).click();
-  await app.toasted('모든 일정을 삭제했습니다');
+  await app.toasted('모두 삭제했습니다');
   assert.equal(await page.evaluate(() => localStorage.getItem('lifeboard:data')), null);
   await upload(saved);
   await dialog.getByRole('button', { name: '모두 바꾸기' }).click();

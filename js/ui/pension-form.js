@@ -27,7 +27,7 @@ export function createPensionForm({ loadData, previous = null, ...options }) {
     endMonth: createField('pension-endMonth', '마지막으로 받는 달', monthInput(), 'calendar'),
     guaranteeYears: createField('pension-guaranteeYears', '보증 기간 (년, 선택)', numberInput(), 'clock'),
     coverage: createField('pension-coverage', '보장 내용 (선택)', h('textarea', { rows: '3' }), 'note'),
-    amount: createField('pension-amount', '예상 입금액 (원, 선택)', moneyInput(), 'card'),
+    amount: createField('pension-amount', '예정 입금액 (원, 선택)', moneyInput(), 'card'),
     bank: createField('pension-bank', '받는 은행 (선택)', textInput(), 'bank'),
     memo: createField('pension-memo', '메모 (선택)', h('textarea', { rows: '2' }), 'note'),
   };

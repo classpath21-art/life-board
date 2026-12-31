@@ -104,7 +104,7 @@ export function createBackupPage({ load, loadLastBackup, loadBackupCycle, getBac
         h('p', {}, '최근 파일 하나는 PC나 USB에도 복사해 두세요.')),
       // 잘못 누르지 않게 맨 아래에 따로 둔다.
       h('section', {}, h('h2', { class: 'section-title' }, '모두 지우기'), h('div', { class: 'sheet' },
-        row('trash', 'danger', '전체 삭제', '모든 일정, 병원, 약, 납부 대상, 연금, 복용 기록을 지우고 앱 잠금과 백업 파일 잠금도 끕니다', actions.clearAll)))),
+        row('trash', 'danger', '전체 삭제', '등록하고 적은 것을 모두 지우고 앱 잠금과 백업 파일 잠금도 끕니다', actions.clearAll)))),
     refresh,
   };
 }

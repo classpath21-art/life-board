@@ -45,7 +45,7 @@ export function createClaims({ load, actions }, from = null) {
   ];
 
   function todoGroup(todo, today) {
-    const ask = button('', () => usePicked(actions.claimVisits), { class: 'primary wide' });
+    const ask = completeButton('', () => usePicked(actions.claimVisits), { class: 'wide' });
     const boxes = todo.map((entry) => h('input', { type: 'checkbox', checked: picked.has(keyOf(entry)), onchange: ({ target }) => {
       if (target.checked) picked.add(keyOf(entry));
       else picked.delete(keyOf(entry));

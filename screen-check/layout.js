@@ -1,6 +1,6 @@
 // 화면의 모양 검사. 브라우저 안에서 돌아가므로 바깥의 것을 쓰지 않는다.
 
-/** 지키지 않은 것의 설명 목록. 글자 16px, 버튼 48px, 가로 스크롤 없음, 버튼끼리 겹치지 않음, 글자 대비 4.5(그림 3)가 기준이다. */
+/** 지키지 않은 것의 설명 목록. 글자 16px, 버튼 48px, 가로 스크롤 없음, 버튼끼리 겹치지 않음, 글자 대비 4.5(그림 3), 한 줄에서 고르는 버튼의 이름은 한 줄(글자를 키우면 두 줄까지), 찾기 칸에는 돋보기가 기준이다. */
 export function layoutProblems() {
   const problems = [];
   const name = (element) => (element.getAttribute('aria-label') || element.textContent).trim().slice(0, 24) || element.className;
@@ -27,6 +27,18 @@ export function layoutProblems() {
       if (Math.min(box.right, at.right) - Math.max(box.left, at.left) > 2 && Math.min(box.bottom, at.bottom) - Math.max(box.top, at.top) > 2) problems.push(`겹침: ${name(element)} / ${name(other)}`);
     }
   });
+
+  for (const element of document.querySelectorAll('.choices button')) {
+    // 네모로 놓은 것(글자체, 화면 밝기)은 설명이 함께 있어 두 줄이 될 수 있다.
+    if (!isShown(element) || getComputedStyle(element.parentElement).display !== 'flex') continue;
+    const text = document.createRange();
+    text.selectNodeContents(element.querySelector('span') ?? element);
+    const lines = Math.round(size(text).height / parseFloat(getComputedStyle(element).lineHeight));
+    if (lines > (document.documentElement.dataset.size ? 2 : 1)) problems.push(`${lines}줄이 된 고르는 버튼: ${name(element)}`);
+  }
+  for (const element of document.querySelectorAll('main input[type=search]')) {
+    if (isShown(element) && !element.closest('.find-box')?.querySelector('.icon')) problems.push(`돋보기가 없는 찾기 칸: ${name(element)}`);
+  }
 
   const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const luminance = (color) => {

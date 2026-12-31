@@ -143,7 +143,7 @@ export function askPayment({ item, name, last, isLast }, onSave) {
   const next = item.repeat && !isLast ? nextDueDate(item.repeat, item.dueDate) : null;
   let nextText = null;
   if (isLast) nextText = '납입 만기가 되어 다음 납부는 만들지 않습니다.';
-  else if (next) nextText = `다음 납부는 ${formatDate(next, today)} 기한으로 예상해 둡니다.`;
+  else if (next) nextText = `다음 납부는 ${formatDate(next, today)} 기한으로 미리 만들어 둡니다.`;
 
   return open(name === null ? '납부' : `${name} 납부`, (close) => h('form', {
     novalidate: true,
