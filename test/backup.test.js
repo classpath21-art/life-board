@@ -8,7 +8,7 @@ import { createItem } from '../js/rules/items.js';
 import { BACKUP_CYCLE_KEY, BACKUP_KEY, DATA_KEY, LAST_BACKUP_KEY, createStore } from '../js/storage/store.js';
 
 const payee = { id: 'p', name: '가짜 납부', kindId: null, organization: null, method: null, varies: false, endDate: null, memo: '', sensitive: false };
-const doseDefaults = { doseTimes: { morning: '08:00', noon: '12:30', evening: '19:00', bedtime: '22:00' }, doses: [], questions: [], measures: [], measureRanges: { high: null, low: null, before: null, after: null }, claims: [], labTests: [], labs: [], meterReadings: [], lifeKinds: [], allergies: [], payees: [payee], payKinds: [], pensions: [], deposits: [] };
+const doseDefaults = { doseTimes: { morning: '08:00', noon: '12:30', evening: '19:00', bedtime: '22:00' }, doses: [], questions: [], measures: [], measureRanges: { high: null, low: null, before: null, after: null }, claims: [], labTests: [], labs: [], meterReadings: [], lifeKinds: [], notes: [], allergies: [], payees: [payee], payKinds: [], pensions: [], deposits: [] };
 
 const medicineEntry = { id: 'x', name: '가짜 약', condition: null, directions: null, manufacturer: null, effects: null, dosage: null, memo: '', slots: [], schedule: { kind: 'daily' }, look: null, photo: null, ray: null, must: false, prescribed: true };
 
@@ -34,10 +34,10 @@ function sample() {
     createItem({ type: 'visit', title: '가짜 방문', clinicId: 'c', dueDate: '2027-02-01', time: '09:30', sensitive: true }, 'b'),
     createItem({ type: 'medicine', medicineId: 'x', startDate: '2027-01-01', days: 10 }, 'c'),
   ];
-  return completeItem({ schemaVersion: 24, ...doseDefaults, medicines: [medicineEntry], clinics: [clinic], items }, 'a', { today: '2027-01-31', createId: () => 'd' }).data;
+  return completeItem({ schemaVersion: 25, ...doseDefaults, medicines: [medicineEntry], clinics: [clinic], items }, 'a', { today: '2027-01-31', createId: () => 'd' }).data;
 }
 
-const other = () => ({ schemaVersion: 24, ...doseDefaults, medicines: [medicineEntry], clinics: [clinic], items: [createItem({ type: 'visit', title: '다른 방문', clinicId: 'c', dueDate: '2027-03-01' }, 'z')] });
+const other = () => ({ schemaVersion: 25, ...doseDefaults, medicines: [medicineEntry], clinics: [clinic], items: [createItem({ type: 'visit', title: '다른 방문', clinicId: 'c', dueDate: '2027-03-01' }, 'z')] });
 
 test('백업하고 전체 삭제한 뒤 복원하면 내용이 같다', () => {
   const backend = fakeBackend({ 'other-app': '1' });
@@ -60,13 +60,13 @@ test('잘못된 파일은 거부한다', () => {
   const good = sample();
   const withItem = (patch) => JSON.stringify({ ...good, items: [good.items[0], { ...good.items[1], ...patch }] });
   const bad = [
-    '', '{', 'null', '[]', '1', '{}', '{"schemaVersion":24}', '{"schemaVersion":"1","items":[]}',
-    '{"schemaVersion":0,"items":[]}', '{"schemaVersion":25,"items":[]}', '{"schemaVersion":24,"doseTimes":{"morning":"08:00","noon":"12:30","evening":"19:00","bedtime":"22:00"},"doses":[],"questions":[],"measures":[],"measureRanges":{"high":null,"low":null,"before":null,"after":null},"claims":[],"labTests":[],"labs":[],"meterReadings":[],"lifeKinds":[],"allergies":[],"payees":[],"payKinds":[],"medicines":[],"clinics":[],"items":[],"extra":1}',
-    '{"schemaVersion":24,"doseTimes":{"morning":"08:00","noon":"12:30","evening":"19:00","bedtime":"22:00"},"doses":[],"questions":[],"measures":[],"measureRanges":{"high":null,"low":null,"before":null,"after":null},"claims":[],"labTests":[],"labs":[],"meterReadings":[],"lifeKinds":[],"allergies":[],"payees":[],"payKinds":[],"medicines":[],"clinics":[],"items":[null]}', withItem({ dueDate: '2027-02-30' }), withItem({ id: 'a' }), withItem({ extra: 1 }), withItem({ clinicId: 'x' }), withItem({ clinicId: null }),
+    '', '{', 'null', '[]', '1', '{}', '{"schemaVersion":25}', '{"schemaVersion":"1","items":[]}',
+    '{"schemaVersion":0,"items":[]}', '{"schemaVersion":26,"items":[]}', '{"schemaVersion":25,"doseTimes":{"morning":"08:00","noon":"12:30","evening":"19:00","bedtime":"22:00"},"doses":[],"questions":[],"measures":[],"measureRanges":{"high":null,"low":null,"before":null,"after":null},"claims":[],"labTests":[],"labs":[],"meterReadings":[],"lifeKinds":[],"notes":[],"allergies":[],"payees":[],"payKinds":[],"medicines":[],"clinics":[],"items":[],"extra":1}',
+    '{"schemaVersion":25,"doseTimes":{"morning":"08:00","noon":"12:30","evening":"19:00","bedtime":"22:00"},"doses":[],"questions":[],"measures":[],"measureRanges":{"high":null,"low":null,"before":null,"after":null},"claims":[],"labTests":[],"labs":[],"meterReadings":[],"lifeKinds":[],"notes":[],"allergies":[],"payees":[],"payKinds":[],"medicines":[],"clinics":[],"items":[null]}', withItem({ dueDate: '2027-02-30' }), withItem({ id: 'a' }), withItem({ extra: 1 }), withItem({ clinicId: 'x' }), withItem({ clinicId: null }),
   ];
   for (const text of bad) assert.equal(parseBackup(text).error?.code, 'invalid-file', text);
   assert.match(parseBackup(withItem({ dueDate: '' })).error.message, /2번째 일정/);
-  assert.match(parseBackup('{"schemaVersion":25,"items":[]}').error.message, /새로운 버전/);
+  assert.match(parseBackup('{"schemaVersion":26,"items":[]}').error.message, /새로운 버전/);
 });
 
 test('파일 크기를 검사한다', () => {
@@ -84,7 +84,7 @@ test('교체 직전 데이터를 보관하고, 실패하면 기존 데이터를 
   assert.deepEqual(JSON.parse(backend.values.get(BACKUP_KEY)), sample());
 
   const before = [...backend.values];
-  assert.equal(store.replaceAll({ schemaVersion: 24, ...doseDefaults, medicines: [], clinics: [], items: [{}] }).error.code, 'invalid');
+  assert.equal(store.replaceAll({ schemaVersion: 25, ...doseDefaults, medicines: [], clinics: [], items: [{}] }).error.code, 'invalid');
   backend.failWrites = true;
   assert.equal(store.replaceAll(sample()).error.code, 'write-failed');
   assert.deepEqual([...backend.values], before);
@@ -94,7 +94,7 @@ test('손상된 상태에서도 파일로 복원하거나 전체 삭제로 새�
   for (const backup of ['깨짐', JSON.stringify(sample())]) {
     const backend = fakeBackend({ [DATA_KEY]: '깨짐', [BACKUP_KEY]: backup });
     const store = createStore(backend);
-    assert.equal(store.replaceAll({ schemaVersion: 24, ...doseDefaults, medicines: [], clinics: [], items: [{}] }).error.code, 'invalid');
+    assert.equal(store.replaceAll({ schemaVersion: 25, ...doseDefaults, medicines: [], clinics: [], items: [{}] }).error.code, 'invalid');
     assert.equal(backend.values.get(DATA_KEY), '깨짐');
     assert.equal(store.replaceAll(other()).ok, true);
     assert.deepEqual(store.load().data, other());
@@ -106,7 +106,7 @@ test('손상된 상태에서도 파일로 복원하거나 전체 삭제로 새�
 });
 
 test('더 새로운 버전의 데이터는 파일 복원으로 덮어쓰지 않는다', () => {
-  const store = createStore(fakeBackend({ [DATA_KEY]: '{"schemaVersion":25,"items":[]}' }));
+  const store = createStore(fakeBackend({ [DATA_KEY]: '{"schemaVersion":26,"items":[]}' }));
   assert.equal(store.replaceAll(sample()).error.code, 'newer-version');
 });
 
@@ -155,7 +155,7 @@ test('백업 파일 이름에서 저장한 날을 읽는다', () => {
 });
 
 test('복원하면 줄어드는 것만 센다', () => {
-  assert.deepEqual(countData(sample()), { items: 4, clinics: 1, medicines: 1, allergies: 0, payees: 1, pensions: 0, deposits: 0, doses: 0, questions: 0, measures: 0, claims: 0, labs: 0, meterReadings: 0 });
+  assert.deepEqual(countData(sample()), { items: 4, clinics: 1, medicines: 1, allergies: 0, payees: 1, pensions: 0, deposits: 0, doses: 0, questions: 0, measures: 0, claims: 0, labs: 0, meterReadings: 0, notes: 0 });
   assert.deepEqual(countLost(sample(), other()), { items: 3 });
   assert.deepEqual(countLost(other(), sample()), {});
 });

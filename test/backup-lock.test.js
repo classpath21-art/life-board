@@ -37,7 +37,7 @@ test('같은 비밀번호로만 열리고, 내용과 비밀번호는 파일에 �
 });
 
 test('잠긴 파일인지 내용으로 알고, 잘못된 값은 거부한다', async () => {
-  for (const text of ['', '{', 'null', '[]', '{}', '{"schemaVersion":24,"items":[]}']) assert.equal(readLocked(text), null, text);
+  for (const text of ['', '{', 'null', '[]', '{}', '{"schemaVersion":25,"items":[]}']) assert.equal(readLocked(text), null, text);
   const good = JSON.parse(await lockText('{}', await makeBackupKey(PASSWORD)));
   assert.equal(readLocked(JSON.stringify(good)).ok, true);
   for (const patch of [{ rounds: 1 }, { rounds: 1e12 }, { salt: '' }, { iv: 'x' }, { data: '한글' }, { data: null }, { version: 0 }]) {

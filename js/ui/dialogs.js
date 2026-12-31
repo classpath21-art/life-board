@@ -91,6 +91,7 @@ export function confirmDelete(item, name) {
 }
 
 /** text는 날짜와 숫자이다. */
+export const confirmDeleteNote = (text) => confirm('이 글을 삭제할까요?', [h('p', { class: 'note-text' }, text), UNDO_HINT], '삭제');
 export const confirmDeleteReading = (text) => confirm('이 지침을 삭제할까요?', [h('p', {}, h('strong', {}, text)), '앞뒤의 지침으로 쓴 양을 다시 계산합니다.'], '삭제');
 export const confirmDeleteLab = (text) => confirm('이 검사 결과를 삭제할까요?', [h('p', {}, h('strong', {}, text)), '이 날의 결과지에 적은 숫자를 모두 지웁니다.', UNDO_HINT], '삭제');
 export const confirmDeleteMeasure = (text) => confirm('이 기록을 삭제할까요?', [h('p', {}, h('strong', {}, text)), UNDO_HINT], '삭제');
@@ -334,7 +335,7 @@ export function askBackupFolder(folder) {
       ] : null)), { hasClose: true });
 }
 
-const COUNT_LABEL = { items: ['일정', '건'], clinics: ['병원', '곳'], medicines: ['약', '종'], allergies: ['알레르기·부작용', '개'], payees: ['납부 대상', '개'], pensions: ['연금', '개'], deposits: ['입금 기록', '건'], doses: ['복용 기록', '건'], questions: ['물어볼 것', '개'], measures: ['혈압·혈당', '건'], claims: ['실손보험 청구 표시', '건'], labs: ['검사 결과', '장'], meterReadings: ['계량기 지침', '건'] };
+const COUNT_LABEL = { items: ['일정', '건'], clinics: ['병원', '곳'], medicines: ['약', '종'], allergies: ['알레르기·부작용', '개'], payees: ['납부 대상', '개'], pensions: ['연금', '개'], deposits: ['입금 기록', '건'], doses: ['복용 기록', '건'], questions: ['물어볼 것', '개'], measures: ['혈압·혈당', '건'], claims: ['실손보험 청구 표시', '건'], labs: ['검사 결과', '장'], meterReadings: ['계량기 지침', '건'], notes: ['일기·아이디어', '개'] };
 const countText = (counts) => Object.entries(counts).map(([name, count]) => `${COUNT_LABEL[name][0]} ${count}${COUNT_LABEL[name][1]}`).join(', ');
 
 /** "2026년 12월 26일 (토) · 2일 전". */

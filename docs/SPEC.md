@@ -17,11 +17,11 @@
 
 ```json
 {
-  "schemaVersion": 24, "clinics": [], "medicines": [], "allergies": [], "payees": [], "payKinds": [], "items": [],
+  "schemaVersion": 25, "clinics": [], "medicines": [], "allergies": [], "payees": [], "payKinds": [], "items": [],
   "pensions": [], "deposits": [],
   "doseTimes": { "morning": "08:00", "noon": "12:30", "evening": "19:00", "bedtime": "22:00" },
   "doses": [], "questions": [],
-  "measures": [], "measureRanges": { "high": null, "low": null, "before": null, "after": null }, "claims": [], "labTests": [], "labs": [], "meterReadings": [], "lifeKinds": []
+  "measures": [], "measureRanges": { "high": null, "low": null, "before": null, "after": null }, "claims": [], "labTests": [], "labs": [], "meterReadings": [], "lifeKinds": [], "notes": []
 }
 ```
 
@@ -54,6 +54,8 @@
 | 생활 | `lifeKindId` | 생활 종류의 `id`. 꼭 있어야 한다 |
 | | `time` | `HH:MM`(24시간) 또는 `null` |
 | | `repeat` | 아래 참고 |
+
+일기·아이디어(`notes`)는 `{ "id": "…", "kind": "diary", "date": "2026-12-27", "text": "…" }`이다. `kind`는 `diary` 일기, `idea` 아이디어이고 `text`는 비울 수 없으며 200자까지다.
 
 생활 종류(`lifeKinds`)는 `{ "id": "birthday", "group": "family", "name": "생일" }`이고 이름은 겹칠 수 없다. `group`은 `family` 가족·모임, `home` 집, `car` 자동차, `other` 그 밖이다. 처음 종류는 `js/rules/items.js`의 `LIFE_KINDS`에 있다. 일정에 적힌 종류는 이 목록에 있어야 한다.
 
@@ -440,6 +442,15 @@
 - 생활 일정이 하나라도 있으면 현황판, 일정 목록, 흐름의 위에 **모두**, **병원·약·납부**(연금 포함), **생활**을 두고 골라 본다. 목록에서는 병원·약·납부를 고르면 종류 하나로 더 나눈다.
 - 현황판은 메뉴에서 열거나 날이 바뀌면 모두로 돌아온다. 골라 보느라 가려진 확인할 일과 먹을 때가 된 약이 있으면 건수를 알리고, 누르면 모두를 보여준다.
 
+**일기·아이디어**는 짧은 메모이다. 전체의 하루챙김 관리, 자주 쓰는 것, 기능 찾기에서 연다. 챙길 일이 아니고 남이 볼 수 있어 현황판에는 두지 않는다.
+
+- 일기나 아이디어를 고르고 200자까지 적는다. 날짜는 오늘이고, 적은 뒤 수정에서 지난 날로 바꿀 수 있다. 여러 줄을 받고 글자로만 보여준다.
+- 달마다 넘겨 본다. 처음에는 적은 것이 있는 마지막 달이고, 처음 적은 달부터 이번 달까지 넘긴다. 한 달에서는 최근 날짜부터 7개를 보여주고 앞의 것은 접는다. 적거나 날짜를 고치면 그 달로 옮겨 간다.
+- 모두, 일기, 아이디어로 골라 보고, 모두 합해 5개가 넘으면 낱말로 찾는다. 찾을 때는 모든 달에서 찾고 모두 보여준다.
+- 적기, 고치기, 지우기는 10초 안에 되돌릴 수 있다. 쓰던 글이 있으면 나갈 때 묻는다.
+- 휴대폰 안에서는 암호화하지 않고 백업 파일에 들어간다는 것을 화면에 적는다.
+- 사진, 기분 점수, 분석은 넣지 않는다.
+
 **가스비와 지침**은 가스비의 12개월 화면에서 연다. 전기요금과 수도요금도 같은 화면을 쓴다(전기는 kWh). 자주 쓰는 것과 기능 찾기에서는 가스를 연다.
 
 - 지침은 계량기의 숫자와 본 날만 적는다. 쓴 양은 바로 앞의 지침과의 차이이고, 지침을 본 날이 있는 달과 해로 센다. 언제부터 언제까지 쓴 것인지 함께 쓴다.
@@ -756,7 +767,7 @@
 
 ## 백업과 복원
 
-- 백업 파일은 저장 데이터(`schemaVersion`, `clinics`, `medicines`, `allergies`, `payees`, `payKinds`, `pensions`, `deposits`, `items`, `doseTimes`, `doses`, `questions`, `measures`, `measureRanges`, `claims`, `labTests`, `labs`, `meterReadings`, `lifeKinds`)를 그대로 담은 JSON이다. 이름은 `life-board-backup-YYYY-MM-DD-HHMM.json`이고 저장한 기기의 현지 날짜와 시각이다. 시각이 없는 예전 이름의 파일도 복원한다.
+- 백업 파일은 저장 데이터(`schemaVersion`, `clinics`, `medicines`, `allergies`, `payees`, `payKinds`, `pensions`, `deposits`, `items`, `doseTimes`, `doses`, `questions`, `measures`, `measureRanges`, `claims`, `labTests`, `labs`, `meterReadings`, `lifeKinds`, `notes`)를 그대로 담은 JSON이다. 이름은 `life-board-backup-YYYY-MM-DD-HHMM.json`이고 저장한 기기의 현지 날짜와 시각이다. 시각이 없는 예전 이름의 파일도 복원한다.
 - **백업 폴더**(선택 기능)를 정하면 그 폴더에 저장하고, 정하지 않으면 다운로드 폴더에 내려받는다. 폴더를 고를 수 없는 브라우저에는 이 줄을 보여주지 않는다.
   - 고르기 전에 앱이 고른 폴더의 파일만 볼 수 있다는 것, 빈 새 폴더(`LifeBoard-Backup`)를 권한다는 것, 클라우드 폴더는 인터넷으로 올라갈 수 있다는 것을 알린다.
   - 폴더를 이미 정했으면 지금 폴더를 먼저 보여주고, 다운로드 폴더로 되돌려도 지금 폴더와 그 안의 파일은 남는다고 버튼 위에 알린다. 잃는 것이 없으므로 확인을 더 묻지 않고, 바꾼 뒤 10초 동안 실행 취소를 보여준다.
