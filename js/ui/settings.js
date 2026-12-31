@@ -109,5 +109,5 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
     tools.replaceChildren(...favorites.map((name) => tool(FAVORITE_ITEMS[name], notes[name], actions[name])));
   }
 
-  return { element, refresh, reset: find.clear };
+  return { element, refresh, reset: find.clear, findInput: find.input };
 }

@@ -216,6 +216,51 @@ export default async function check(open) {
   assert.equal(await value('#find'), '글씨 크기');
   await app.look('8-find');
 
+  // 현황판의 말로 찾기: 누르면 바로 듣고 결과를 보여준다. 저절로 열지 않고, 다른 화면으로 가면 그만 듣는다.
+  const find = page.locator('main .speak-to-find');
+  await app.menu('현황판');
+  await app.look('9-board');
+  // 풍선은 닫을 때까지만 보인다.
+  const tip = page.locator('.mic-tip');
+  await app.has('마이크를 누르고', tip);
+  assert.ok((await tip.boundingBox()).width > (await page.locator('.board').boundingBox()).width - 2, '풍선이 현황판의 폭을 다 쓴다');
+  await tip.getByRole('button', { name: '닫기' }).click();
+  await app.menu('일정');
+  await app.menu('현황판');
+  assert.equal(await tip.count(), 0);
+  // 마이크가 있어도 맨 위는 한 줄이고, 가장 큰 글자에서도 화면을 벗어나지 않는다.
+  const head = (await page.locator('.menu-head').boundingBox()).height;
+  assert.ok(head < 40, `현황판의 맨 위가 한 줄이 아니다: ${head}`);
+  assert.equal(await find.getAttribute('aria-label'), '말로 찾기');
+  await page.evaluate(() => { document.documentElement.style.fontSize = '130%'; });
+  await app.look('9-board-large');
+  await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+  const count = await listens();
+  await find.click();
+  assert.equal(await listens(), count + 1);
+  assert.equal(await app.title(), '전체');
+  assert.equal(await value('#find'), '');
+  assert.notEqual(await page.evaluate(() => document.activeElement.id), 'find', '자판을 열지 않는다');
+  await app.look('9-listening');
+  await page.evaluate(() => window.heard.at(-1).say('백업하고 싶어'));
+  await app.has('백업과 복원', page.locator('.find-results'));
+  assert.equal(await app.title(), '전체');
+  await app.look('9-found');
+  await app.menu('현황판');
+  await find.click();
+  await app.menu('현황판');
+  assert.ok(await page.evaluate(() => window.heard.at(-1).isAborted));
+  // 구글 음성 인식을 끄면 버튼이 없다.
+  await app.openAll();
+  await button(/^말로 등록/).click();
+  await button(/^키보드/).click();
+  await app.menu('현황판');
+  assert.equal(await find.count(), 0);
+  await app.openAll();
+  await button(/^말로 등록/).click();
+  await button(/^구글/).click();
+  if (await dialog.count()) await dialog.locator('.primary').click();
+
   // 약 이름과 비밀번호처럼 잘못 들으면 안 되는 칸에는 두지 않는다.
   await app.openAll();
   await button(/^약 관리/).first().click();

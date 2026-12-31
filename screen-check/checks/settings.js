@@ -79,7 +79,7 @@ export default async function check(open) {
     await tab.click();
     assert.equal(await drawing(titleIcon), await drawing(tab), label);
     assert.equal(await page.locator('.page-head:visible').innerText().then((text) => /하루챙김|Life Board/.test(text)), false, label);
-    assert.equal(await page.locator('.today-date').innerText(), '오늘 2026년 12월 27일 (일)', label);
+    assert.equal(await page.locator('.today-date').innerText(), '2026년 12월 27일 (일)', label);
     const [title, date] = [await page.locator('h1').boundingBox(), await page.locator('.today-date').boundingBox()];
     assert.ok(date.x >= title.x + title.width && date.y < title.y + title.height, label);
     places.push(Math.round(date.y));
@@ -171,7 +171,7 @@ export default async function check(open) {
     await empty.menu(label);
     await empty.page.clock.setSystemTime(new Date(`2026-12-${day}T00:00:30+09:00`));
     await empty.page.clock.runFor(16000);
-    assert.ok((await empty.page.locator('.today-date').innerText()).startsWith(`오늘 2026년 12월 ${day}일`), label);
+    assert.ok((await empty.page.locator('.today-date').innerText()).startsWith(`2026년 12월 ${day}일`), label);
     day += 1;
   }
 }
