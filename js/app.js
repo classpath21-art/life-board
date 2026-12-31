@@ -988,7 +988,7 @@ const actions = {
     const shown = store.load();
     if (!await confirmClear({ current: shown.ok ? shown.data : null, lastBackup: store.loadLastBackup(), onBackup: saveBackupFile })) return;
     const result = await eraseAll();
-    if (result.ok) afterChange('모든 일정을 삭제했습니다.');
+    if (result.ok) afterChange('모두 삭제했습니다.');
     else reportFailure(result);
   },
 };

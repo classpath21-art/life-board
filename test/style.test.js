@@ -28,6 +28,15 @@ test('글자 크기는 정한 것만 쓴다', () => {
   assert.deepEqual(uses('font').map(({ value }) => value).filter((value) => value !== 'inherit' && !value.startsWith('var(--size-body)/')), []);
 });
 
+test('색은 이름으로만 쓴다', () => {
+  // 이름을 정하는 곳(--이름), 종류의 그림 네모, 약과 해의 그림, 그림자와 창 뒤의 어두운 막은 뺀다.
+  const pictures = /^\.(?:sun|look)\b/;
+  const found = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].flatMap(([, selector, body]) => body.split(';')
+    .filter((line) => /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(/i.test(line) && !/^\s*(?:--|box-shadow:)/.test(line))
+    .map((line) => `${selector.trim()} ${line.trim()}`));
+  assert.deepEqual(found.filter((line) => !pictures.test(line)), ['dialog::backdrop background: rgb(0 0 0 / 0.5)']);
+});
+
 test('모서리는 정한 것만 쓴다', () => {
   // 앱 아이콘과 해 그림은 그림의 크기에 맞춘다.
   const pictures = ['.app-icon 0.375rem', '.sun 1.375rem', '.lock-body h1 .app-icon 1.0625rem', '.story img 1.375rem'];

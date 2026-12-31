@@ -100,7 +100,7 @@ export function askDeposit(entry, data, onSave) {
   const last = previousDeposit(data, pension.id, month);
   const change = h('p', { class: 'hint', role: 'status' });
   const keep = h('input', { type: 'checkbox', id: 'deposit-keep', checked: record === null });
-  const keepLine = h('label', { class: 'check' }, keep, h('span', {}, '다음부터 이 금액으로 예상하기'));
+  const keepLine = h('label', { class: 'check' }, keep, h('span', {}, '다음 입금도 이 금액으로 적어 두기'));
   const read = () => parseDepositForm(Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.control.value])), today);
   function update() {
     const digits = fields.amount.control.value.replace(/\D/g, '');

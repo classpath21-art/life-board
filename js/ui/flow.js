@@ -72,7 +72,7 @@ function medicineRow(item, data, range, today, actions) {
   if (isHidden(item, data)) title = `${TYPE_LABEL.medicine} (이름 숨김)`;
   const day = medicineDay(item, today);
   let progress = `${item.days}일 중 ${day}일째 · 남은 약 ${medicineDaysLeft(item, today)}일분`;
-  if (day === 0) progress = `${item.days}일분 · ${daysBetween(today, item.startDate)}일 뒤 시작`;
+  if (day === 0) progress = `${item.days}일분 · 시작까지 ${daysBetween(today, item.startDate)}일 남음`;
   if (item.dueDate < today) progress = `${item.days}일분 · 소진일 ${formatRelative(item.dueDate, today)}`;
   return flowRow(title, item, [`${formatDate(item.startDate, today)} ~ ${formatDate(item.dueDate, today)}`, progress],
     medicineChart(item, range, today), data, today, actions);

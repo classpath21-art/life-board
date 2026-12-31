@@ -197,7 +197,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     }
     if (isLastPayment(loadData(), { ...item, payeeId: fields.payeeId.control.value })) return '다음 회차가 납입 만기보다 뒤라서 이번이 마지막 납부입니다.';
     const next = nextDueDate(item.repeat, item.dueDate);
-    if (next && type === 'payment') return `다음 납부기한(예상): ${formatFullDate(next)}`;
+    if (next && type === 'payment') return `다음 납부기한(예정): ${formatFullDate(next)}`;
     return next ? `다음 반복일: ${formatFullDate(next)}` : '다음 반복일을 만들 수 없습니다. 날짜나 반복을 확인해 주세요.';
   }
 
@@ -264,7 +264,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     fillPicker(fields.medicineId.control, data.medicines, '골라 주세요');
     fillPicker(fields.payeeId.control, data.payees, '골라 주세요');
     fillLifeKinds(fields.lifeKindId.control, data.lifeKinds);
-    kindArea.replaceChildren(...kindButtons(data.lifeKinds, (id) => { fields.lifeKindId.control.value = id; pickedKind(); fields.title.control.focus(); }));
+    kindArea.replaceChildren(kindButtons(data.lifeKinds, (id) => { fields.lifeKindId.control.value = id; pickedKind(); fields.title.control.focus(); }));
     showEntry();
 
     const choices = previous || type === '' ? [] : recentItems(data.items, type);

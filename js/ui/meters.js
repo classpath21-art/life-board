@@ -18,7 +18,7 @@ import { rowAction } from './row.js';
 const SHOWN = 5; // 표에 바로 보여줄 달의 수
 const YEARS = 6; // 그래프에 그릴 해의 수. 표에는 모두 있다.
 const TOP = 24;
-const [MONEY, USED] = [seriesClass(0), seriesClass(2)];
+const [MONEY, USED] = ['series-payment', seriesClass(2)]; // 낸 돈은 지출 화면의 납부와 같은 색이다.
 
 const number = (value) => value.toLocaleString('ko-KR', { maximumFractionDigits: 2 });
 export const meterTitle = (kind) => `${particle(kind.name, '과', '와')} 지침`;

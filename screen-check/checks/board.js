@@ -197,7 +197,7 @@ export default async function check(open) {
   });
   await flow.menu('일정');
   await flow.button('흐름').click();
-  await flow.has('20일분 · 3일 뒤 시작');
+  await flow.has('20일분 · 시작까지 3일 남음');
   await flow.has('1월 8일 (금) · 12일 남음');
   await flow.look('9-flow');
 }

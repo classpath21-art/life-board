@@ -204,7 +204,7 @@ function pensionCard(pension, data, today, actions) {
     line('보증 기간', guarantee && `${pension.guaranteeYears}년 · ${formatGuarantee(guarantee)}`),
     pension.coverage ? h('p', { class: 'coverage' }, labeled('보장 내용', pension.coverage)) : null,
     line('다음 입금', nextDate ? formatDate(nextDate, today) : '모두 받음'),
-    line('예상 입금액', pension.amount === null ? '미입력' : formatMoney(pension.amount)),
+    line('예정 입금액', pension.amount === null ? '미입력' : formatMoney(pension.amount)),
     line('받는 은행', pension.bank),
     pension.memo ? h('p', { class: 'card-memo' }, pension.memo) : null,
     h('div', { class: 'entry-actions' },

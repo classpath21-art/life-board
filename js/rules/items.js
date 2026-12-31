@@ -616,7 +616,7 @@ function validatePension(pension) {
   if (pension.startDate !== null && !isValidDate(pension.startDate)) return '연금의 개시일이 올바르지 않습니다.';
   if (pension.endMonth !== null && !isMonth(pension.endMonth)) return '연금의 받는 기간이 올바르지 않습니다.';
   if (pension.guaranteeYears !== null && !isGuaranteeYears(pension.guaranteeYears)) return '연금의 보증 기간이 올바르지 않습니다.';
-  if (pension.amount !== null && !isAmount(pension.amount)) return '연금의 예상 금액이 올바르지 않습니다.';
+  if (pension.amount !== null && !isAmount(pension.amount)) return '연금의 예정 입금액이 올바르지 않습니다.';
   if (typeof pension.coverage !== 'string' || typeof pension.memo !== 'string') return '연금의 보장 내용이나 메모가 올바르지 않습니다.';
   if (typeof pension.sensitive !== 'boolean') return '연금의 민감 여부가 올바르지 않습니다.';
   return null;

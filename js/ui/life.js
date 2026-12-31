@@ -30,9 +30,9 @@ export function fillLifeKinds(select, kinds) {
   select.value = findEntry(kinds, picked) ? picked : '';
 }
 
-/** 아직 고르지 않았을 때 한눈에 보고 누르는 종류의 버튼들. 고르면 목록 칸으로 접힌다. */
-export const kindButtons = (kinds, onPick) => groupsOf(kinds).map(([label, members]) => h('div', { role: 'group', 'aria-label': label },
-  h('p', { class: 'hint' }, label), h('div', { class: 'recent-items' }, members.map(({ id, name }) => button(name, () => onPick(id))))));
+/** 아직 고르지 않았을 때 한눈에 보고 누르는 종류의 버튼들. 화면이 길어지지 않게 묶음의 제목 없이 묶음 차례로 놓는다. 고르면 목록 칸으로 접힌다. */
+export const kindButtons = (kinds, onPick) => h('div', { class: 'recent-items', role: 'group', 'aria-label': '생활의 종류' },
+  groupsOf(kinds).flatMap(([, members]) => members.map(({ id, name }) => button(name, () => onPick(id)))));
 
 /** loadKinds()는 지금의 종류들이다. 뜻이 비슷한 종류가 있으면 한 번 알리고, 같은 이름으로 다시 누르면 만든다. */
 export function createLifeKindForm({ loadKinds, ...options }) {
