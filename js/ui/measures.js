@@ -124,5 +124,5 @@ export function createMeasuresPage({ load, loadMeasurePlace, actions }) {
         entries.length > SHOWN ? foldDetails(`그 앞에 적은 것 ${entries.length - SHOWN}번`, entries.slice(SHOWN).map((entry) => entryRow(entry, today))) : null))] : []));
   }
 
-  return { element: page(['heart', 'visit'], '혈압·혈당·검사', actions, results), refresh };
+  return { element: page(['heart', 'visit'], '혈압·혈당·검사', actions, results), refresh, pick(kind) { picked.kind = kind; } };
 }

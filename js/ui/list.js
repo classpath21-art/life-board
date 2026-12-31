@@ -33,11 +33,12 @@ export function createList({ load, foldMemory, actions }) {
       element.setAttribute('aria-pressed', String(options[index][0] === filter[key]));
     });
     mark();
-    return { element: h('div', { class: 'choices', role: 'group', 'aria-label': label }, buttons), buttons };
+    return { element: h('div', { class: 'choices', role: 'group', 'aria-label': label }, buttons), buttons, pick(value) { filter[key] = value; mark(); } };
   }
 
   const states = [['check', '확인 필요'], ['active', '예정/복용 중'], ['done', '완료 이력']];
   const stateChoices = choices('상태', 'state', states);
+  const typeChoices = choices('종류', 'type', [['all', '모두'], ...KIND_ORDER.map((type) => [type, [kindIcon(type), h('span', {}, TYPE_LABEL[type])]])]);
 
   // 검색 중에 다시 그려도 입력칸은 그대로 두도록 결과만 바꾼다.
   const results = h('div', { class: 'results' });
@@ -48,7 +49,7 @@ export function createList({ load, foldMemory, actions }) {
   const element = h('div', { class: 'narrow' },
     scheduleHeader('list', actions),
     stateChoices.element,
-    choices('종류', 'type', [['all', '모두'], ...KIND_ORDER.map((type) => [type, [kindIcon(type), h('span', {}, TYPE_LABEL[type])]])]).element,
+    typeChoices.element,
     h('div', { class: 'field' }, h('label', { for: 'search' }, '이름, 병원, 납부 기관 검색'), search),
     results);
 
@@ -84,5 +85,16 @@ export function createList({ load, foldMemory, actions }) {
     ].flat());
   }
 
-  return { element, refresh };
+  return {
+    element, refresh,
+    /** 모든 종류와 상태에서 찾는다. 예정에 없고 완료 이력에 있으면 그것을 보여준다. */
+    find(query) {
+      search.value = query;
+      filter.query = query;
+      typeChoices.pick('all');
+      const { ok, data } = load();
+      const today = todayLocal();
+      stateChoices.pick(ok ? ['active', 'check', 'done'].find((state) => filterItems(data, { type: 'all', query, state }, today).length > 0) ?? 'active' : 'active');
+    },
+  };
 }

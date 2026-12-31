@@ -16,8 +16,8 @@ const HIDDEN = '병원 (이름 숨김)';
 
 const folds = createFoldState(); // 금액을 적으러 다녀와도 펼친 것이 남게 화면 밖에 둔다.
 
-/** start는 처음 보여줄 해('YYYY')이다. */
-export function createMedicalYear({ load, actions }, start) {
+/** start는 처음 보여줄 해('YYYY'), from은 의료비가 아닌 화면에서 열었을 때 그 화면의 이름이다. */
+export function createMedicalYear({ load, actions }, { year: start, from = null }) {
   const element = h('div', { class: 'narrow medical-year' });
   let year = start;
 
@@ -35,7 +35,7 @@ export function createMedicalYear({ load, actions }, start) {
       const label = `${direction < 0 ? '이전' : '다음'} 해`;
       return button(content, () => {
         year = target;
-        actions.keepMedicalYear(year);
+        actions.keepMedicalYear(year, from);
         refresh();
         element.querySelector(`[aria-label="${label}"]:not(:disabled)`)?.focus();
       }, { 'aria-label': label, disabled: target === null || target > today.slice(0, 4) });
@@ -70,7 +70,7 @@ export function createMedicalYear({ load, actions }, start) {
 
   function refresh() {
     const today = todayLocal();
-    const head = [backTo('의료비', () => history.back()), pageHead(['hospital', 'visit'], '한 해 의료비 정리')];
+    const head = [backTo(from === 'settings' ? '전체' : '의료비', () => history.back()), pageHead(['hospital', 'visit'], '한 해 의료비 정리')];
     const result = load();
     element.replaceChildren(...head, ...(result.ok ? [yearSteps(today), ...content(result.data, today).filter(Boolean)] : [storageProblem(result, actions)]));
   }

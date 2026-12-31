@@ -4,6 +4,7 @@ import { CURRENT } from '../data/versions.js';
 import { unclaimedVisits } from '../rules/claims.js';
 import { todayLocal } from '../rules/dates.js';
 import { button, h } from './dom.js';
+import { createFind } from './find.js';
 import { FAVORITE_ITEMS, favoritesLabel } from './favorites.js';
 import { foldGroup } from './fold.js';
 import { foldsLabel } from './fold-setting.js';
@@ -36,36 +37,40 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
     row('info', 'visit', '알아 두세요', '저장되는 곳, 알림', actions.about),
     row(appBadge(), null, '하루챙김 이야기', '앱 아이콘에 담은 뜻', actions.story),
     row('info', 'visit', '버전', versionLabel(), actions.version));
+  const find = createFind({ actions, isShown: (key) => key !== 'install' || getInstall().way !== null, onSearch: (isSearching) => { content.hidden = isSearching; } });
+  const content = h('div', { class: 'settings' });
   const element = h('div', { class: 'narrow' },
     menuHead('list', '전체'),
-    h('div', { class: 'settings' },
-      status,
-      tools,
-      // 내가 넣은 것은 관리, 앱을 쓰는 방식은 환경 설정, 읽어 보는 것은 앱 정보에 둔다.
-      h('div', {},
-        group('manage', ['list', 'medicine'], '하루챙김 관리', '병원 · 약 · 납부 · 연금 · 백업',
-          row('hospital', 'visit', '병원 관리', clinicNote, actions.clinics),
-          row('pill', 'medicine', '약 관리', medicineNote, actions.medicines),
-          row('heart', 'visit', '혈압·혈당·검사', measureNote, actions.measures),
-          row('clock', 'noon', '복용 시간 정하기', '아침, 점심, 저녁, 자기 전', actions.doseTimes),
-          row('card', 'payment', '납부 대상 관리', payeeNote, actions.payees),
-          row('bank', 'pension', '연금 관리', pensionNote, actions.pensionList),
-          row('calendar', 'bedtime', '복용 기록', '최근 7일', actions.doses),
-          row('food', 'noon', '칼로리·당 찾기', '음식 이름으로', actions.calories),
-          row('save', 'medicine', '백업과 복원', backupNote, actions.backup)),
-        group('preferences', ['noon', 'morning'], '환경 설정', '화면 · 글자 · 소리 · 앱 잠금',
-          row('noon', 'morning', '화면 밝기', themeNote, actions.theme),
-          row('letters', 'evening', '글자체와 크기', lettersNote, actions.letters),
-          row('morning', 'noon', '오늘 복용의 해 그림', sunNote, actions.sun),
-          row('star', 'medicine', '자주 쓰는 것', favoritesNote, actions.favorites),
-          row('folds', 'visit', '접기와 펼치기', foldsNote, actions.folds),
-          row('mic', 'evening', '말로 등록', voiceNote, actions.voice),
-          row('speaker', 'noon', '읽어 주기', readNote, actions.reading),
-          row('lock', 'medicine', '앱 잠금', lockNote, actions.lock)),
-        about)));
+    find.element, content);
+  content.append(
+    status,
+    tools,
+    // 내가 넣은 것은 관리, 앱을 쓰는 방식은 환경 설정, 읽어 보는 것은 앱 정보에 둔다.
+    h('div', {},
+      group('manage', ['list', 'medicine'], '하루챙김 관리', '병원 · 약 · 납부 · 연금 · 백업',
+        row('hospital', 'visit', '병원 관리', clinicNote, actions.clinics),
+        row('pill', 'medicine', '약 관리', medicineNote, actions.medicines),
+        row('heart', 'visit', '혈압·혈당·검사', measureNote, actions.measures),
+        row('clock', 'noon', '복용 시간 정하기', '아침, 점심, 저녁, 자기 전', actions.doseTimes),
+        row('card', 'payment', '납부 대상 관리', payeeNote, actions.payees),
+        row('bank', 'pension', '연금 관리', pensionNote, actions.pensionList),
+        row('calendar', 'bedtime', '복용 기록', '최근 7일', actions.doses),
+        row('food', 'noon', '칼로리·당 찾기', '음식 이름으로', actions.calories),
+        row('save', 'medicine', '백업과 복원', backupNote, actions.backup)),
+      group('preferences', ['noon', 'morning'], '환경 설정', '화면 · 글자 · 소리 · 앱 잠금',
+        row('noon', 'morning', '화면 밝기', themeNote, actions.theme),
+        row('letters', 'evening', '글자체와 크기', lettersNote, actions.letters),
+        row('morning', 'noon', '오늘 복용의 해 그림', sunNote, actions.sun),
+        row('star', 'medicine', '자주 쓰는 것', favoritesNote, actions.favorites),
+        row('folds', 'visit', '접기와 펼치기', foldsNote, actions.folds),
+        row('mic', 'evening', '말로 등록', voiceNote, actions.voice),
+        row('speaker', 'noon', '읽어 주기', readNote, actions.reading),
+        row('lock', 'medicine', '앱 잠금', lockNote, actions.lock)),
+      about));
 
   function refresh() {
     refreshToday(element);
+    find.refresh();
     // 설치했으면 설치하는 줄을 빼고 개수도 맞춘다.
     install.hidden = getInstall().way === null;
     about.querySelector('.fold-count').textContent = `${install.hidden ? 4 : 5}개`;
@@ -100,5 +105,5 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
     tools.replaceChildren(...favorites.map((name) => tool(FAVORITE_ITEMS[name], notes[name], actions[name])));
   }
 
-  return { element, refresh };
+  return { element, refresh, reset: find.clear };
 }

@@ -972,6 +972,12 @@ dialog.lock { width: 100%; max-width: none; height: 100dvh; max-height: none; ma
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* 칼로리·당 찾기 */
+.find { margin-bottom: 1rem; }
+.find-box { position: relative; }
+.find-box > .icon { position: absolute; top: 50%; left: 0.875rem; width: 1.25rem; height: 1.25rem; color: var(--muted); transform: translateY(-50%); pointer-events: none; }
+.find-box > input { width: 100%; min-height: 3.25rem; padding: 0.5rem 0.75rem 0.5rem 2.75rem; border: 1px solid var(--control-line); border-radius: var(--round-button); background: var(--surface); }
+.find-box > input::placeholder { color: var(--muted); opacity: 1; }
+.find-results { margin-top: 1.25rem; }
 .food-search .field { margin-bottom: 0.5rem; }
 .foods { display: grid; gap: 0.75rem; }
 .foods:empty { display: none; }
