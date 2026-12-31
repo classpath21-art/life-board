@@ -40,10 +40,10 @@ export default async function check(open) {
   await app.menu('현황판');
   await app.add();
   await toggle.click();
-  await words.fill('책 반납 이번 주 일요일 예시도서관');
+  await words.fill('책 반납 이번 주 일요일 예시도서관 메모는 가족 책');
   await app.look('1-life');
   await button('칸에 넣기').click();
-  assert.deepEqual([await page.locator('#lifeKindId option:checked').innerText(), await page.locator('#title').inputValue(), await page.locator('#dueDate').inputValue()], ['책 반납', '예시도서관', '2026-12-27']);
+  assert.deepEqual([await page.locator('#lifeKindId option:checked').innerText(), await page.locator('#title').inputValue(), await page.locator('#dueDate').inputValue(), await page.locator('#memo').inputValue()], ['책 반납', '예시도서관', '2026-12-27', '가족 책']);
   // 구글 음성 인식을 고르지 않았으면 칸 옆의 말하기가 없다.
   await page.locator('#title').click();
   assert.equal(await page.locator('.field-voice').count(), 0);

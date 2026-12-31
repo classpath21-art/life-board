@@ -235,13 +235,20 @@ function readTitle(said, kindName, today, isPast) {
   return reader.rest().split(' · ').map((part) => part.trim().replace(LEFT_OVER, '').replace(/^생활(?=\s|$)\s*/, '').trim()).filter(Boolean).join(' ');
 }
 
+/** "메모는 집사람 책"처럼 메모라고 말한 뒤의 말은 모두 메모다. 앞에 다른 말이 없으면 메모로 보지 않는다. */
+function splitMemo(said) {
+  const match = said.match(/^(.*\S)[\s,.]+메모(?:에는|는|은|에|로)?[\s,:]+(\S.*)$/);
+  if (!match) return { said, memo: null };
+  return { said: match[1], memo: match[2].replace(/[.!?]+$/, '').replace(/\s*(?:이?라고)?\s*(?:적어|써|남겨|넣어)\s*(?:줘|주세요)?$/, '').trim() || null };
+}
+
 /**
  * type은 'visit', 'payment', 'life'이고 알 수 없으면 null이다. 다른 값도 찾지 못하면 null이다.
- * 병원이나 납부라고 볼 말이 없으면 생활로 본다. lifeKindId는 등록해 둔 종류이고 title은 생활의 누구·무엇이다.
+ * 병원이나 납부라고 볼 말이 없으면 생활로 본다. lifeKindId는 등록해 둔 종류이고 title은 생활의 누구·무엇, memo는 메모라고 말한 뒤의 말이다.
  * clinic과 payee는 { id, isMany }. repeat.kind가 'unsupported'이면 앱에 없는 반복이다.
  */
 export function readSpeech(text, data, today) {
-  const said = text.normalize('NFKC').replace(/\s+/g, ' ').trim();
+  const { said, memo } = splitMemo(text.normalize('NFKC').replace(/\s+/g, ' ').trim());
   const clinic = findNamed(data.clinics, said, (entry) => entry.name);
   const payee = findNamed(data.payees, sameWords(said), (entry) => sameWords(`${entry.name} ${payKindOf(data, entry)?.name ?? ''}`), true);
   const reader = createReader(said);
@@ -267,7 +274,7 @@ export function readSpeech(text, data, today) {
   // 종류의 이름을 말했으면 병원이나 납부 대상의 이름을 모두 말한 때만 그쪽으로 본다.
   if (kind ? Math.max(visit, payment) < 4 : visit + payment === 0 && title !== '' && !isMedicine) type = 'life';
   return {
-    type, isMedicine, lifeKindId: kind?.id ?? null, title,
+    type, isMedicine, lifeKindId: kind?.id ?? null, title, memo,
     clinic: { id: clinic.id, isMany: clinic.isMany }, payee: { id: payee.id, isMany: payee.isMany },
     date, weekdayDiffers, time, timeGuessed: guessed, amount, repeat,
   };

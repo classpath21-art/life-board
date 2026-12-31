@@ -63,6 +63,10 @@ function describe(speech, type, data) {
     values.repeat = repeat;
     found.push([isPayment ? '내는 주기' : '반복', formatRepeat(repeat)]);
   }
+  if (speech.memo) {
+    values.memo = speech.memo;
+    found.push(['메모', speech.memo]);
+  }
   return { values, found, missing, notes };
 }
 

@@ -18,7 +18,7 @@ const repeat = (text) => read(text).repeat;
 
 test('방문을 한 문장으로 말하면 병원, 날짜, 시간, 반복을 찾는다', () => {
   assert.deepEqual(read('다음 주 화요일 오후 2시 30분 예시의원 두 달에 한번'), {
-    type: 'visit', isMedicine: false, lifeKindId: null, title: '예시의원', clinic: { id: 'a', isMany: false }, payee: { id: null, isMany: false },
+    type: 'visit', isMedicine: false, lifeKindId: null, title: '예시의원', memo: null, clinic: { id: 'a', isMany: false }, payee: { id: null, isMany: false },
     date: '2027-01-05', weekdayDiffers: false, time: '14:30', timeGuessed: false, amount: null, repeat: { kind: 'everyNMonths', months: 2 },
   });
 });
@@ -172,6 +172,15 @@ test('병원도 납부도 아닌 말은 생활로 보고, 직접 만든 종류�
   assert.deepEqual([readSpeech('자동차 검사 다음 달 10일', own, today).type, readSpeech('자동차세 5만 원', own, today).type], ['life', 'payment']);
   assert.equal(life('예시의원 예약 내일')[0], 'visit');
   assert.equal(life('혈압약 처방')[0], null);
+});
+
+test('메모라고 말한 뒤의 말은 메모에 넣는다', () => {
+  const parts = (text) => { const { type, title, date: day, memo } = read(text); return [type, title, day, memo]; };
+  assert.deepEqual(parts('책 반납 이번 주 일요일 예시도서관 메모는 가족 책'), ['life', '예시도서관', '2027-01-03', '가족 책']);
+  // 메모의 날짜와 금액은 읽지 않는다.
+  assert.deepEqual(parts('책 반납 내일 메모 1월 5일에 빌린 책이라고 적어 줘'), ['life', '', '2026-12-29', '1월 5일에 빌린 책']);
+  assert.deepEqual([read('예시의원 내일 메모에 신분증 챙기기').clinic.id, read('예시의원 내일 메모에 신분증 챙기기').memo], ['a', '신분증 챙기기']);
+  assert.deepEqual([read('관리비 10만 원 메모는 2만 원 더 나옴').amount, read('메모장 사기 내일').memo, read('메모 정리 내일').memo], [100000, null, null]);
 });
 
 test('칸 하나에 말한 숫자를 읽는다', () => {
