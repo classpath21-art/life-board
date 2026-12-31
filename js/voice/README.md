@@ -22,7 +22,7 @@ import { fillKind, readSentence } from './voice/sentence.js';
 const lend = {
   key: 'lend', hints: /빌려|대여|반납/,
   fields: [
-    { name: 'book', type: 'choice', isRequired: true, options: [{ id: 'b1', name: '가짜 요리책' }] },
+    { name: 'book', type: 'choice', isRequired: true, options: [{ id: 'b1', name: '가짜 요리책', aliases: ['요리하는 책'] }] },
     { name: 'until', type: 'date', isRequired: true },
     { name: 'note', type: 'memo' },
   ],

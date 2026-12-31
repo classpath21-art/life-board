@@ -30,7 +30,7 @@ export const speechPlan = (data) => ({
     ] },
     { key: 'payment', hints: PAYMENT_WORDS, ignore: VISIT_COST, fields: [
       { name: 'payeeId', type: 'choice', isRequired: true, label: '납부 대상', source: '납부 대상', alike: PAYEE_WORDS, suffix: FEE,
-        options: data.payees.map((payee) => ({ id: payee.id, name: payee.name, also: payKindOf(data, payee)?.name })) },
+        options: data.payees.map((payee) => ({ id: payee.id, name: payee.name, aliases: payee.aliases, also: payKindOf(data, payee)?.name })) },
       { name: 'dueDate', type: 'date', isRequired: true, label: '납부기한' },
       { name: 'amount', type: 'money', label: '금액' },
       { name: 'repeat', type: 'repeat', label: '내는 주기' }, memo,

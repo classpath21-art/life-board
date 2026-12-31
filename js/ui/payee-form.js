@@ -1,8 +1,10 @@
 // 납부 대상과 납부 종류의 입력칸.
 
+import { aliasText } from '../rules/aliases.js';
 import { nextPayment, parsePayKindForm, parsePayeeForm } from '../rules/payees.js';
 import { findEntry } from '../rules/catalog.js';
 import { PAY_CATEGORIES } from '../rules/items.js';
+import { ALIAS_LABEL, createAliasField } from './alias-field.js';
 import { h } from './dom.js';
 import { createEntryForm } from './entry-form.js';
 import { addBeside, createChoiceField, createField, dateInput, moneyInput, numberInput, textInput } from './field.js';
@@ -39,6 +41,7 @@ export function createPayeeForm({ loadData, onAddKind, withPayment = true, previ
     } : {}),
     endDate: createField('payee-endDate', '납입 만기 (선택)', dateInput(), 'calendar'),
     memo: createField('payee-memo', '메모 (선택)', h('textarea', { rows: '2' }), 'note'),
+    aliases: createAliasField('payee-aliases', '도시가스, 난방비'),
   };
   fields.name.element.append(h('p', { class: 'hint' }, '예: 우리 집 가스비, 내 휴대폰'));
   fields.organization.element.append(h('p', { class: 'hint' }, '계좌번호나 고객번호는 적지 마세요. 잠그지 않은 백업 파일은 누구나 열 수 있습니다.'));
@@ -47,7 +50,7 @@ export function createPayeeForm({ loadData, onAddKind, withPayment = true, previ
   addBeside(fields.kindId, '종류', onAddKind, () => fillKinds(fields.kindId.control, loadData().payKinds));
 
   const filled = previous && {
-    ...previous, varies: previous.varies ? 'yes' : 'no', amount: groupDigits(next?.amount ?? ''), dueDate: next?.dueDate ?? '',
+    ...previous, aliases: aliasText(previous), varies: previous.varies ? 'yes' : 'no', amount: groupDigits(next?.amount ?? ''), dueDate: next?.dueDate ?? '',
     repeat: next?.repeat?.kind ?? (next ? 'none' : 'monthly'), months: next?.repeat?.months ?? '',
   };
   if (!previous) {
@@ -56,7 +59,7 @@ export function createPayeeForm({ loadData, onAddKind, withPayment = true, previ
   }
 
   const form = createEntryForm({
-    ...options, previous: filled, fields,
+    ...options, previous: filled, fields, more: { names: ['aliases'], summary: ALIAS_LABEL },
     checkbox: {
       name: 'sensitive', input: h('input', { type: 'checkbox', id: 'payee-sensitive' }),
       label: '이 납부를 현황판에서 이름 숨기기',

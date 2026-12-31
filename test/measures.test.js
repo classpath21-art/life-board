@@ -112,7 +112,7 @@ test('방문을 기록하며 병원에서 잰 것을 함께 넣고, 되돌리면
   assert.deepEqual(Object.keys(read({ sugar: '1' }).errors), ['sugar']);
   const { fields } = read({ high: '138', low: '89', sugar: '150' });
   assert.deepEqual(fields.map(({ kind, place, date, time }) => [kind, place, date, time]), [['pressure', 'clinic', TODAY, '10:30'], ['sugar', 'clinic', TODAY, '10:30']]);
-  const clinic = { id: 'c', name: '가짜 의원', phone: null, address: null, memo: '', sensitive: false };
+  const clinic = { id: 'c', name: '가짜 의원', phone: null, address: null, aliases: [], memo: '', sensitive: false };
   const visit = createItem({ type: 'visit', clinicId: 'c', dueDate: TODAY }, 'v');
   const before = { ...emptyData(), clinics: [clinic], items: [visit] };
   const done = finishItem(before, visit, { today: TODAY, measures: fields });
@@ -150,7 +150,7 @@ test('병원에서는 집에서 잰 30일 평균과 7일의 아침, 저녁을 �
 });
 
 test('지난 방문 앞뒤로 집에서 잰 평균을 견준다', () => {
-  const clinic = (id) => ({ id, name: `가짜 의원 ${id}`, phone: null, address: null, memo: '', sensitive: false });
+  const clinic = (id) => ({ id, name: `가짜 의원 ${id}`, phone: null, address: null, aliases: [], memo: '', sensitive: false });
   const visit = (id, clinicId, dueDate, completedAt = dueDate) => ({ ...createItem({ type: 'visit', clinicId, dueDate }, id), completedAt });
   const data = {
     ...dataWith(
@@ -176,7 +176,7 @@ test('지난 방문 앞뒤로 집에서 잰 평균을 견준다', () => {
 });
 
 test('일찍 다녀온 방문은 시간을 비우고, 취소했다가 다시 해도 같은 것을 두 번 넣지 않는다', () => {
-  const clinic = { id: 'c', name: '가짜 의원', phone: null, address: null, memo: '', sensitive: false };
+  const clinic = { id: 'c', name: '가짜 의원', phone: null, address: null, aliases: [], memo: '', sensitive: false };
   const visit = createItem({ type: 'visit', clinicId: 'c', dueDate: TODAY, time: '10:30' }, 'v');
   assert.deepEqual(visitMoment(visit, TODAY), { date: TODAY, time: '10:30' });
   assert.deepEqual(visitMoment(visit, '2026-12-28'), { date: TODAY, time: '10:30' });

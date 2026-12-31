@@ -1,15 +1,16 @@
 // 납부 대상과 납부 종류: 입력 검사, 추가·수정·삭제와 다음 납부.
 // 금액, 납부기한, 내는 주기는 일정에만 둔다. 납부 대상을 고치면 그 대상의 다음 납부 하나만 바뀌고 지난 기록은 그대로다.
 
+import { parseAliases, withAliases } from './aliases.js';
 import { createCatalog, findEntry } from './catalog.js';
 import { addItem, updateItem } from './changes.js';
 import { isValidDate } from './dates.js';
 import { parseForm } from './form.js';
 import { createItem } from './items.js';
 
-const catalog = createCatalog({
+const catalog = withAliases(createCatalog({
   list: 'payees', ref: 'payeeId', label: '납부 대상', describeUsage: (items) => `납부 ${items.length}건`,
-});
+}));
 
 const kindCatalog = createCatalog({
   list: 'payKinds', ref: 'kindId', label: '납부 종류', users: 'payees', describeUsage: (payees) => `납부 대상 ${payees.length}개`,
@@ -62,7 +63,9 @@ export const payeeCatalog = {
 export function parsePayeeForm(values, hasNext = false) {
   const errors = {};
   const name = values.name.trim();
+  const aliases = parseAliases(values.aliases, name);
   if (!name) errors.name = '납부 이름을 입력해 주세요.';
+  if (aliases.error) errors.aliases = aliases.error;
   if (!values.kindId) errors.kindId = '납부 종류를 골라 주세요. 목록에 없으면 새 종류를 추가해 주세요.';
   if (values.endDate && !isValidDate(values.endDate)) errors.endDate = '날짜를 확인해 주세요.';
 
@@ -85,7 +88,7 @@ export function parsePayeeForm(values, hasNext = false) {
   return {
     ok: true,
     fields: {
-      name, kindId: values.kindId, organization: values.organization.trim() || null, method: values.method || null,
+      name, aliases: aliases.value, kindId: values.kindId, organization: values.organization.trim() || null, method: values.method || null,
       varies: values.varies === 'yes', endDate: values.endDate || null, memo: values.memo, sensitive: values.sensitive, payment,
     },
   };

@@ -1,6 +1,7 @@
 // 병원 관리 화면의 카드.
 
 import { countUsage, latestVisitDate } from '../rules/clinics.js';
+import { aliasLine } from './alias-field.js';
 import { createCatalogList } from './catalog.js';
 import { button, h, labeled } from './dom.js';
 import { formatDate } from './format.js';
@@ -27,6 +28,7 @@ function clinicCard(clinic, data, today, actions) {
     h('p', {}, labeled('전화', clinic.phone ?? '없음')),
     h('p', {}, labeled('주소', clinic.address ?? '없음')),
     h('p', {}, labeled('일정', `방문 ${visits}건 · 약 ${medicines}건`)),
+    aliasLine(clinic),
     clinic.memo ? h('p', { class: 'card-memo' }, clinic.memo) : null,
     questionsButton(data, clinic.id, clinic.name, actions),
     h('div', { class: 'entry-actions' },

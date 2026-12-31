@@ -21,7 +21,7 @@ function fakeRecognition() {
 }
 
 export default async function check(open) {
-  const app = await open({ data: sampleData((data) => data.lifeKinds.push({ id: 'book', name: '책 반납', group: 'other' })), init: fakeRecognition });
+  const app = await open({ data: sampleData((data) => data.lifeKinds.push({ id: 'book', name: '책 반납', group: 'other', aliases: [] })), init: fakeRecognition });
   const { page, dialog, button } = app;
   const toggle = page.locator('.voice > .voice-open');
   const words = page.locator('#voice-text');
@@ -44,8 +44,37 @@ export default async function check(open) {
   await app.look('1-life');
   await button('칸에 넣기').click();
   assert.deepEqual([await page.locator('#lifeKindId option:checked').innerText(), await page.locator('#title').inputValue(), await page.locator('#dueDate').inputValue(), await page.locator('#memo').inputValue()], ['책 반납', '예시도서관', '2026-12-27', '가족 책']);
+  // 부르는 다른 말을 적어 두면 그 말로도 찾는다. 다른 것과 겹치면 접어 둔 칸을 펼쳐 알리고 저장하지 않는다.
+  await app.openAll();
+  await button(/^생활 종류 관리/).click();
+  await page.locator('main .row', { hasText: '책 반납' }).click();
+  await page.locator('#life-kind-aliases').fill('책 돌려주기, 도서 반납');
+  await app.look('1-alias-life');
+  await button('수정 저장').click();
+  await app.openAll();
+  await button(/^병원 관리/).first().click();
+  await page.locator('main .fold-button', { hasText: '둘째 예시 의원' }).click();
+  await button('둘째 예시 의원 수정').click();
+  await button(/^더 적기/).click();
+  await page.locator('#clinic-aliases').fill('도서 반납');
+  await button(/^더 적기/).click();
+  await button('수정 저장').click();
+  await app.has('도서 반납은 생활 종류 책 반납에 적어 둔 말입니다');
+  assert.equal(await page.locator('#clinic-aliases').isVisible(), true);
+  await app.look('1-alias-clinic');
+  await page.locator('#clinic-aliases').fill('동네 치과');
+  await button('수정 저장').click();
+  await app.has('부르는 다른 말: 동네 치과');
+  for (const [text, id, name] of [['도서 반납 이번 주 일요일', '#lifeKindId', '책 반납'], ['동네 치과 내일 오전 10시', '#clinicId', '둘째 예시 의원']]) {
+    await app.menu('현황판');
+    await app.add();
+    await toggle.click();
+    await words.fill(text);
+    await button('칸에 넣기').click();
+    assert.equal(await page.locator(`${id} option:checked`).innerText(), name);
+  }
+  await page.locator('#memo').click();
   // 구글 음성 인식을 고르지 않았으면 칸 옆의 말하기가 없다.
-  await page.locator('#title').click();
   assert.equal(await page.locator('.field-voice').count(), 0);
 
   // 동의하기 전에는 듣지 않는다.

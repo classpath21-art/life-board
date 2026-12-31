@@ -6,13 +6,13 @@ import { latestVisitDate } from '../js/rules/clinics.js';
 import { createItem, validateData } from '../js/rules/items.js';
 import { itemStatus } from '../js/rules/lists.js';
 
-const payee = { id: 'p', name: '가짜 납부', kindId: null, organization: null, method: null, varies: false, endDate: null, memo: '', sensitive: false };
+const payee = { id: 'p', name: '가짜 납부', kindId: null, organization: null, method: null, varies: false, endDate: null, aliases: [], memo: '', sensitive: false };
 const doseDefaults = { doseTimes: { morning: '08:00', noon: '12:30', evening: '19:00', bedtime: '22:00' }, doses: [], questions: [], measures: [], measureRanges: { high: null, low: null, before: null, after: null }, claims: [], labTests: [], labs: [], meterReadings: [], lifeKinds: [], notes: [], allergies: [], payees: [payee], payKinds: [], pensions: [], deposits: [] };
 
 const today = '2026-12-26';
-const clinic = { id: 'c', name: '가짜 의원', phone: null, address: null, memo: '', sensitive: false };
+const clinic = { id: 'c', name: '가짜 의원', phone: null, address: null, aliases: [], memo: '', sensitive: false };
 const visit = (dueDate, repeat = null) => createItem({ type: 'visit', clinicId: 'c', dueDate, repeat }, 'v');
-const empty = () => ({ schemaVersion: 25, ...doseDefaults, medicines: [], clinics: [clinic], items: [] });
+const empty = () => ({ schemaVersion: 26, ...doseDefaults, medicines: [], clinics: [clinic], items: [] });
 
 test('상태는 날짜와 완료 여부로 정한다', () => {
   assert.deepEqual(['2026-12-25', today, '2026-12-27'].map((date) => itemStatus(visit(date), today)), ['check', 'today', 'planned']);

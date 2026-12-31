@@ -24,7 +24,7 @@ test('생활 일정을 만들고 이름은 종류와 누구·무엇으로 보여
   assert.equal(itemTitle(item, data), '생일 · 예시 가족');
   assert.equal(itemTitle({ ...item, title: '' }, data), '생일');
   // 종류의 이름을 고치면 등록해 둔 것도 바뀐다.
-  const renamed = lifeKindCatalog.update(data, 'birthday', { group: 'family', name: '생신' }).data;
+  const renamed = lifeKindCatalog.update(data, 'birthday', { group: 'family', name: '생신', aliases: [] }).data;
   assert.equal(itemTitle(item, renamed), '생신 · 예시 가족');
   assert.deepEqual(Object.keys(parseForm(values({ lifeKindId: '', dueDate: '' }), TODAY).errors), ['lifeKindId', 'dueDate']);
   assert.deepEqual(Object.keys(parseForm(values({ timeIncomplete: true }), TODAY).errors), ['time']);
@@ -36,12 +36,12 @@ test('뜻이 같은 종류를 알려 주고, 한 번 더 누르면 만든다', (
   assert.equal(similarKind(kinds, '여행'), null);
   const first = parseLifeKind({ name: '생신', group: 'family' }, kinds);
   assert.deepEqual([first.ok, first.isSimilar, first.errors.name.includes('생일이 이미 있습니다')], [false, true, true]);
-  assert.deepEqual(parseLifeKind({ name: '생신', group: 'family' }, kinds, null, '생신').fields, { name: '생신', group: 'family' });
+  assert.deepEqual(parseLifeKind({ name: '생신', group: 'family' }, kinds, null, '생신').fields, { name: '생신', group: 'family', aliases: [] });
   // 생일의 이름을 생신으로 고치는 것은 막지 않는다. 이름을 바꾼 뒤에는 생일을 또 만들지 않게 한다.
   assert.equal(parseLifeKind({ name: '생신', group: 'family' }, kinds, 'birthday').ok, true);
-  assert.equal(similarKind([{ id: 'birthday', group: 'family', name: '생신' }], '생일').name, '생신');
+  assert.equal(similarKind([{ id: 'birthday', group: 'family', name: '생신', aliases: [] }], '생일').name, '생신');
   assert.deepEqual(Object.keys(parseLifeKind({ name: ' ', group: '' }, kinds).errors), ['name', 'group']);
-  assert.equal(lifeKindCatalog.add(emptyData(), { name: '생일', group: 'home' }).error.code, 'duplicate-name');
+  assert.equal(lifeKindCatalog.add(emptyData(), { name: '생일', group: 'home', aliases: [] }).error.code, 'duplicate-name');
 });
 
 test('쓰는 종류는 지우지 않는다', () => {
@@ -71,7 +71,7 @@ test('하면 다음 회차를 만들고 메모를 이어받으며, 취소하면 
 test('현황판과 목록, 흐름에서 생활만, 병원·약·납부만 고른다', () => {
   const visit = createItem({ type: 'visit', clinicId: 'c', dueDate: TODAY }, 'v');
   const data = { ...withItems(life('late', 'papers', '2026-12-20'), life('far', 'birthday', '2027-03-09', { title: '예시 가족' }), visit),
-    clinics: [{ id: 'c', name: '예시 의원', phone: '', address: '', memo: '', sensitive: false }] };
+    clinics: [{ id: 'c', name: '예시 의원', phone: '', address: '', aliases: [], memo: '', sensitive: false }] };
   const ids = (list) => list.map(({ id }) => id);
   const { groups } = groupBoard(data.items, TODAY);
   assert.deepEqual([ids(groups.overdue), ids(groups.today), ids(groups.lives)], [['late'], ['v'], ['far']]);

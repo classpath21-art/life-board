@@ -9,7 +9,7 @@ import { createItem, emptyData, upgradeData, validateData } from '../js/rules/it
 import { itemStatus } from '../js/rules/lists.js';
 import { monthPayments, previousPayment } from '../js/rules/payments.js';
 
-const payee = { id: 'p', name: '가짜 관리비', kindId: null, organization: null, method: null, varies: true, endDate: null, memo: '', sensitive: false };
+const payee = { id: 'p', name: '가짜 관리비', kindId: null, organization: null, method: null, varies: true, endDate: null, aliases: [], memo: '', sensitive: false };
 const today = '2027-06-15';
 const pay = (id, dueDate, amount, patch) => ({ ...createItem({ type: 'payment', payeeId: 'p', dueDate, amount }, id), ...patch });
 const dataWith = (...items) => ({ ...emptyData(), payees: [payee], items });
@@ -20,7 +20,7 @@ test('버전 10 납부에 건너뜀을 더하고 나머지는 그대로 둔다',
   const { skipped, ...old } = pay('a', '2027-06-01', 10, { completedAt: '2027-06-02' });
   const before = { ...dataWith(old), schemaVersion: 10 };
   const data = upgradeData(before);
-  assert.deepEqual(data, { ...before, schemaVersion: 25, items: [{ ...old, skipped: false }] });
+  assert.deepEqual(data, { ...before, schemaVersion: 26, items: [{ ...old, skipped: false }] });
   assert.equal(validateData(data), null);
   assert.deepEqual(parseBackup(JSON.stringify(before)).data, data);
   assert.equal('skipped' in before.items[0], false);

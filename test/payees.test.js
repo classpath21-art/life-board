@@ -9,7 +9,7 @@ import { nextPayment, parsePayKindForm, parsePayeeForm, payKindCatalog, payKindO
 import { particle } from '../js/rules/words.js';
 
 const values = (extra = {}) => ({
-  name: '가짜 가스비', kindId: 'gas', organization: '', method: '', varies: 'no', endDate: '', memo: '', sensitive: false,
+  name: '가짜 가스비', kindId: 'gas', organization: '', method: '', varies: 'no', endDate: '', aliases: '', memo: '', sensitive: false,
   amount: '', dueDate: '', repeat: 'monthly', months: '', ...extra,
 });
 const fields = (extra) => {
@@ -39,7 +39,7 @@ test('버전 9 납부의 이름으로 납부 대상을 만들고 금액, 날짜,
   const data = upgradeData(before);
   assert.deepEqual(before, version9());
   assert.equal(validateData(data), null);
-  const entry = { kindId: null, organization: null, method: null, varies: false, endDate: null, memo: '', sensitive: false };
+  const entry = { kindId: null, organization: null, method: null, varies: false, endDate: null, aliases: [], memo: '', sensitive: false };
   assert.deepEqual(data.payees, [{ id: 'payee-1', name: '가짜 관리비', ...entry }, { id: 'payee-2', name: '가짜 보험', ...entry }]);
   assert.deepEqual(data.payKinds, emptyData().payKinds);
   const ids = ['payee-1', 'payee-2', 'payee-1'];
@@ -77,7 +77,7 @@ test('납부 대상을 추가하면 다음 납부도 등록하고, 고치면 그
   const data = add({ organization: ' 가짜 가스 ', method: 'auto', varies: 'yes', dueDate: '2026-12-31', amount: '64,000' });
   assert.equal(validateData(data), null);
   assert.deepEqual(data.payees, [{
-    id: 'p', name: '가짜 가스비', kindId: 'gas', organization: '가짜 가스', method: 'auto', varies: true, endDate: null, memo: '', sensitive: false,
+    id: 'p', name: '가짜 가스비', kindId: 'gas', organization: '가짜 가스', method: 'auto', varies: true, endDate: null, aliases: [], memo: '', sensitive: false,
   }]);
   const [item] = data.items;
   assert.deepEqual([item.payeeId, item.dueDate, item.amount, item.repeat], ['p', '2026-12-31', 64000, { kind: 'monthly', anchorDate: '2026-12-31' }]);

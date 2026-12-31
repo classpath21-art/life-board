@@ -15,7 +15,7 @@ const payment = (id, dueDate, amount, extra = {}) => ({
   ...createItem({ type: 'payment', payeeId: 'p', dueDate, amount, memo: '', sensitive: false, repeat: null }, id), completedAt: dueDate, ...extra,
 });
 const withPayments = (data, items) => ({ ...data, items,
-  payees: [{ id: 'p', name: '예시 가스', kindId: 'gas', organization: null, method: null, varies: true, endDate: null, memo: '', sensitive: false }] });
+  payees: [{ id: 'p', name: '예시 가스', kindId: 'gas', organization: null, method: null, varies: true, endDate: null, aliases: [], memo: '', sensitive: false }] });
 
 test('쓴 양은 앞의 지침과의 차이이고, 적은 차례가 아니라 날짜의 차례로 센다', () => {
   const data = make([['b', '2026-11-27', 4752], ['a', '2026-10-27', 4705], ['c', '2026-12-27', 4821.5], ['w', '2026-11-01', 10, false, 'water']]);

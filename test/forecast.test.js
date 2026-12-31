@@ -4,7 +4,7 @@ import { completeItem, undoComplete } from '../js/rules/completion.js';
 import { forecastMonth, nextMonthOf } from '../js/rules/forecast.js';
 import { createItem, emptyData, validateData } from '../js/rules/items.js';
 
-const payee = (id, kindId, patch) => ({ id, name: `가짜 ${id}`, kindId, organization: null, method: null, varies: false, endDate: null, memo: '', sensitive: false, ...patch });
+const payee = (id, kindId, patch) => ({ id, name: `가짜 ${id}`, kindId, organization: null, method: null, varies: false, endDate: null, aliases: [], memo: '', sensitive: false, ...patch });
 const pay = (id, payeeId, dueDate, amount, patch) => ({ ...createItem({ type: 'payment', payeeId, dueDate, amount }, id), completedAt: dueDate, ...patch });
 const open = (id, payeeId, dueDate, amount, repeat = { kind: 'monthly' }) => createItem({ type: 'payment', payeeId, dueDate, amount, repeat }, id);
 const dataWith = (items, payees = []) => {

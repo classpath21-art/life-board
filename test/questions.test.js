@@ -7,7 +7,7 @@ import { clinicCatalog } from '../js/rules/clinics.js';
 import { createItem, emptyData, upgradeData, validateData } from '../js/rules/items.js';
 import { addQuestion, clinicQuestions, nextVisit, pastAdvice, removeQuestion, restoreQuestion, setAsked } from '../js/rules/questions.js';
 
-const clinic = (id) => ({ id, name: `가짜 의원 ${id}`, phone: null, address: null, memo: '', sensitive: false });
+const clinic = (id) => ({ id, name: `가짜 의원 ${id}`, phone: null, address: null, aliases: [], memo: '', sensitive: false });
 const visit = (id, clinicId, dueDate, extra = {}) => ({ ...createItem({ type: 'visit', clinicId, dueDate }, id), ...extra });
 const question = (id, clinicId, asked = false) => ({ id, clinicId, text: `가짜 질문 ${id}`, asked });
 const base = (extra = {}) => ({ ...emptyData(), clinics: [clinic('a'), clinic('b')], ...extra });
@@ -22,7 +22,7 @@ test('버전 17 데이터에 빈 들은 말과 물어볼 것을 더한다', () =
   const data = upgradeData(before);
   assert.deepEqual(before, version17());
   assert.equal(validateData(data), null);
-  assert.deepEqual(data, { ...before, schemaVersion: 25, questions: [], items: [visit('v', 'a', '2026-12-27')] });
+  assert.deepEqual(data, { ...before, schemaVersion: 26, questions: [], items: [visit('v', 'a', '2026-12-27')] });
 });
 
 test('물어볼 것을 넣고, 표시하고, 지우고, 되돌리며 백업에도 남긴다', () => {

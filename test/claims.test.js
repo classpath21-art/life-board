@@ -6,7 +6,7 @@ import { addClaim, claimGroups, dropVisits, parseClaimForm, parseReceiptForm, pa
 import { createItem, emptyData, upgradeData, validateData } from '../js/rules/items.js';
 
 const TODAY = '2026-12-27';
-const clinic = { id: 'a', name: '가짜 의원', phone: null, address: null, memo: '', sensitive: false };
+const clinic = { id: 'a', name: '가짜 의원', phone: null, address: null, aliases: [], memo: '', sensitive: false };
 const visit = (id, dueDate, treatmentCost, medicineCost = null, patch = {}) => ({
   ...createItem({ type: 'visit', clinicId: 'a', dueDate, treatmentCost, medicineCost }, id), completedAt: dueDate, ...patch,
 });
