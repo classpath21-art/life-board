@@ -23,6 +23,12 @@ export function applyTheme(shown) {
   bars.forEach((bar, index) => { bar.content = colors[index]; });
 }
 
+/** 휴대폰 맨 위 줄을 화면 맨 위의 바탕과 같은 색으로 이어지게 한다. 바탕이 없는 화면은 applyTheme의 색 그대로이다. */
+export function tintBar(screen) {
+  const top = screen.querySelector('.scene');
+  if (top) for (const bar of bars) bar.content = getComputedStyle(top).backgroundColor;
+}
+
 /** onChange(theme)는 저장 결과를 돌려준다. */
 export function createThemePicker({ loadTheme, onChange }) {
   const buttons = THEME_MODES.map((mode) => button([icon(MODES[mode][0]), h('span', {}, MODES[mode][1])], () => save({ ...loadTheme(), mode })));

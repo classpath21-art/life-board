@@ -52,6 +52,9 @@ export default async function check(open) {
     assert.ok((await back.boundingBox()).y < (await page.locator('h1').boundingBox()).y, title);
     assert.equal(await page.locator('main').getByText(/^(전체로|돌아가기|뒤로)$/).count(), 0, title);
     assert.equal(await page.locator('.nav [aria-current]').innerText(), '전체', title);
+    // 안쪽 화면의 맨 위에는 그 화면의 색과 낮은 언덕만 있고 해는 없다.
+    assert.deepEqual([await page.locator('.scene').count(), await page.locator('.sun-rise').count()], [1, 0], title);
+    assert.ok(color.includes((await page.locator('.scene').getAttribute('class')).match(/tone-\w+/)[0]), title);
     await app.look(`2-${label.replaceAll(' ', '')}`);
     await back.click();
     assert.equal(await app.title(), '전체');
@@ -83,6 +86,8 @@ export default async function check(open) {
     const [title, date] = [await page.locator('h1').boundingBox(), await page.locator('.today-date').boundingBox()];
     assert.ok(date.x >= title.x + title.width && date.y < title.y + title.height, label);
     places.push(Math.round(date.y));
+    assert.equal(await page.locator('.sun-rise').count(), 1, label);
+    assert.equal(await page.locator('.scene').evaluate((top) => getComputedStyle(top).backgroundColor), await page.locator('meta[name="theme-color"]').first().getAttribute('content'), label);
     assert.equal(await page.locator('.today-date').evaluate((text) => getComputedStyle(text).fontSize), '16px');
     await app.look(`2-menu-${label}`);
   }
