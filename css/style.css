@@ -118,7 +118,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
-html { scroll-padding-top: 4.5rem; overflow-x: clip; background: var(--bg); }
+/* 크롬이 화면 위치를 저절로 옮기면 처음 열 때 제목이 가려진다. 위치는 앱이 정한다. */
+html { scroll-padding-top: 4.5rem; overflow-x: clip; overflow-anchor: none; background: var(--bg); }
 /* 글자 크기. 모든 크기가 rem이라 버튼과 간격도 함께 커진다. */
 [data-size="large"] { font-size: 110%; }
 [data-size="larger"] { font-size: 120%; }
