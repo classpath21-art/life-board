@@ -35,6 +35,7 @@ function clinicCard(clinic, data, today, actions) {
     h('div', { class: 'entry-actions' },
       clinic.phone ? callLink(clinic.name, clinic.phone) : null,
       clinic.address ? button('주소 복사', () => copyAddress(clinic.address), { 'aria-label': `${clinic.name} 주소 복사` }) : null,
+      button('지난 방문 넣기', () => actions.pastVisits(clinic.id), { 'aria-label': `${clinic.name} 지난 방문 넣기` }),
       button('수정', () => actions.editClinic(clinic.id), { 'aria-label': `${clinic.name} 수정` })),
   ] };
 }

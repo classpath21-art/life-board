@@ -1,0 +1,138 @@
+// 지난 방문 한꺼번에 넣기: 카드 내역에서 복사한 글의 날짜와 금액을 짝짓고, 이미 있는 방문과 견주어 넣을 것을 가린다.
+// 병원에 낸 돈은 진료비로, 약국에 낸 돈은 같은 날 방문의 약값으로 넣는다. 짝을 정하지 못하면 짐작하지 않고 금액을 비워 둔다.
+
+import { visitDate } from './clinics.js';
+import { isValidDate } from './dates.js';
+import { parseAmount } from './form.js';
+import { createItem } from './items.js';
+import { removeUnchanged } from './pastpayments.js';
+
+export const COST_OF = { clinic: 'treatmentCost', pharmacy: 'medicineCost' };
+
+const SEP = '\\s?[./-]\\s?';
+const FULL = `(20\\d{2}|(?<![\\d:])\\d{2})(?:${SEP}|\\s?년\\s?)(\\d{1,2})(?:${SEP}|\\s?월\\s?)(\\d{1,2})(?![\\d:,])`;
+const FULL_DATE = new RegExp(`(?<![\\d.,/-])${FULL}`, 'g');
+const SHORT_DATE = new RegExp(`(?<![\\d.,:/-])(\\d{1,2})(?:${SEP}|\\s?월\\s?)(\\d{1,2})(?![\\d:,]|${SEP}\\d)`, 'g');
+// 찾은 기간(2026.01.01~2026.12.31)은 다녀온 날이 아니다.
+const PERIOD = new RegExp(`${FULL}\\s?[~∼〜]\\s?(?:${FULL}|\\d{1,2}[./-]\\d{1,2})`, 'g');
+const MONEY = /(?<![\d,.])([-−]\s?)?(\d{1,3}(?:,\s?\d{3})+|\d{3,8}(?=\s?원))(?![\d,])\s?원?/g;
+const TOTAL = /(?:합계|총\s?액|총|이용\s?금액|결제\s?금액)\s*[:：]?\s*[-−]?[\d,]+\s?원/g;
+const CANCEL = /취소|환불/;
+
+const toDate = (year, month, day) => `${year.length === 2 ? `20${year}` : year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+
+// 연도가 없으면 오늘이나 그 앞의 가장 가까운 날로 본다.
+function pastDate(month, day, today) {
+  const year = Number(today.slice(0, 4));
+  return [year, year - 1].map((value) => toDate(String(value), month, day)).find((date) => date <= today && isValidDate(date)) ?? '';
+}
+
+function findDates(text, today) {
+  const full = [...text.matchAll(FULL_DATE)].map((match) => ({ index: match.index, date: toDate(match[1], match[2], match[3]) }));
+  const dates = full.length > 0 ? full : [...text.matchAll(SHORT_DATE)].map((match) => ({ index: match.index, date: pastDate(match[1], match[2], today) }));
+  return dates.filter(({ date }) => isValidDate(date));
+}
+
+/**
+ * 글에서 [{ date, amount, isCancelled, count }]를 날짜가 늦은 것부터 찾는다. 같은 날의 금액은 더하고 count에 건수를 둔다.
+ * 날짜와 금액의 짝을 정하지 못하면 amount가 모두 null이다. 취소가 섞인 날은 isCancelled이고 사용자가 고르게 한다.
+ * expected는 글에 "총 11건"처럼 적힌 건수(없으면 null), found는 찾은 결제의 수다. 둘이 다르면 빠진 것이 있을 수 있다.
+ */
+export function readCardText(raw, today) {
+  const text = raw.replace(PERIOD, ' ').replace(TOTAL, ' ');
+  const expected = Number(raw.match(/총\s*(\d{1,3})\s*건/)?.[1] ?? NaN);
+  const dates = findDates(text, today);
+  const amounts = [...text.matchAll(MONEY)].map((match) => ({ index: match.index, amount: Number(match[2].replace(/\D/g, '')), isMinus: Boolean(match[1]) }));
+  // 날짜마다 그 아래에 금액이 하나 이상 있으면 그대로 짝짓는다. 첫 날짜보다 앞에 금액이 있으면 날짜가 금액 뒤에 오는 글이다.
+  const under = dates.map(({ index }, order) => amounts.filter((entry) => entry.index > index && entry.index < (dates[order + 1]?.index ?? Infinity)));
+  const isUnder = dates.length > 0 && under.every((own) => own.length > 0) && !(amounts[0]?.index < dates[0].index);
+  const isPaired = !isUnder && dates.length > 0 && dates.length === amounts.length;
+  const pairs = dates.flatMap((entry, order) => {
+    if (isUnder) return under[order].map((own) => ({ ...own, date: entry.date, isCancelled: own.isMinus || CANCEL.test(text.slice(entry.index, dates[order + 1]?.index)) }));
+    if (isPaired) return [{ ...amounts[order], date: entry.date, isCancelled: amounts[order].isMinus || CANCEL.test(text) }];
+    return [{ date: entry.date, amount: null, isCancelled: CANCEL.test(text) }];
+  });
+  const rows = new Map();
+  for (const { date, amount, isCancelled } of pairs) {
+    const row = rows.get(date);
+    if (!row) rows.set(date, { date, amount, isCancelled, count: 1 });
+    else rows.set(date, { date, amount: row.amount === null ? null : row.amount + amount, isCancelled: row.isCancelled || isCancelled, count: row.count + 1 });
+  }
+  return {
+    rows: [...rows.values()].sort((a, b) => (a.date < b.date ? 1 : -1)),
+    expected: Number.isNaN(expected) ? null : expected, found: pairs.length,
+  };
+}
+
+/**
+ * 그 날짜에 넣을 수 있는지. kind는 clinic(병원에 낸 돈)이나 pharmacy(약국에 낸 돈), joined는 함께 새로 넣을 방문의 날짜들이다.
+ * new 새 방문, fill 이미 있는 방문의 빈 금액 채우기, saved 이미 금액이 있음, waiting 아직 다녀왔다고 기록하지 않은 방문이 있음, alone 약값을 붙일 방문이 없음, future 오지 않은 날.
+ */
+export function pastVisitState(data, clinicId, kind, date, today, joined = []) {
+  if (date > today) return 'future';
+  const own = data.items.filter((item) => item.type === 'visit' && item.clinicId === clinicId);
+  const visited = own.filter((item) => item.completedAt !== null && visitDate(item) === date);
+  if (visited.length > 0) return visited.some((item) => item[COST_OF[kind]] === null) ? 'fill' : 'saved';
+  if (kind === 'pharmacy') return joined.includes(date) ? 'fill' : 'alone';
+  return own.some((item) => item.completedAt === null && item.dueDate === date) ? 'waiting' : 'new';
+}
+
+/** rows는 [{ id, date, amount: 적은 글자 }]. 성공: { ok: true, rows: [{ id, date, amount }] }, 실패: { ok: false, errors: { id: { date나 amount: 쉬운 설명 } } } */
+export function parsePastVisits(rows, today) {
+  const errors = {};
+  const parsed = [];
+  const dates = new Set();
+  for (const { id, date, amount: text } of rows) {
+    const wrong = {};
+    const amount = parseAmount(text);
+    if (amount.error) wrong.amount = amount.error;
+    else if (amount.value === null) wrong.amount = '금액을 적거나 체크를 빼 주세요.';
+    if (!isValidDate(date)) wrong.date = '다녀온 날을 골라 주세요.';
+    else if (date > today) wrong.date = '아직 오지 않은 날입니다.';
+    else if (dates.has(date)) wrong.date = '같은 날이 두 번 있습니다.';
+    dates.add(date);
+    if (Object.keys(wrong).length > 0) errors[id] = wrong;
+    else parsed.push({ id, date, amount: amount.value });
+  }
+  return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, rows: parsed };
+}
+
+/**
+ * entries는 [{ kind, date, amount }]. 이미 다녀온 방문이 있으면 빈 금액만 채우고, 없으면 그날 다녀온 방문을 새로 만든다.
+ * 적혀 있는 금액은 바꾸지 않는다. 하나라도 넣을 수 없으면 아무것도 바꾸지 않는다.
+ * added는 되돌릴 때 쓰는 { items: 새로 만든 방문, filled: [{ id, key, amount }] }이다. 최근 등록에 지난 것이 나오지 않게 목록의 앞에 넣는다.
+ */
+export function addPastVisits(data, clinicId, entries, today, createId) {
+  if (!data.clinics.some(({ id }) => id === clinicId)) return { ok: false, error: { code: 'not-found', message: '병원을 찾을 수 없습니다.' } };
+  let items = data.items;
+  const made = new Set();
+  const filled = [];
+  // 약값은 같은 때 새로 만든 방문에도 붙으므로 병원에 낸 돈을 먼저 넣는다.
+  for (const { kind, date, amount } of entries.toSorted((a, b) => (a.kind === b.kind ? 0 : a.kind === 'clinic' ? -1 : 1))) {
+    const key = COST_OF[kind];
+    const state = pastVisitState({ ...data, items }, clinicId, kind, date, today);
+    if (state === 'new') {
+      const item = { ...createItem({ type: 'visit', clinicId, dueDate: date }, createId?.()), completedAt: date, [key]: amount };
+      made.add(item.id);
+      items = [item, ...items];
+    } else if (state === 'fill') {
+      const visit = items.find((item) => item.type === 'visit' && item.clinicId === clinicId && item.completedAt !== null && visitDate(item) === date && item[key] === null);
+      items = items.map((item) => (item === visit ? { ...item, [key]: amount } : item));
+      if (!made.has(visit.id)) filled.push({ id: visit.id, key, amount });
+    } else return { ok: false, error: { code: state, message: '이미 넣었거나 넣을 수 없는 날이 있어 넣지 않았습니다.' } };
+  }
+  return { ok: true, data: { ...data, items }, added: { items: items.filter(({ id }) => made.has(id)), filled } };
+}
+
+/** 한꺼번에 넣은 것을 되돌린다. 그 사이에 고친 것은 남기고 kept로 건수를 알린다. */
+export function removePastVisits(data, added) {
+  const { list, kept } = removeUnchanged(data.items, added.items);
+  let changed = 0;
+  const items = added.filled.reduce((rest, { id, key, amount }) => {
+    const visit = rest.find((item) => item.id === id);
+    if (visit?.[key] === amount) return rest.map((item) => (item === visit ? { ...item, [key]: null } : item));
+    if (visit) changed += 1;
+    return rest;
+  }, list);
+  return { ok: true, data: { ...data, items }, kept: kept + changed };
+}
