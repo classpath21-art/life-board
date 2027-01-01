@@ -58,3 +58,11 @@ test('오늘 복용의 해는 앱 아이콘과 하늘, 언덕, 해가 같다', (
   assert.deepEqual(sun, colors);
   for (const [, hill] of icon.matchAll(/<path d="(M0 [^"]+)" fill/g)) assert.ok(read('../js/ui/sun.js').includes(hill), hill);
 });
+
+test('아래 메뉴는 카드와 다른 색이고 디자인 문서의 표와 같다', () => {
+  const pair = (name) => css.match(new RegExp(`${name}: light-dark\\((#[0-9a-f]{6}), (#[0-9a-f]{6})\\)`)).slice(1);
+  const [nav, card] = [pair('--nav'), pair('--surface')];
+  assert.notDeepEqual(nav, card);
+  assert.ok(nav.every((color, index) => color !== card[index]));
+  assert.ok(design.includes(`\`--nav\` | \`${nav[0]}\` | \`${nav[1]}\` |`));
+});
