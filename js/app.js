@@ -23,6 +23,7 @@ import { payKindCatalog, payeeCatalog } from './rules/payees.js';
 import { isHidden, itemTitle } from './rules/names.js';
 import { addPastDeposits, removePastDeposits } from './rules/pastdeposits.js';
 import { addPastPayments, removePastPayments } from './rules/pastpayments.js';
+import { addPastVisits, removePastVisits } from './rules/pastvisits.js';
 import { previousPayment } from './rules/payments.js';
 import { findDeposit, nextPendingMonth, payDate, pensionCatalog, removeDeposit, restoreDeposit, saveDeposit, undoSaveDeposit } from './rules/pensions.js';
 import { themeAt } from './rules/theme.js';
@@ -64,6 +65,7 @@ import { createLifeKindForm, createLifeKindList } from './ui/life.js';
 import { createPayKindForm, createPayeeForm } from './ui/payee-form.js';
 import { createPayKindList, createPayeeList } from './ui/payees.js';
 import { createPastDeposits, createPastPayments } from './ui/past-payments.js';
+import { createPastVisits } from './ui/past-visits.js';
 import { askClaim, askReceipt, createClaims } from './ui/claims.js';
 import { createPayCategory } from './ui/pay-category.js';
 import { createPayTrend } from './ui/pay-trend.js';
@@ -715,6 +717,7 @@ const actions = {
   payees: () => navigate('payees'),
   addPayee: () => navigate('payee'),
   pastPayments: (id) => navigate('pastPayments', id),
+  pastVisits: (id) => navigate('pastVisits', id),
   editPayee: (id) => navigate('payee', id),
   payKinds: () => navigate('payKinds'),
   addPayKind: () => navigate('payKind'),
@@ -1218,10 +1221,11 @@ const EDITORS = {
   pension: { list: 'pensions', view: 'pensionList', label: '연금', catalog: pensionCatalog, createEntry: (options) => createPensionForm({ ...options, loadData }) },
 };
 
-// 지난 납부와 지난 입금을 한꺼번에 넣는 화면. list는 저장 데이터의 목록 이름, view는 돌아갈 화면이다.
+// 지난 납부, 지난 입금, 지난 방문을 한꺼번에 넣는 화면. list는 저장 데이터의 목록 이름, view는 돌아갈 화면이다.
 const PAST_FORMS = {
   pastPayments: { list: 'payees', view: 'payees', noun: '납부', create: (payee, options) => createPastPayments({ ...options, payee }), add: addPastPayments, remove: removePastPayments },
   pastDeposits: { list: 'pensions', view: 'pensionList', noun: '입금', create: (pension, options) => createPastDeposits({ ...options, pension }), add: addPastDeposits, remove: removePastDeposits },
+  pastVisits: { list: 'clinics', view: 'clinics', noun: '방문', create: (clinic, options) => createPastVisits({ ...options, clinic }), add: (data, id, entries) => addPastVisits(data, id, entries, todayLocal()), remove: removePastVisits },
 };
 
 function openPastForm(name, id) {
@@ -1239,7 +1243,7 @@ function openPastForm(name, id) {
         const result = change((data) => add(data, id, entries));
         if (!result.ok) return result;
         leave();
-        showToast(`지난 ${noun} ${entries.length}건을 넣었습니다.`, {
+        showToast(`지난 ${noun} ${new Set(entries.map((entry) => entry.date ?? entry)).size}건을 넣었습니다.`, {
           onUndo() {
             const undone = change((data) => remove(data, result.added));
             if (!undone.ok) reportFailure(undone);
@@ -1284,7 +1288,7 @@ const ADD_BUTTON = {
 const PARENT_VIEW = {
   theme: 'settings', letters: 'settings', sun: 'settings', favorites: 'settings', measures: 'settings', measureCompare: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', backupLock: 'settings', backupCycle: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', allergy: 'settings', hospital: 'settings', questions: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments', meter: 'payments', claims: 'payments', medicalYear: 'payments',
-  payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', lifeKinds: 'settings', lifeKind: 'settings', notes: 'settings', pastPayments: 'settings',
+  payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', lifeKinds: 'settings', lifeKind: 'settings', notes: 'settings', pastPayments: 'settings', pastVisits: 'settings',
 };
 
 function show(name, id) {
