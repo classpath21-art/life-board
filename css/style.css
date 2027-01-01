@@ -1071,7 +1071,8 @@ body:has(.version) > .update { display: none; }
 .past-notice { font-weight: 600; }
 .visit-lines { margin: 0.75rem 0 0; padding-block: 0.25rem; list-style: none; }
 .visit-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; padding-block: 0.375rem; border-bottom: 1px solid var(--line); }
-.visit-line:last-child { border-bottom: 0; }
+.visit-line:last-child, .visit-line:has(+ .visit-year) { border-bottom: 0; }
+.visit-year { padding-top: 0.5rem; color: var(--muted); font-weight: 600; }
 /* 글자가 크면 금액이 다음 줄로 내려간다. */
 .visit-line > label { display: flex; flex: 1 1 8.75rem; align-items: center; gap: 0.625rem; min-height: 3rem; }
 .visit-line .field { display: flex; flex: 0 0 8rem; align-items: center; gap: 0.25rem; margin: 0 0 0 auto; }

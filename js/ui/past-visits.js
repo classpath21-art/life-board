@@ -5,7 +5,7 @@ import { todayLocal } from '../rules/dates.js';
 import { parsePastVisits, pastVisitState, readCardText } from '../rules/pastvisits.js';
 import { button, h } from './dom.js';
 import { dateInput, moneyInput } from './field.js';
-import { formatDate, formatMoney, formatShortDate, groupDigits } from './format.js';
+import { formatDate, formatMoney, groupDigits } from './format.js';
 import { backTo, pageHead } from './heading.js';
 import { icon } from './icon.js';
 
@@ -37,6 +37,8 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
   const save = h('button', { type: 'submit', class: 'primary' });
 
   const today = () => todayLocal();
+  // 해마다 제목을 두면 잘못 읽은 연도가 눈에 띈다. 직접 적는 줄은 날짜 칸에 연도가 있다.
+  const yearOf = (row) => (!row ? null : row.isManual && !row.isDoubtful ? '직접 적은 것' : `${Number(row.date.slice(0, 4))}년`);
   const stateOf = (data, type, { date }) => {
     if (date === '') return 'new';
     const joined = rows.clinic.filter((row) => row.isOn && pastVisitState(data, clinic.id, 'clinic', row.date, today()) === 'new').map((row) => row.date);
@@ -73,15 +75,19 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
     }
     const known = new Set(rows[kind].map(({ date }) => date));
     const fresh = found.rows.filter(({ date }) => !known.has(date));
-    for (const { date, amount, isCancelled, count } of fresh) {
+    for (const { date, amount, isCancelled, count, readDate, isDoubtful } of fresh) {
       lastId += 1;
-      rows[kind].push({ id: lastId, date, amount: groupDigits(amount ?? ''), isOn: !isCancelled, note: isCancelled ? '취소가 섞여 있어 빼 두었습니다.' : count > 1 ? `같은 날 ${count}건을 더했습니다.` : null, isManual: false });
+      rows[kind].push({ id: lastId, date, amount: groupDigits(amount ?? ''), isOn: !isCancelled && !isDoubtful, note: noteOf({ date, isCancelled, count, readDate, isDoubtful }), isManual: Boolean(isDoubtful), isDoubtful });
     }
     rows[kind].sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1));
+    const mended = fresh.filter(({ readDate }) => readDate).length;
+    const doubtful = fresh.filter(({ isDoubtful }) => isDoubtful).length;
     const repeated = found.rows.length - fresh.length;
     notice.textContent = [
       fresh.length > 0 ? `${fresh.length}일을 찾았습니다.` : '새로 찾은 날이 없습니다.',
       fresh.length > 0 && repeated > 0 ? `앞에서 찾은 ${repeated}일은 그대로 두었습니다.` : null,
+      mended > 0 ? `연도를 잘못 읽은 ${mended}일을 고쳤습니다. 맞는지 보세요.` : null,
+      doubtful > 0 ? `날짜를 확인할 것이 ${doubtful}일 있습니다.` : null,
       found.rows[0].amount === null ? '날짜와 금액의 짝을 맞추지 못했습니다. 금액을 적어 주세요.' : null,
       found.expected !== null && found.expected !== found.found ? `카드 내역은 ${found.expected}건인데 ${found.found}건을 찾았습니다. 빠진 것이 없는지 보세요.` : null,
     ].filter(Boolean).join(' ');
@@ -90,6 +96,14 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
     errors = {};
     render();
   }
+
+  // 사진의 글자는 잘못 읽힐 수 있다. 고친 것과 믿기 어려운 것을 줄마다 알린다.
+  const noteOf = ({ date, isCancelled, count, readDate, isDoubtful }) => [
+    readDate ? `${Number(readDate.slice(0, 4))}년으로 읽혀 ${Number(date.slice(0, 4))}년으로 고쳤습니다.` : null,
+    isDoubtful ? '다른 날짜와 차례가 맞지 않아 빼 두었습니다. 날짜를 고치면 넣습니다.' : null,
+    isCancelled ? '취소가 섞여 있어 빼 두었습니다.' : null,
+    count > 1 ? `같은 날 ${count}건을 더했습니다.` : null,
+  ].filter(Boolean).join(' ') || null;
 
   function addLine() {
     lastId += 1;
@@ -118,10 +132,15 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
       day.max = today();
       day.setAttribute('aria-label', '다녀온 날');
       if (errors[row.id]?.date) day.setAttribute('aria-invalid', 'true');
-      day.addEventListener('change', () => { row.date = day.value; delete errors[row.id]; render(); });
+      day.addEventListener('change', () => {
+        row.date = day.value;
+        if (row.isDoubtful) Object.assign(row, { isDoubtful: false, isOn: true, note: null });
+        delete errors[row.id];
+        render();
+      });
     }
     return h('li', { class: 'visit-line', 'data-row': row.id },
-      day ? h('span', { class: 'field' }, day) : h('label', {}, check, h('span', {}, formatShortDate(row.date, today()), ' ', h('span', { class: 'hint' }, name.slice(name.lastIndexOf('('))))),
+      day ? h('span', { class: 'field' }, day) : h('label', {}, check, h('span', {}, `${Number(row.date.slice(5, 7))}월 ${Number(row.date.slice(8))}일 `, h('span', { class: 'hint' }, name.slice(name.lastIndexOf('('))))),
       canTake(state) ? h('span', { class: 'field' }, money, h('span', { 'aria-hidden': 'true' }, '원')) : h('span', { class: 'hint visit-skip' }, SKIPPED[state]),
       day ? button('지우기', () => { rows[kind] = rows[kind].filter((other) => other !== row); render(); }, { 'aria-label': `${name} 지우기` }) : null,
       row.note || state === 'fill' && kind === 'clinic' ? h('p', { class: 'hint' }, [state === 'fill' && kind === 'clinic' ? '넣어 둔 방문에 금액만 채웁니다.' : null, row.note].filter(Boolean).join(' ')) : null,
@@ -145,7 +164,7 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
     privacy.hidden = own.length > 0;
     notice.hidden = notice.textContent === '';
     paste.classList.toggle('primary', picked().length === 0);
-    list.replaceChildren(...(own.length === 0 ? [] : [h('ul', { class: 'panel visit-lines' }, own.map((row) => line(data, row)))]));
+    list.replaceChildren(...(own.length === 0 ? [] : [h('ul', { class: 'panel visit-lines' }, own.flatMap((row, index) => [yearOf(row) !== yearOf(own[index - 1]) ? h('li', { class: 'visit-year' }, yearOf(row)) : null, line(data, row)]))]));
     showTotal();
   }
 

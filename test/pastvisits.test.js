@@ -87,3 +87,29 @@ test('빈 금액, 같은 날, 오지 않은 날을 칸 옆에 알린다', () => 
   assert.deepEqual(Object.keys(errors), ['1', '3', '4', '5', '6']);
   assert.deepEqual(parsePastVisits([row(1, '2026-12-19')], TODAY), { ok: true, rows: [{ id: 1, date: '2026-12-19', amount: 1000 }] });
 });
+
+test('사진에서 잘못 읽은 연도는 기간과 앞뒤의 차례로 고치고, 고칠 수 없으면 알린다', () => {
+  const list = (days) => days.map((day) => `${day}\n예시의원 10,000원\n예시카드 09:18:03 일시불`).join('\n');
+  const found = (text) => read(text).rows.map(({ date, readDate, isDoubtful }) => [date, readDate ?? null, isDoubtful ?? false]);
+  const days = ['2026.06.20', '2026.05.16', '2020.04.11', '2026.03.07', '2026.01.03'];
+  const mended = [['2026-06-20', null, false], ['2026-05-16', null, false], ['2026-04-11', '2020-04-11', false], ['2026-03-07', null, false], ['2026-01-03', null, false]];
+  assert.deepEqual(found(TOP + list(days)), mended, '기간이 있을 때');
+  assert.deepEqual(found(list(days)), mended, '기간이 없을 때');
+  assert.deepEqual(found(list(days.toReversed())), mended, '오래된 것부터일 때');
+  assert.deepEqual(found(list(['2026.12.19', '2020.11.07', '2026.10.10']))[1], ['2026-11-07', '2020-11-07', false]);
+  // 맨 끝의 날짜는 기간이 있어야 고칠 수 있고, 없으면 멀리 떨어진 것만 알린다.
+  assert.deepEqual(found(`${TOP}${list(['2026.03.07', '2026.02.07', '2020.01.03'])}`).at(-1), ['2026-01-03', '2020-01-03', false]);
+  assert.deepEqual(found(list(['2026.03.07', '2026.02.07', '2020.01.03'])).at(-1), ['2020-01-03', null, true]);
+  assert.deepEqual(found(list(['2026.06.20', '2020.05.16', '2026.04.11', '2026.03.07']))[0], ['2026-06-20', null, false]);
+  // 오지 않은 해로 읽은 것도 고친다.
+  assert.deepEqual(found(list(['2026.06.20', '2028.05.16', '2026.04.11']))[1], ['2026-05-16', '2028-05-16', false]);
+  // 달을 잘못 읽어 차례가 틀리면 연도로는 고칠 수 없다.
+  assert.deepEqual(found(list(['2026.06.20', '2026.05.16', '2026.11.11', '2026.03.07'])).filter(([, , isDoubtful]) => isDoubtful), [['2026-11-11', null, true]]);
+});
+
+test('여러 해에 걸친 내역과 차례가 없는 글은 그대로 둔다', () => {
+  const list = (days) => days.map((day) => `${day}\n예시의원 10,000원`).join('\n');
+  for (const days of [['2026.12.19', '2025.11.07', '2024.10.10', '2023.01.05'], ['2026.12.19', '2026.01.03'], ['2026.12.19', '2026.12.19', '2026.11.07'], ['2026.03.07', '2026.09.05', '2026.01.03', '2026.12.19', '2026.05.16']]) {
+    assert.ok(read(list(days)).rows.every(({ readDate, isDoubtful }) => !readDate && !isDoubtful), days.join());
+  }
+});

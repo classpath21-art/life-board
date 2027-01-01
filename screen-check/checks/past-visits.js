@@ -44,6 +44,21 @@ export default async function check(open) {
   await app.has('새로 찾은 날이 없습니다');
   await app.look('3-found');
 
+  // 사진의 글자를 잘못 읽은 연도는 고쳐서 알리고, 고칠 수 없는 날짜는 빼 두고 그 자리에서 고치게 한다.
+  await copy('2026.06.20\n예시의원 7,000원\n2020.05.16\n예시의원 7,000원\n2026.11.11\n예시의원 7,000원\n2026.03.07\n예시의원 7,000원\n2026.02.07\n예시의원 7,000원\n2026.01.03\n예시의원 7,000원\n2025.12.20\n예시의원 7,000원\n2025.11.15\n예시의원 7,000원');
+  await button('복사한 글자 붙여넣기').click();
+  await app.has('연도를 잘못 읽은 1일을 고쳤습니다. 맞는지 보세요. 날짜를 확인할 것이 1일 있습니다');
+  await app.has('2020년으로 읽혀 2026년으로 고쳤습니다');
+  await app.has('9건 넣기 · 68,000원');
+  await app.look('3-mended');
+  await main.getByLabel('다녀온 날').fill('2026-04-11');
+  await app.has('10건 넣기 · 75,000원');
+  await app.menu('현황판');
+  await page.reload();
+  await start();
+  await copy(CARD);
+  await button('복사한 글자 붙여넣기').click();
+
   // 약국에서 낸 돈은 넣어 둔 방문과 지금 함께 넣을 방문에 약값으로 붙는다.
   await button('약국에 낸 돈').click();
   await copy(PHARMACY);
