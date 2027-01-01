@@ -91,7 +91,7 @@ import { createFoldMemory } from './ui/fold.js';
 import { createFoldsPage } from './ui/fold-setting.js';
 import { createSunPage } from './ui/sun-setting.js';
 import { applyLetters } from './ui/letters.js';
-import { applyTheme } from './ui/theme.js';
+import { applyTheme, tintBar } from './ui/theme.js';
 import { stopSpeaking } from './ui/speak.js';
 import { showToast } from './ui/toast.js';
 import { startUpdates } from './ui/update.js';
@@ -146,6 +146,7 @@ function refresh() {
   applyTheme(themeAt(store.loadTheme(), timeLocal()));
   applyLetters(store.loadLetters());
   current?.refresh?.();
+  tintBar(container);
 }
 
 function focusHeading() {
@@ -511,7 +512,10 @@ const actions = {
   },
   changeTheme(theme) {
     const result = store.saveTheme(theme);
-    if (result.ok) applyTheme(themeAt(theme, timeLocal()));
+    if (result.ok) {
+      applyTheme(themeAt(theme, timeLocal()));
+      tintBar(container);
+    }
     return result;
   },
   changeFolds(remember) {
@@ -1311,6 +1315,7 @@ function show(name, id) {
   refresh();
   container.replaceChildren(view.element);
   pinSearches(container);
+  tintBar(container);
   placeChanged();
   editing = name === 'edit' || name === 'doseTimes' || name === 'questions' || EDITORS[name] ? { element: view.element, start: formState(view.element) } : view.draft ? { element: view.draft, start: formState(view.draft) } : null;
   shownState = { name, id };
