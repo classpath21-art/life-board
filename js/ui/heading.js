@@ -19,8 +19,8 @@ export const appBadge = () => h('img', { class: 'icon-badge', src: './icons/icon
 const RAYS = [-90, -60, -30, 0, 30, 60, 90];
 
 const hills = (...paths) => svg('svg', { class: 'scene-hills', viewBox: '0 0 360 24', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, paths);
-/** 안쪽 화면의 낮은 언덕. */
-export const lowHill = () => hills(svg('path', { d: 'M0 21C90 11 190 14 360 20V24H0Z' }));
+/** 안쪽 화면의 낮은 언덕. 해가 뜨는 첫 화면보다 한 단계 낮다. */
+export const lowHills = () => hills(svg('path', { d: 'M0 16C60 4 140 5 225 18C270 9 325 8 360 13V24H0Z' }), svg('path', { d: 'M0 21C80 14 180 13 360 20V24H0Z' }));
 
 /**
  * 화면 맨 위의 바탕. 읽는 것이 아니라 꾸밈이라 화면 읽기에서 뺀다.
@@ -30,7 +30,7 @@ function scene(tone, hasSun) {
   return h('div', { class: `scene tone-${tone}${hasSun ? ' has-sun' : ''}`, 'aria-hidden': 'true' },
     hasSun ? svg('svg', { class: 'sun-rise', viewBox: '0 0 32 16' },
       RAYS.map((angle) => svg('path', { d: 'M16 2v4', transform: `rotate(${angle} 16 16)` })), svg('circle', { cx: 16, cy: 16, r: 7.5 })) : null,
-    hasSun ? hills(svg('path', { d: 'M0 14C70 0 150 4 235 18C280 10 330 8 360 12V24H0Z' }), svg('path', { d: 'M0 21C90 12 190 14 360 21V24H0Z' })) : lowHill());
+    hasSun ? hills(svg('path', { d: 'M0 14C70 0 150 4 235 18C280 10 330 8 360 12V24H0Z' }), svg('path', { d: 'M0 21C90 12 190 14 360 21V24H0Z' })) : lowHills());
 }
 
 /** picture는 메뉴와 같은 선 그림의 이름, 색 네모 그림의 [이름, 색], 또는 이미 만든 그림이다. notes는 제목 아래의 글이다. */

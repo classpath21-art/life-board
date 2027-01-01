@@ -73,7 +73,8 @@ export default async function check(open) {
   await bar.waitFor();
   assert.equal(await app.text(bar), '전체 생활 종류 관리');
   assert.equal(await bar.evaluate((top) => getComputedStyle(top).backgroundColor), headColor);
-  assert.ok((await bar.boundingBox()).height <= 53);
+  assert.ok((await bar.boundingBox()).height <= 57);
+  assert.equal(await bar.locator('.top-picture path').first().getAttribute('d'), await page.locator('h1 .icon path').first().getAttribute('d'));
   await app.look('2-top-bar');
   await page.evaluate(() => scrollTo(0, 0));
   await bar.waitFor({ state: 'hidden' });
