@@ -4,7 +4,7 @@ import { timeLocal, todayLocal } from '../rules/dates.js';
 import { restingMedicines, todayDoses, weekDoses } from '../rules/doses.js';
 import { HIDDEN_RAY, rayColors, sunRays } from '../rules/rays.js';
 import { button, h } from './dom.js';
-import { SLOT_LABEL, formatDate, formatTime, formatWeekday } from './format.js';
+import { SLOT_LABEL, formatDate, formatShortDate, formatTime, formatWeekday } from './format.js';
 import { backTo, pageHead } from './heading.js';
 import { icon, iconBadge } from './icon.js';
 import { ASK_LABEL, completeButton } from './kind.js';
@@ -13,6 +13,7 @@ import { mustBadge } from './must.js';
 import { storageProblem } from './problem.js';
 import { rayDot } from './ray.js';
 import { sunPicture } from './sun.js';
+import { showWeekday, weekdayClass } from './weekday.js';
 
 const nameOf = ({ medicine, hidden }) => (hidden ? '약 (이름 숨김)' : medicine.name);
 
@@ -188,16 +189,21 @@ export function createDoseHistory({ load, actions }, isFromBoard) {
         'aria-label': `${formatDate(cell.date, today)} ${SLOT_LABEL[cell.slot]} ${text}`,
       });
     };
+    const dayName = (date) => {
+      const day = h('span', { class: 'weekday' });
+      showWeekday(day, date);
+      return day;
+    };
     content.replaceChildren(
       h('div', { class: 'panel' }, h('table', { class: 'dose-table' },
-        h('thead', {}, h('tr', {}, h('td', {}), dates.map((date) => h('th', { scope: 'col', class: date === today ? 'dose-today' : null },
+        h('thead', {}, h('tr', {}, h('td', {}), dates.map((date) => h('th', { scope: 'col', class: `weekday ${weekdayClass(date)}${date === today ? ' dose-today' : ''}`, 'aria-label': `${formatDate(date, today)}${weekdayClass(date) === 'is-holiday' ? ' 휴일' : ''}${date === today ? ' 오늘' : ''}` },
           h('span', {}, formatWeekday(date)), h('span', {}, String(Number(date.slice(8)))))))),
-        h('tbody', {}, rows.map((row) => h('tr', {}, h('th', { scope: 'row' }, icon(row.slot, `tone-${row.slot}`), h('span', {}, SLOT_LABEL[row.slot])),
+        h('tbody', {}, rows.map((row) => h('tr', {}, h('th', { scope: 'row' }, h('span', { class: `slot-tag tone-${row.slot}` }, icon(row.slot), SLOT_LABEL[row.slot])),
           row.cells.map((cell) => h('td', {}, cell.state === null ? null : cellButton(cell))))))),
       h('p', { class: 'hint dose-legend' }, Object.values(MARK).map(([mark, text]) => h('span', {}, `${mark || '빈칸'} ${text}`))),
       h('p', {}, `먹음 ${counts.taken} · 건너뜀 ${counts.skipped} · 기록 없음 ${counts.missing}`)),
       h('section', { class: 'panel dose-detail' },
-        h('h2', {}, `${formatDate(current.date, today)} ${SLOT_LABEL[current.slot]}`),
+        h('h2', {}, formatShortDate(current.date, today), ' ', dayName(current.date), ` ${SLOT_LABEL[current.slot]}`),
         doseRows(current.date, current.slot, current.entries, actions)));
   }
 

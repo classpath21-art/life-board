@@ -54,6 +54,11 @@ export default async function check(open) {
   await app.openAll();
   await button(/^복용 기록/).first().click();
   await app.look('2-history');
+  // 때의 이름표는 칸과 높이가 같고, 글자가 있는 칸과 빈칸이 나란하다. 요일의 색과 오늘의 바탕은 따로 알린다.
+  const rows = await page.locator('.dose-table tbody tr').evaluateAll((all) => all.map((row) => [...row.querySelectorAll('.slot-tag, .dose-cell')].map((item) => Math.round(item.getBoundingClientRect().top))));
+  for (const tops of rows) assert.ok(Math.max(...tops) - Math.min(...tops) <= 1, `줄이 어긋남 ${tops}`);
+  assert.equal(await page.locator('.dose-table thead .is-saturday').count(), 1);
+  assert.equal(await page.locator('.dose-table thead .dose-today').getAttribute('aria-label'), '12월 27일 (일) 오늘');
 
   // 약마다 고른 색으로 켜고, 이름을 숨긴 약의 색은 보여주지 않는다. 나중 약을 먼저 기록하면 그 약의 햇살만 켠다.
   const colors = ['white', 'yellow', 'orange', 'red', 'pink', 'green', 'blue', 'brown'];

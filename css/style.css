@@ -824,10 +824,14 @@ dialog .field textarea.short { min-height: 3rem; }
 .dose-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: 0.75rem; text-align: center; }
 .dose-table tr > :first-child { width: 4rem; text-align: left; }
 .dose-table th span { display: block; }
-.dose-table th .icon { color: var(--tone); }
-.dose-table thead th { font-weight: 500; }
-.dose-table .dose-today { color: var(--accent); font-weight: 700; }
-.dose-cell { width: 100%; padding: 0; border-color: var(--line); font-size: var(--size-large); }
+.dose-table thead th { padding-block: 0.125rem; font-weight: 500; }
+/* 오늘은 바탕으로 알린다. 글자색은 요일이 쓴다. */
+.dose-table .dose-today { border-radius: var(--round-small); background: var(--soft); font-weight: 700; }
+.dose-table tbody :is(th, td) { padding: 0.1875rem 0; }
+/* 먹는 때의 이름표. 현황판의 그림과 같은 색이고 칸과 높이가 같다. */
+.dose-table .slot-tag { display: grid; justify-items: center; align-content: center; min-height: 3rem; margin-right: 0.25rem; border-radius: var(--round-button); background: var(--tone-soft); color: var(--tone); font-size: var(--size-note); font-weight: 700; line-height: 1.25; white-space: nowrap; }
+.slot-tag .icon { width: 1.125rem; height: 1.125rem; }
+.dose-cell { width: 100%; padding: 0; vertical-align: top; border-color: var(--line); font-size: var(--size-large); }
 .dose-cell[aria-pressed="true"] { border: 3px solid var(--accent); }
 .dose-legend { display: flex; flex-wrap: wrap; gap: 0 1rem; margin-bottom: 0.25rem; }
 .slot-time { display: block; font-weight: 400; }
@@ -1160,7 +1164,8 @@ dialog.lock { width: 100%; max-width: none; height: 100dvh; max-height: none; ma
     .totals.single { grid-template-columns: 1fr; }
     .totals :is(.totals-title, .totals-label) { grid-column: 1 / -1; }
     .dose-table { margin-inline: -0.375rem; width: calc(100% + 0.75rem); }
-    .dose-table tr > :first-child { width: 3.25rem; }
+    .dose-table tr > :first-child { width: 3.375rem; }
+    .dose-table .slot-tag { margin-right: 0; }
     .dose-table thead th { font-size: var(--size-note); overflow-wrap: normal; }
     .dose-cell { min-width: 0; }
     /* 잠긴 화면은 숫자와 마지막 버튼까지 한 화면에 들어가게 한다. */
