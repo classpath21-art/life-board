@@ -2,7 +2,7 @@
 
 import { previousPayment } from '../rules/payments.js';
 import { barParts, paidExtremes, rankSpending, seriesOf } from '../rules/paystats.js';
-import { button, h, svg } from './dom.js';
+import { amounts, button, h, svg } from './dom.js';
 import { createFoldState, foldGroup, foldLine, foldText } from './fold.js';
 import { CATEGORY_LABEL, formatAmount, formatDate, formatMoney, formatMonth } from './format.js';
 import { icon } from './icon.js';
@@ -234,7 +234,7 @@ export function rankSection(folds, data, period, today, view, { onOpen, onFill, 
     }, { 'aria-pressed': String(view.by === by) });
 
     count.textContent = `${ranks.length}개`;
-    if (ranks.length > 0) line.textContent = `1위 ${partName(ranks[0])} ${rankAmount(ranks[0], all)}`;
+    if (ranks.length > 0) line.replaceChildren(...amounts(`1위 ${partName(ranks[0])} ${rankAmount(ranks[0], all)}`));
     element.replaceChildren(
       h('div', { class: 'choices rank-modes', role: 'group', 'aria-label': '묶는 방법' }, pick('kind', '종류별'), pick('category', '분류별')),
       // 숨긴 납부는 어느 분류인지 알리지 않으므로 열 곳이 없다.
@@ -281,7 +281,7 @@ export const withYear = (entries, year) => (entries.some((entry) => entry.year =
 export function yearSection(folds, tone, entries, year, view, rowOf) {
   const list = h('div');
   const at = entries.findIndex((entry) => entry.year === year);
-  const line = entries.slice(at, at + 2).flatMap((entry) => [h('span', { class: 'keep fold-year' }, `${Number(entry.year)}년 ${entry.paid > 0 ? formatMoney(entry.paid) : '기록 없음'}`), ' ']);
+  const line = entries.slice(at, at + 2).flatMap((entry) => [h('span', { class: 'keep fold-year' }, amounts(`${Number(entry.year)}년 ${entry.paid > 0 ? formatMoney(entry.paid) : '기록 없음'}`)), ' ']);
   const element = foldGroup(folds, 'years', { picture: 'calendar', tone, title: '해마다', count: `${entries.length}년`, line }, list);
   function draw() {
     const start = Math.max(0, Math.min(at, entries.length - YEARS_SHORT));

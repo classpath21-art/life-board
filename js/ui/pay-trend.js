@@ -4,7 +4,7 @@ import { findEntry } from '../rules/catalog.js';
 import { todayLocal } from '../rules/dates.js';
 import { meterUnit } from '../rules/meters.js';
 import { kindTrend } from '../rules/paystats.js';
-import { h } from './dom.js';
+import { amounts, h } from './dom.js';
 import { formatMoney, formatMonth } from './format.js';
 import { backTo, pageHead } from './heading.js';
 import { monthBelow } from './pay-compare.js';
@@ -48,7 +48,7 @@ export function createPayTrend({ load, actions }, { period, kindId, from }) {
       h('section', { class: 'sheet pay-year', 'aria-label': '12개월 합계' },
         h('p', {}, '12개월 합계'),
         h('p', { class: 'pay-total' }, formatMoney(total)),
-        left > 0 ? h('p', {}, `납부할 금액 ${formatMoney(left)} 포함`) : null,
+        left > 0 ? h('p', {}, amounts(`납부할 금액 ${formatMoney(left)} 포함`)) : null,
         missing > 0 ? h('p', {}, `금액을 적지 않은 납부 ${missing}건은 넣지 않았습니다.`) : null,
         yearChart(months, { below: monthBelow(split, today, compareView, { named: false, onFill: actions.payees }) }),
         h('p', { class: 'pay-legend' }, h('span', { class: 'key-paid' }, '지출 금액'), left > 0 ? h('span', { class: 'key-left' }, '납부할 금액') : null)),

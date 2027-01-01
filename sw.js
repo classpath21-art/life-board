@@ -99,6 +99,7 @@ const FILES = [
   './js/ui/alias-field.js',
   './js/ui/call.js',
   './js/ui/voice-field.js',
+  './js/ui/weekday.js',
   './js/ui/voice-fill.js',
   './js/voice/field.js',
   './js/voice/fill.js',

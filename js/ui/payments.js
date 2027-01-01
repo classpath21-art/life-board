@@ -9,7 +9,7 @@ import { isHidden, itemTitle } from '../rules/names.js';
 import { monthOf, monthPayments } from '../rules/payments.js';
 import { paidBySeries, seriesOf, yearCompare, yearPayments, yearSplit, yearTotals } from '../rules/paystats.js';
 import { statusTag } from './card.js';
-import { button, h } from './dom.js';
+import { amounts, button, h } from './dom.js';
 import { foldGroup } from './fold.js';
 import { METHOD_LABEL, formatAmount, formatDate, formatMoney, formatRelative, formatVisitCost } from './format.js';
 import { menuHead } from './heading.js';
@@ -114,7 +114,7 @@ export function createPayments({ load, foldMemory, actions }) {
         h('p', {}, '다음 달 납부 예정 금액'),
         h('p', { class: 'pay-total' }, count > 0 ? `약 ${formatMoney(total)}` : formatMoney(0)),
         h('p', {}, count > 0 ? `납부 ${count}건 · 병원비는 넣지 않음` : '다음 달에 낼 납부가 없습니다.'),
-        paid > 0 ? h('p', {}, `미리 낸 금액 ${formatMoney(paid)}`) : null,
+        paid > 0 ? h('p', {}, amounts(`미리 낸 금액 ${formatMoney(paid)}`)) : null,
         missingNote(missing))),
       kinds.length > 0 ? foldGroup(folds, 'next-kinds', { picture: 'list', tone: 'payment', title: '종류별 예정', count: `${kinds.length}개`, line: `약 ${formatMoney(total)}`, startsOpen: true },
         h('div', { class: 'fold-box' }, kinds.map(kindRow)),
@@ -139,11 +139,11 @@ export function createPayments({ load, foldMemory, actions }) {
         h('p', {}, leftTitle(month, current)),
         h('p', { class: 'pay-total' }, formatMoney(left)),
         paidBar,
-        h('p', {}, `지출 금액 ${formatMoney(paid)} · 합계 ${formatMoney(paid + left)}`),
+        h('p', {}, amounts(`지출 금액 ${formatMoney(paid)} · 합계 ${formatMoney(paid + left)}`)),
         missingNote(missing))),
       month === current && earlier.length > 0 ? h('section', { class: 'group' },
         h('h2', { class: 'section-title overdue' }, `앞선 달에 내지 않은 납부 ${earlier.length}건`),
-        h('p', { class: 'hint group-note' }, `모두 ${formatMoney(earlierTotal)}. 위의 합계에는 없고, 현황판의 확인할 일에 있습니다.`), rows(earlier)) : null,
+        h('p', { class: 'hint group-note' }, amounts(`모두 ${formatMoney(earlierTotal)}. 위의 합계에는 없고, 현황판의 확인할 일에 있습니다.`)), rows(earlier)) : null,
       // 기한이 지난 것은 놓치지 않게 접지 않는다.
       groups.check.length > 0 ? h('section', { class: 'group' },
         h('h2', { class: 'section-title overdue' }, `확인 필요 ${groups.check.length}건`), rows(groups.check)) : null,
@@ -243,8 +243,8 @@ export function createPayments({ load, foldMemory, actions }) {
       h('section', { class: 'sheet pay-year', 'aria-label': '합계' },
         h('p', {}, year === today.slice(0, 4) ? '올해 지출 금액' : '지출 금액'),
         h('p', { class: 'pay-total' }, formatMoney(paid)),
-        paidMonths > 1 ? h('p', {}, `월평균 지출 금액 ${formatMoney(average)} (지출한 ${paidMonths}개월 기준)`) : null,
-        left > 0 ? h('p', {}, `납부할 금액 ${formatMoney(left)}`) : null,
+        paidMonths > 1 ? h('p', {}, amounts(`월평균 지출 금액 ${formatMoney(average)} (지출한 ${paidMonths}개월 기준)`)) : null,
+        left > 0 ? h('p', {}, amounts(`납부할 금액 ${formatMoney(left)}`)) : null,
         missingNote(missing),
         hasAmount ? chart : null),
       years.element,

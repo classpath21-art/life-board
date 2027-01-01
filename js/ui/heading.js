@@ -4,6 +4,7 @@ import { todayLocal } from '../rules/dates.js';
 import { button, h, svg } from './dom.js';
 import { formatFullDate } from './format.js';
 import { icon, iconBadge } from './icon.js';
+import { showWeekday } from './weekday.js';
 
 /** 앱 아이콘. 옆에 항상 앱 이름이 있다. */
 export const appIcon = () => h('img', { class: 'app-icon', src: './icons/icon.svg', alt: '', width: 24, height: 24 });
@@ -46,7 +47,13 @@ export function backTo(place, onclick) {
   return button([icon('next', 'back'), h('span', {}, place)], onclick, { class: 'back-to', 'aria-label': `${place} 화면으로 돌아가기` });
 }
 
-const todayText = () => formatFullDate(todayLocal());
+// "2027년 1월 1일 (금)"에서 요일만 색을 달리한다.
+function todayText() {
+  const today = todayLocal();
+  const day = h('span', { class: 'weekday' });
+  showWeekday(day, today);
+  return [formatFullDate(today).replace(/\(.*$/, ''), day];
+}
 
 /** 아래 메뉴로 여는 다섯 화면의 제목. 오른쪽에 오늘 날짜가 있다. */
 export function menuHead(picture, title) {
@@ -58,5 +65,5 @@ export function menuHead(picture, title) {
 
 /** 제목을 다시 만들지 않는 화면에서 날짜만 오늘로 바꾼다. */
 export function refreshToday(screen) {
-  screen.querySelector('.today-date').textContent = todayText();
+  screen.querySelector('.today-date').replaceChildren(...todayText());
 }
