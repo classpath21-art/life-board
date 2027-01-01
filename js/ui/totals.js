@@ -34,7 +34,7 @@ export function totalsFold(createFold, data, today, actions) {
 
   const { check } = payments.groups;
   const lateDeposits = deposits.entries.filter(({ state }) => state === 'check').length;
-  const line = (name, amount) => h('span', { class: 'fold-line' }, `이번 달 ${name} `, h('span', { class: 'keep' }, formatMoney(amount)));
+  const line = (name, amount) => h('span', { class: 'fold-line' }, `이번 달 ${name} `, h('strong', { class: 'amount' }, formatMoney(amount)));
   return createFold('totals', [iconBadge('wallet', 'payment'), foldText(hasPension ? '지출과 연금 현황' : '지출 현황',
     [line('지출', payments.paid), hasPension ? line('받은 연금', deposits.paid) : null])], [
     box('이번 달', {}, [

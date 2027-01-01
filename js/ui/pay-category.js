@@ -3,7 +3,7 @@
 import { unclaimedVisits } from '../rules/claims.js';
 import { todayLocal } from '../rules/dates.js';
 import { categoryTrend } from '../rules/paystats.js';
-import { h } from './dom.js';
+import { amounts, h } from './dom.js';
 import { formatMoney } from './format.js';
 import { backTo, pageHead } from './heading.js';
 import { monthBelow } from './pay-compare.js';
@@ -58,7 +58,7 @@ export function createPayCategory({ load, actions }, { period, category }) {
       h('section', { class: 'sheet pay-year', 'aria-label': '12개월 합계' },
         h('p', {}, '12개월 합계'),
         h('p', { class: 'pay-total' }, formatMoney(total)),
-        left > 0 ? h('p', {}, `납부할 금액 ${formatMoney(left)} 포함`) : null,
+        left > 0 ? h('p', {}, amounts(`납부할 금액 ${formatMoney(left)} 포함`)) : null,
         missing > 0 ? h('p', {}, `금액을 적지 않은 납부 ${missing}건은 넣지 않았습니다.`) : null,
         yearChart(months, { split: { parts, months }, below: monthBelow(trend, today, compareView, { onFill: category === 'medical' ? null : actions.payees }) })),
       ...(medical ? medicalContent(medical, months.at(-1).month.slice(0, 4), data, today) : paymentContent(trend, data, today)),

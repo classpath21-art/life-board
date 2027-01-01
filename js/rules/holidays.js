@@ -51,6 +51,16 @@ export function isBankHoliday(date) {
   return years.get(year).has(date);
 }
 
+/** 달력에서 색을 달리할 날: 'holiday' 공휴일, 'sunday', 'saturday', 아무것도 아니면 null. 일요일과 겹친 공휴일은 일요일이다. */
+export function restDay(date) {
+  const day = weekday(date);
+  if (day === 0) return 'sunday';
+  const year = date.slice(0, 4);
+  if (!years.has(year)) years.set(year, build(year));
+  if (years.get(year).has(date)) return 'holiday';
+  return day === 6 ? 'saturday' : null;
+}
+
 /** 은행이 쉬는 날이면 step(-1은 앞, 1은 뒤)쪽의 가장 가까운 여는 날. 표현할 수 없으면 받은 날짜 그대로. */
 export function toBankDay(date, step) {
   let day = date;

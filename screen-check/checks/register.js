@@ -33,6 +33,13 @@ export default async function check(open) {
   await page.locator('#dueDate').fill('2027-01-03');
   assert.equal(await day.innerText(), '(일)');
   await app.look('3-weekday');
+  const color = () => day.evaluate((element) => getComputedStyle(element).color);
+  const sunday = await color();
+  await page.locator('#dueDate').fill('2027-01-01');
+  assert.deepEqual([await day.innerText(), await color()], ['(금·휴일)', sunday]);
+  await page.locator('#dueDate').fill('2027-01-02');
+  assert.equal(await day.innerText(), '(토)');
+  assert.notEqual(await color(), sunday);
   await page.locator('#dueDate').fill('');
   assert.equal(await day.innerText(), '');
   await page.locator('#dueDate').fill('2027-01-05');

@@ -21,6 +21,9 @@
   --track: light-dark(#dfe5e1, #2b3530);
   --picked: light-dark(#ffffff, #42514a);
   --danger: light-dark(#a4261d, #ff9d92);
+  /* 달력의 요일 색. 지난 것의 빨강, 병원의 파랑과 뜻이 달라 이름을 따로 둔다. */
+  --sunday: light-dark(#a4261d, #ff9d92);
+  --saturday: light-dark(#1f5987, #93c6f0);
   --change-more: light-dark(#a4261d, #ff9d92);
   --change-less: light-dark(#1f5987, #93c6f0);
   /* 약을 지나온 만큼과 남은 만큼. 오늘 복용의 원과 흐름의 막대. */
@@ -424,6 +427,9 @@ body:has(> .add:not([hidden])) .toast { bottom: calc(var(--nav-height) + 5rem + 
 .field label > .icon, legend > .icon, .group-label > .icon { width: 1.25rem; height: 1.25rem; color: var(--accent); }
 .field-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .field-weekday { flex: none; margin-right: 0.75rem; color: var(--muted); font-weight: 600; }
+.weekday:is(.is-sunday, .is-holiday) { color: var(--sunday); font-weight: 700; }
+.weekday.is-saturday { color: var(--saturday); font-weight: 700; }
+.amount { color: var(--text); font-weight: 700; white-space: nowrap; }
 .field input, .field select, .field textarea {
   width: 100%;
   min-width: 0;

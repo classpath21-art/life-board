@@ -5,7 +5,7 @@ import { guaranteePeriod, monthDeposits, nextPendingMonth, payDate, remainingCou
 import { createCatalogList } from './catalog.js';
 import { changeMark, changeText, depositAmount, depositTag, movedText, pensionTitle, portion } from './deposit.js';
 import { callLink } from './call.js';
-import { button, h, labeled } from './dom.js';
+import { amounts, button, h, labeled } from './dom.js';
 import { foldGroup } from './fold.js';
 import { HOLIDAY_RULE_LABEL, PENSION_KIND_LABEL, formatDate, formatFullDate, formatGuarantee, formatMoney, formatMonth, formatPensionCycle, formatShortDate } from './format.js';
 import { menuHead } from './heading.js';
@@ -92,7 +92,7 @@ export function createPensions({ load, foldMemory, actions }) {
         h('p', {}, month === monthOf(today) ? '이번 달 받은 연금' : '받은 연금'),
         h('p', { class: 'pay-total' }, formatMoney(paid)),
         stackBar(byPension, paid + left),
-        left > 0 ? h('p', {}, `입금 예정 ${formatMoney(left)} · 합계 ${formatMoney(paid + left)}`) : null,
+        left > 0 ? h('p', {}, amounts(`입금 예정 ${formatMoney(left)} · 합계 ${formatMoney(paid + left)}`)) : null,
         count > 0 ? changeLine(change, formatMonth(before), '아직 다 들어오지 않아 지난달과 비교하지 않음') : null,
         missingNote(missing))),
       earlier.length > 0 ? h('section', { class: 'group' },
@@ -127,7 +127,7 @@ export function createPensions({ load, foldMemory, actions }) {
       count === 0 ? h('p', { class: 'none' }, year <= today.slice(0, 4) ? '이 해의 입금 기록이 없습니다. 받은 것이 있으면 연금 관리의 지난 입금 넣기로 넣으세요.' : '이 해에 받는 연금이 없습니다.') : h('section', { class: 'sheet pay-year', 'aria-label': '합계' },
         h('p', {}, year === today.slice(0, 4) ? '올해 받은 연금' : '받은 연금'),
         h('p', { class: 'pay-total' }, formatMoney(paid)),
-        left > 0 ? h('p', {}, `입금 예정 ${formatMoney(left)}`) : null,
+        left > 0 ? h('p', {}, amounts(`입금 예정 ${formatMoney(left)}`)) : null,
         missingNote(missing),
         paid + left > 0 ? h('div', {}, yearChart(months, {
           split: { months, parts: parts.map((part) => ({ ...part, name: pensionTitle(part) })) }, words: { name: '연금', paid: '받은 금액', left: '입금 예정' },

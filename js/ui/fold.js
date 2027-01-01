@@ -1,14 +1,15 @@
 // 누르면 펼치고 접는 묶음. 현황판, 일정 목록, 지출과 관리 화면이 함께 쓴다.
 
 import { rememberedFold, withFold } from '../rules/folds.js';
-import { button, h } from './dom.js';
+import { amounts, button, h } from './dom.js';
 import { icon, iconBadge } from './icon.js';
 
 /** 묶음의 제목과 그 아래의 짧은 설명. count는 제목 옆에 흐리게 쓰는 안에 든 개수(예: 3건)이다. */
 export const foldText = (title, lines = null, count = null) => h('span', { class: 'fold-text' },
   h('span', { class: 'fold-title' }, title, count ? [' ', h('span', { class: 'fold-count' }, count)] : null), lines);
 
-export const foldLine = (...text) => h('span', { class: 'fold-line' }, text);
+/** 접혀 있어도 보이는 요약. 금액은 굵게 쓴다. */
+export const foldLine = (...text) => h('span', { class: 'fold-line' }, text.flatMap((part) => (typeof part === 'string' ? amounts(part) : [part])));
 
 const FEWEST = 3; // 묶음이 이보다 적으면 하나씩 누르는 것과 다르지 않다.
 

@@ -103,7 +103,7 @@ export function createBoard({ load, loadLastBackup, loadBackupCycle, loadSunStyl
       if (shown.length > 0) summary = h('span', { class: `fold-line${isSoon ? ' soon' : ''}` }, `${isMedicine ? '소진 ' : ''}${dayText(next)}`);
       else if (showAll || isMedicine) summary = line(next ? `다음 ${formatShortDate(next, today)}` : '없음');
       else summary = line(none, next ? [' · ', h('span', { class: 'keep' }, `다음 ${formatShortDate(next, today)}`)] : null);
-      const lines = [summary, left > 0 ? line('이번 달 ', h('span', { class: 'keep' }, formatMoney(left))) : null];
+      const lines = [summary, left > 0 ? line('이번 달 ', h('strong', { class: 'amount' }, formatMoney(left))) : null];
       // 건수가 0이면 제목에 쓰지 않는다.
       return createFold(fold.group, [kindBadge(fold.type), foldText(fold.title, lines, shown.length > 0 ? `${shown.length}건` : null)], [
         link,
