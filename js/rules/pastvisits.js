@@ -2,7 +2,7 @@
 // 병원에 낸 돈은 진료비로, 약국에 낸 돈은 같은 날 방문의 약값으로 넣는다. 짝을 정하지 못하면 짐작하지 않고 금액을 비워 둔다.
 
 import { visitDate } from './clinics.js';
-import { isValidDate } from './dates.js';
+import { daysBetween, isValidDate } from './dates.js';
 import { parseAmount } from './form.js';
 import { createItem } from './items.js';
 import { removeUnchanged } from './pastpayments.js';
@@ -33,33 +33,88 @@ function findDates(text, today) {
   return dates.filter(({ date }) => isValidDate(date));
 }
 
+// 글에 적힌 조회 기간. 없거나 날짜가 아니면 null.
+function findPeriod(raw) {
+  const match = [...raw.matchAll(PERIOD)][0];
+  const [from, to] = match ? [toDate(match[1], match[2], match[3]), match[4] ? toDate(match[4], match[5], match[6]) : ''] : [];
+  return match && isValidDate(from) && isValidDate(to) && from <= to ? { from, to } : null;
+}
+
+// 카드 내역은 날짜의 차례로 놓인다. 차례를 지키는 가장 긴 줄기의 자리를 돌려준다. 길이가 같으면 가까이 모인 쪽이다.
+function inOrder(dates, follows) {
+  const best = [];
+  dates.forEach((date, index) => {
+    let own = { length: 1, span: 0, path: [index] };
+    for (let before = 0; before < index; before += 1) {
+      if (best[before] === null || date === null || !follows(dates[before], date)) continue;
+      const length = best[before].length + 1;
+      const span = best[before].span + Math.abs(daysBetween(dates[before], date));
+      if (length > own.length || (length === own.length && span < own.span)) own = { length, span, path: [...best[before].path, index] };
+    }
+    best.push(date === null ? null : own);
+  });
+  return best.filter(Boolean).reduce((a, b) => (b.length > a.length || (b.length === a.length && b.span < a.span) ? b : a), { length: 0, span: 0, path: [] }).path;
+}
+
+const FAR_DAYS = 730;
+
 /**
- * 글에서 [{ date, amount, isCancelled, count }]를 날짜가 늦은 것부터 찾는다. 같은 날의 금액은 더하고 count에 건수를 둔다.
+ * 사진의 글자를 읽으면서 연도가 틀린 날짜를 찾는다(2026을 2020으로 읽는 것처럼). 조회 기간을 벗어나거나 앞뒤의 차례에 맞지 않는 날짜다.
+ * 연도만 바꿔 기간과 차례에 모두 맞는 날이 하나뿐이면 그날을 suggested로 추천한다. 날짜는 바꾸지 않는다. 추천할 수 없으면 isDoubtful로 알린다.
+ */
+function settleYears(dates, period, today) {
+  const isInside = (date) => date <= today && (!period || (date >= period.from && date <= period.to));
+  const known = dates.map(({ date }) => (isInside(date) ? date : null));
+  const [down, up] = [inOrder(known, (a, b) => a >= b), inOrder(known, (a, b) => a <= b)];
+  const isDown = down.length >= up.length;
+  const path = isDown ? down : up;
+  // 차례로 놓이지 않은 글이면 차례로 판단하지 않는다.
+  const isSorted = path.length >= 2 && dates.length - path.length <= Math.max(1, dates.length / 4);
+  return dates.map((entry, index) => {
+    // 맨 앞과 맨 끝은 한쪽에만 이웃이 있어, 차례가 맞는 가장 가까운 날과의 거리로 본다.
+    const beside = index === path[0] ? path[1] : index === path.at(-1) ? path.at(-2) : undefined;
+    const isFar = !period && isSorted && path.length > 2 && beside !== undefined && Math.abs(daysBetween(entry.date, known[beside])) > FAR_DAYS;
+    if (known[index] !== null && (!isSorted || path.includes(index))) return isFar ? { ...entry, isDoubtful: true } : entry;
+    const before = isSorted ? known[path.findLast((place) => place < index)] : undefined;
+    const after = isSorted ? known[path.find((place) => place > index)] : undefined;
+    const [late, early] = isDown ? [before, after] : [after, before];
+    const years = new Set([late, early, period?.from, period?.to].filter(Boolean).map((date) => date.slice(0, 4)));
+    const choices = [...years].map((year) => `${year}${entry.date.slice(4)}`)
+      .filter((date) => isValidDate(date) && isInside(date) && (!late || date <= late) && (!early || date >= early));
+    return choices.length === 1 && choices[0] !== entry.date ? { ...entry, suggested: choices[0] } : { ...entry, isDoubtful: true };
+  });
+}
+
+/**
+ * 글에서 [{ date, amount, isCancelled, count, suggested?, isDoubtful? }]를 날짜가 늦은 것부터 찾는다. 같은 날의 금액은 더하고 count에 건수를 둔다.
  * 날짜와 금액의 짝을 정하지 못하면 amount가 모두 null이다. 취소가 섞인 날은 isCancelled이고 사용자가 고르게 한다.
+ * suggested는 연도를 잘못 읽은 것으로 보일 때 추천하는 날이고, isDoubtful은 추천할 날이 없지만 믿기 어려운 줄이다. 둘 다 사용자가 정한다.
  * expected는 글에 "총 11건"처럼 적힌 건수(없으면 null), found는 찾은 결제의 수다. 둘이 다르면 빠진 것이 있을 수 있다.
  */
 export function readCardText(raw, today) {
   const text = raw.replace(PERIOD, ' ').replace(TOTAL, ' ');
   const expected = Number(raw.match(/총\s*(\d{1,3})\s*건/)?.[1] ?? NaN);
-  const dates = findDates(text, today);
+  const dates = settleYears(findDates(text, today), findPeriod(raw), today);
   const amounts = [...text.matchAll(MONEY)].map((match) => ({ index: match.index, amount: Number(match[2].replace(/\D/g, '')), isMinus: Boolean(match[1]) }));
   // 날짜마다 그 아래에 금액이 하나 이상 있으면 그대로 짝짓는다. 첫 날짜보다 앞에 금액이 있으면 날짜가 금액 뒤에 오는 글이다.
   const under = dates.map(({ index }, order) => amounts.filter((entry) => entry.index > index && entry.index < (dates[order + 1]?.index ?? Infinity)));
   const isUnder = dates.length > 0 && under.every((own) => own.length > 0) && !(amounts[0]?.index < dates[0].index);
   const isPaired = !isUnder && dates.length > 0 && dates.length === amounts.length;
   const pairs = dates.flatMap((entry, order) => {
-    if (isUnder) return under[order].map((own) => ({ ...own, date: entry.date, isCancelled: own.isMinus || CANCEL.test(text.slice(entry.index, dates[order + 1]?.index)) }));
-    if (isPaired) return [{ ...amounts[order], date: entry.date, isCancelled: amounts[order].isMinus || CANCEL.test(text) }];
-    return [{ date: entry.date, amount: null, isCancelled: CANCEL.test(text) }];
+    const doubt = { ...(entry.suggested && { suggested: entry.suggested }), ...(entry.isDoubtful && { isDoubtful: true }) };
+    if (isUnder) return under[order].map((own) => ({ ...own, ...doubt, date: entry.date, isCancelled: own.isMinus || CANCEL.test(text.slice(entry.index, dates[order + 1]?.index)) }));
+    if (isPaired) return [{ ...amounts[order], ...doubt, date: entry.date, isCancelled: amounts[order].isMinus || CANCEL.test(text) }];
+    return [{ ...doubt, date: entry.date, amount: null, isCancelled: CANCEL.test(text) }];
   });
   const rows = new Map();
-  for (const { date, amount, isCancelled } of pairs) {
+  for (const { date, amount, isCancelled, suggested, isDoubtful } of pairs) {
+    const doubt = { ...(suggested && { suggested }), ...(isDoubtful && { isDoubtful }) };
     const row = rows.get(date);
-    if (!row) rows.set(date, { date, amount, isCancelled, count: 1 });
-    else rows.set(date, { date, amount: row.amount === null ? null : row.amount + amount, isCancelled: row.isCancelled || isCancelled, count: row.count + 1 });
+    if (!row) rows.set(date, { date, amount, isCancelled, count: 1, ...doubt });
+    else rows.set(date, { ...row, ...doubt, amount: row.amount === null ? null : row.amount + amount, isCancelled: row.isCancelled || isCancelled, count: row.count + 1 });
   }
   return {
-    rows: [...rows.values()].sort((a, b) => (a.date < b.date ? 1 : -1)),
+    rows: [...rows.values()].sort((a, b) => ((a.suggested ?? a.date) < (b.suggested ?? b.date) ? 1 : -1)),
     expected: Number.isNaN(expected) ? null : expected, found: pairs.length,
   };
 }
