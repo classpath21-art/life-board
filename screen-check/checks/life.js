@@ -126,4 +126,12 @@ export default async function check(open) {
   await app.look('10-largest-kinds');
   await button('모임·약속').click();
   await app.look('11-largest-form');
+
+  // 생활 일정이 있을 때 앱을 새로 열어도 제목이 가려지지 않고 맨 위에서 시작한다.
+  const fresh = await open({ data: sampleData((data) => {
+    data.items.push({ id: 'life-soon', type: 'life', lifeKindId: 'birthday', title: '예시 가족', dueDate: '2027-01-09', time: null, repeat: { kind: 'yearly', anchorDate: '2027-01-09' }, memo: '', sensitive: false, completedAt: null, nextId: null });
+  }) });
+  await fresh.page.locator('.scope').waitFor();
+  await fresh.page.waitForTimeout(200);
+  assert.equal(await fresh.page.evaluate(() => window.scrollY), 0);
 }
