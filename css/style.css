@@ -42,7 +42,7 @@
   --nav-picked: light-dark(#c9dfd4, #35503f);
   --bar-shadow: light-dark(rgb(20 50 40 / 0.18), rgb(0 0 0 / 0.5));
   /* 떠 있는 버튼과 알림의 그림자. 가까운 그림자와 멀리 번지는 그림자를 겹쳐 부드럽게 띄운다. */
-  --float-shadow: 0 2px 6px rgb(0 0 0 / 0.18), 0 8px 22px light-dark(rgb(20 60 45 / 0.34), rgb(0 0 0 / 0.75));
+  --float-shadow: 0 2px 6px rgb(0 0 0 / 0.12), 0 6px 20px light-dark(rgb(20 60 45 / 0.22), rgb(0 0 0 / 0.6));
   /* 글자 크기와 모서리는 여기에 적은 것만 쓴다(test/style.test.js). 뜻은 docs/DESIGN.md의 8절에 있다. */
   --size-small: 0.875rem;
   --size-note: 1rem;
