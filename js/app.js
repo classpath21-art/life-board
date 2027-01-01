@@ -91,6 +91,7 @@ import { createFoldMemory } from './ui/fold.js';
 import { createFoldsPage } from './ui/fold-setting.js';
 import { createSunPage } from './ui/sun-setting.js';
 import { applyLetters } from './ui/letters.js';
+import { createTopBar } from './ui/top-bar.js';
 import { applyTheme, tintBar } from './ui/theme.js';
 import { stopSpeaking } from './ui/speak.js';
 import { showToast } from './ui/toast.js';
@@ -107,6 +108,7 @@ const folderStore = createFolderStore();
 const keeper = createKeeper();
 const container = document.getElementById('view');
 const addButton = document.getElementById('add');
+const topBar = createTopBar(container);
 const navButtons = [...document.querySelectorAll('.nav button')];
 
 let current = null;
@@ -147,6 +149,7 @@ function refresh() {
   applyLetters(store.loadLetters());
   current?.refresh?.();
   tintBar(container);
+  topBar.update();
 }
 
 function focusHeading() {
@@ -1330,6 +1333,7 @@ function show(name, id) {
   if (add) addButton.replaceChildren(icon('add'), add[0]);
   shownName = name;
   window.scrollTo(0, 0);
+  topBar.update();
   focusHeading();
   askToKeep();
 }

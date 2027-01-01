@@ -60,6 +60,28 @@ export default async function check(open) {
     assert.equal(await app.title(), '전체');
   }
 
+  // 안쪽 화면을 밀면 나가는 버튼과 이름이 따라오고, 올라가면 사라진다. 메뉴의 화면에는 없다.
+  const bar = page.locator('.top-bar');
+  await app.openAll();
+  await page.evaluate(() => scrollTo(0, 600));
+  await page.waitForTimeout(100);
+  assert.equal(await bar.isVisible(), false);
+  await button(/^생활 종류 관리/).click();
+  assert.equal(await bar.isVisible(), false);
+  const headColor = await page.locator('.scene').evaluate((top) => getComputedStyle(top).backgroundColor);
+  await page.evaluate(() => scrollTo(0, 600));
+  await bar.waitFor();
+  assert.equal(await app.text(bar), '전체 생활 종류 관리');
+  assert.equal(await bar.evaluate((top) => getComputedStyle(top).backgroundColor), headColor);
+  assert.ok((await bar.boundingBox()).height <= 53);
+  await app.look('2-top-bar');
+  await page.evaluate(() => scrollTo(0, 0));
+  await bar.waitFor({ state: 'hidden' });
+  await page.evaluate(() => scrollTo(0, 600));
+  await bar.getByRole('button', { name: '전체 화면으로 돌아가기' }).click();
+  assert.equal(await app.title(), '전체');
+  assert.equal(await bar.isVisible(), false);
+
   // 하루챙김 이야기는 줄과 제목 앞에 앱 아이콘을 쓴다.
   const story = button(/^하루챙김 이야기/);
   assert.match(await story.locator('img').getAttribute('src'), /icon\.svg$/);
