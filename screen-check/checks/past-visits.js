@@ -44,13 +44,20 @@ export default async function check(open) {
   await app.has('새로 찾은 날이 없습니다');
   await app.look('3-found');
 
-  // 사진의 글자를 잘못 읽은 연도는 고쳐서 알리고, 고칠 수 없는 날짜는 빼 두고 그 자리에서 고치게 한다.
+  // 사진의 글자를 잘못 읽은 연도는 추천만 하고, 추천할 수 없는 날짜는 그 자리에서 고치게 한다.
   await copy('2026.06.20\n예시의원 7,000원\n2020.05.16\n예시의원 7,000원\n2026.11.11\n예시의원 7,000원\n2026.03.07\n예시의원 7,000원\n2026.02.07\n예시의원 7,000원\n2026.01.03\n예시의원 7,000원\n2025.12.20\n예시의원 7,000원\n2025.11.15\n예시의원 7,000원');
   await button('복사한 글자 붙여넣기').click();
-  await app.has('연도를 잘못 읽은 1일을 고쳤습니다. 맞는지 보세요. 날짜를 확인할 것이 1일 있습니다');
-  await app.has('2020년으로 읽혀 2026년으로 고쳤습니다');
-  await app.has('9건 넣기 · 68,000원');
+  await app.has('잘못 읽은 것 같은 날짜가 2일 있습니다');
+  await app.has('2020년 5월 16일 (토)로 읽혔습니다. 다른 날짜를 보면 2026년 5월 16일 (토) 같습니다');
+  await app.has('8건 넣기 · 61,000원');
   await app.look('3-mended');
+  // 정하지 않으면 넣지 않는다. 고르면 그때 고친다.
+  await app.submit();
+  await app.has('잘못 읽은 것 같은 날짜를 먼저 정해 주세요');
+  assert.deepEqual(await visits(), before);
+  await button('2026년으로 고치기').click();
+  await app.has('2020년으로 읽힌 것을 고쳤습니다');
+  await app.has('9건 넣기 · 68,000원');
   await main.getByLabel('다녀온 날').fill('2026-04-11');
   await app.has('10건 넣기 · 75,000원');
   await app.menu('현황판');

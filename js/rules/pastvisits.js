@@ -60,7 +60,7 @@ const FAR_DAYS = 730;
 
 /**
  * 사진의 글자를 읽으면서 연도가 틀린 날짜를 찾는다(2026을 2020으로 읽는 것처럼). 조회 기간을 벗어나거나 앞뒤의 차례에 맞지 않는 날짜다.
- * 연도만 바꿔 기간과 차례에 모두 맞는 날이 하나뿐이면 고치고 읽은 날을 readDate에 남긴다. 아니면 isDoubtful로 알린다.
+ * 연도만 바꿔 기간과 차례에 모두 맞는 날이 하나뿐이면 그날을 suggested로 추천한다. 날짜는 바꾸지 않는다. 추천할 수 없으면 isDoubtful로 알린다.
  */
 function settleYears(dates, period, today) {
   const isInside = (date) => date <= today && (!period || (date >= period.from && date <= period.to));
@@ -81,14 +81,14 @@ function settleYears(dates, period, today) {
     const years = new Set([late, early, period?.from, period?.to].filter(Boolean).map((date) => date.slice(0, 4)));
     const choices = [...years].map((year) => `${year}${entry.date.slice(4)}`)
       .filter((date) => isValidDate(date) && isInside(date) && (!late || date <= late) && (!early || date >= early));
-    return choices.length === 1 && choices[0] !== entry.date ? { ...entry, date: choices[0], readDate: entry.date } : { ...entry, isDoubtful: true };
+    return choices.length === 1 && choices[0] !== entry.date ? { ...entry, suggested: choices[0] } : { ...entry, isDoubtful: true };
   });
 }
 
 /**
- * 글에서 [{ date, amount, isCancelled, count, readDate?, isDoubtful? }]를 날짜가 늦은 것부터 찾는다. 같은 날의 금액은 더하고 count에 건수를 둔다.
+ * 글에서 [{ date, amount, isCancelled, count, suggested?, isDoubtful? }]를 날짜가 늦은 것부터 찾는다. 같은 날의 금액은 더하고 count에 건수를 둔다.
  * 날짜와 금액의 짝을 정하지 못하면 amount가 모두 null이다. 취소가 섞인 날은 isCancelled이고 사용자가 고르게 한다.
- * readDate는 연도를 고쳤을 때 글에 적혀 있던 날이고, isDoubtful은 날짜를 믿기 어려워 사용자가 봐야 하는 줄이다.
+ * suggested는 연도를 잘못 읽은 것으로 보일 때 추천하는 날이고, isDoubtful은 추천할 날이 없지만 믿기 어려운 줄이다. 둘 다 사용자가 정한다.
  * expected는 글에 "총 11건"처럼 적힌 건수(없으면 null), found는 찾은 결제의 수다. 둘이 다르면 빠진 것이 있을 수 있다.
  */
 export function readCardText(raw, today) {
@@ -101,20 +101,20 @@ export function readCardText(raw, today) {
   const isUnder = dates.length > 0 && under.every((own) => own.length > 0) && !(amounts[0]?.index < dates[0].index);
   const isPaired = !isUnder && dates.length > 0 && dates.length === amounts.length;
   const pairs = dates.flatMap((entry, order) => {
-    const doubt = { ...(entry.readDate && { readDate: entry.readDate }), ...(entry.isDoubtful && { isDoubtful: true }) };
+    const doubt = { ...(entry.suggested && { suggested: entry.suggested }), ...(entry.isDoubtful && { isDoubtful: true }) };
     if (isUnder) return under[order].map((own) => ({ ...own, ...doubt, date: entry.date, isCancelled: own.isMinus || CANCEL.test(text.slice(entry.index, dates[order + 1]?.index)) }));
     if (isPaired) return [{ ...amounts[order], ...doubt, date: entry.date, isCancelled: amounts[order].isMinus || CANCEL.test(text) }];
     return [{ ...doubt, date: entry.date, amount: null, isCancelled: CANCEL.test(text) }];
   });
   const rows = new Map();
-  for (const { date, amount, isCancelled, readDate, isDoubtful } of pairs) {
-    const doubt = { ...(readDate && { readDate }), ...(isDoubtful && { isDoubtful }) };
+  for (const { date, amount, isCancelled, suggested, isDoubtful } of pairs) {
+    const doubt = { ...(suggested && { suggested }), ...(isDoubtful && { isDoubtful }) };
     const row = rows.get(date);
     if (!row) rows.set(date, { date, amount, isCancelled, count: 1, ...doubt });
     else rows.set(date, { ...row, ...doubt, amount: row.amount === null ? null : row.amount + amount, isCancelled: row.isCancelled || isCancelled, count: row.count + 1 });
   }
   return {
-    rows: [...rows.values()].sort((a, b) => (a.date < b.date ? 1 : -1)),
+    rows: [...rows.values()].sort((a, b) => ((a.suggested ?? a.date) < (b.suggested ?? b.date) ? 1 : -1)),
     expected: Number.isNaN(expected) ? null : expected, found: pairs.length,
   };
 }
