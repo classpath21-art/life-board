@@ -27,6 +27,9 @@ export function createMedicalYear({ load, actions }, { year: start, from = null 
   /** 이름, 다녀온 횟수, 합계와 그 아래의 진료비와 약값. */
   const costRow = (name, entry) => h('div', { class: 'entry-box' }, h('span', { class: 'row-text' },
     line([name, ' ', h('span', { class: 'fold-count' }, `${entry.visits.length}번`)], formatMoney(entry.total)), costs(entry) ? note(costs(entry)) : null));
+  // 병원을 누르면 그 병원에 이 해에 다녀온 내역을 연다. 이름을 숨긴 것은 여러 병원일 수 있어 열지 않는다.
+  const clinicRow = (entry) => (entry.clinic ? h('button', { type: 'button', class: 'row', onclick: () => actions.visitLog(entry.clinic.id, year) },
+    h('span', { class: 'row-text' }, line([entry.clinic.name, ' ', rowAction(`${entry.visits.length}번`)], formatMoney(entry.total)), costs(entry) ? note(costs(entry)) : null)) : costRow(HIDDEN, entry));
   const rows = (...content) => h('div', { class: 'fold-box' }, ...content);
 
   function yearSteps(today) {
@@ -53,7 +56,7 @@ export function createMedicalYear({ load, actions }, { year: start, from = null 
         h('p', {}, '낸 의료비'), h('p', { class: 'pay-total' }, formatMoney(total)), fact('진료비', treatment), fact('약값', medicine),
         received === null ? null : fact('이 해에 받은 보험금', received)),
       clinics.length > 0 ? foldGroup(folds, 'clinics', { picture: 'hospital', tone: 'visit', title: '병원별', count: `${clinics.length}곳`, line: '많이 낸 순서', startsOpen: true },
-        rows(clinics.map((entry) => costRow(entry.clinic?.name ?? HIDDEN, entry)))) : h('p', { class: 'none' }, '이 해에 적은 병원비가 없습니다.'),
+        rows(clinics.map(clinicRow))) : h('p', { class: 'none' }, '이 해에 적은 병원비가 없습니다.'),
       months.length > 0 ? foldGroup(folds, 'months', { picture: 'calendar', tone: 'visit', title: '달마다', count: `${months.length}개월`, line: '병원비를 낸 달' },
         rows(months.map((entry) => costRow(`${Number(entry.month.slice(5))}월`, entry)))) : null,
       methods.length > 0 ? foldGroup(folds, 'methods', { picture: 'card', tone: 'visit', title: '낸 방법별', count: `${methods.filter(({ method }) => method).length}가지`, line: '카드, 현금, 계좌이체' },

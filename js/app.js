@@ -78,6 +78,7 @@ import { useVoiceFill } from './ui/voice-fill.js';
 import { canHash } from './ui/secret.js';
 import { askNote, createNotesPage } from './ui/notes.js';
 import { createQuestionsPage } from './ui/questions.js';
+import { createVisitLog } from './ui/visit-log.js';
 import { createSettings } from './ui/settings.js';
 import { createStoryPage } from './ui/story.js';
 import { createAboutPage, createBackupPage, createReadPage, createThemePage, createLettersPage, createVoicePage } from './ui/settings-pages.js';
@@ -561,7 +562,7 @@ const actions = {
   doseTimes: () => navigate('doseTimes'),
   undoComplete: cancelCompletion,
   edit(id) {
-    editFrom = shownName === 'medicalYear' ? shownName : ['flow', 'payments'].find((name) => current === views[name]) ?? 'list';
+    editFrom = ['medicalYear', 'visitLog'].includes(shownName) ? shownName : ['flow', 'payments'].find((name) => current === views[name]) ?? 'list';
     navigate('edit', id);
   },
   // 목록과 흐름은 같은 메뉴라 뒤로 가기에 쌓지 않는다.
@@ -729,6 +730,13 @@ const actions = {
   /** 병원에서 보여 주기. 연 화면으로 돌아간다. */
   hospital: () => navigate('hospital', ['board', 'settings'].find((name) => current === views[name]) ?? null),
   /** 진료 때 물어볼 것. 현황판이나 병원 관리에서 연다. */
+  /** year는 처음 보여줄 해('YYYY')이고 없으면 내역이 있는 가까운 때를 보여준다. */
+  visitLog: (clinicId, year = null) => navigate('visitLog', { clinicId, year, from: shownName === 'medicalYear' ? 'medicalYear' : 'clinics' }),
+  /** 고른 기간을 기억해, 방문을 고치고 돌아오면 그대로 보여준다. */
+  keepVisitLog(id) {
+    shownState = { name: 'visitLog', id };
+    history.replaceState(shownState, '');
+  },
   questions: (clinicId) => navigate('questions', { clinicId, from: current === views.board ? 'board' : 'clinics' }),
   addQuestion: (clinicId, text) => change((data) => addQuestion(data, clinicId, text)),
   setAsked(id, asked) {
@@ -1119,7 +1127,7 @@ function createEditForm(id) {
   const item = loaded.ok && loaded.data.items.find((candidate) => candidate.id === id);
   if (!item) return null;
   // 한 해 의료비 정리는 보던 해가 방문 기록에 있으므로 앞 화면으로 돌아간다.
-  const leave = () => (editFrom === 'medicalYear' ? history.back() : navigate(editFrom, null, true));
+  const leave = () => (['medicalYear', 'visitLog'].includes(editFrom) ? history.back() : navigate(editFrom, null, true));
   const leaveSaved = () => leaveEditing(leave);
   return createForm({
     previous: item,
@@ -1129,7 +1137,7 @@ function createEditForm(id) {
     onAddPayee,
     onAddLifeKind,
     onCancel: leave,
-    backName: { payments: '지출', medicalYear: '의료비 정리' }[editFrom] ?? '일정',
+    backName: { payments: '지출', medicalYear: '의료비 정리', visitLog: '다녀온 내역' }[editFrom] ?? '일정',
     onSave(fields) {
       const result = change((data) => updateItem(data, id, fields));
       if (result.ok) {
@@ -1288,7 +1296,7 @@ const ADD_BUTTON = {
 const PARENT_VIEW = {
   theme: 'settings', letters: 'settings', sun: 'settings', favorites: 'settings', measures: 'settings', measureCompare: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', backupLock: 'settings', backupCycle: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', allergy: 'settings', hospital: 'settings', questions: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments', meter: 'payments', claims: 'payments', medicalYear: 'payments',
-  payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', lifeKinds: 'settings', lifeKind: 'settings', notes: 'settings', pastPayments: 'settings', pastVisits: 'settings',
+  payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', lifeKinds: 'settings', lifeKind: 'settings', notes: 'settings', pastPayments: 'settings', pastVisits: 'settings', visitLog: 'settings',
 };
 
 function show(name, id) {
@@ -1312,6 +1320,7 @@ function show(name, id) {
   if (name === 'hospital') view = createHospitalPage(context, id);
   if (name === 'measureCompare') view = createMeasureCompare(context, id);
   if (name === 'questions') view = createQuestionsPage(context, id);
+  if (name === 'visitLog') view = createVisitLog(context, id);
   if (name === 'doseTimes') view = createDoseTimesEditor();
   if (EDITORS[name]) view = createEntryEditor(EDITORS[name], id);
   if (!view) {
