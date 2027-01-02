@@ -4,8 +4,8 @@
 import { todayLocal } from '../rules/dates.js';
 import { parsePastVisits, pastVisitState, readCardText } from '../rules/pastvisits.js';
 import { button, h } from './dom.js';
-import { dateInput, moneyInput } from './field.js';
-import { formatDate, formatFullDate, formatMoney, groupDigits } from './format.js';
+import { createChoiceField, dateInput, moneyInput } from './field.js';
+import { COST_METHOD_CHOICES, formatDate, formatFullDate, formatMoney, groupDigits } from './format.js';
 import { backTo, pageHead } from './heading.js';
 import { icon } from './icon.js';
 
@@ -20,6 +20,8 @@ const HINT = {
 export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
   // 줄은 { id, date, amount: 적은 글자, isOn, note, isManual, suggested, isDoubtful }이다. suggested나 isDoubtful이 있으면 사용자가 정할 때까지 넣지 않는다.
   const rows = { clinic: [], pharmacy: [] };
+  // 낸 방법은 줄마다 묻지 않고 한 번만 고른다. 카드 내역을 붙여넣는 곳이라 카드가 골라져 있다.
+  const methods = { clinic: 'card', pharmacy: 'card' };
   let kind = 'clinic';
   let errors = {};
   let lastId = 0;
@@ -33,22 +35,24 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
   const typing = h('div', { class: 'past-typing field' }, text, button('글자에서 찾기', () => take(text.value)));
   const paste = button([icon('note'), '복사한 글자 붙여넣기'], readClipboard);
   const list = h('div');
+  const method = createChoiceField('past-method', '낸 방법', COST_METHOD_CHOICES, 'card', (value) => { methods[kind] = value; render(); });
   const formError = h('p', { class: 'field-error', role: 'alert', hidden: true });
   const save = h('button', { type: 'submit', class: 'primary' });
 
   const today = () => todayLocal();
   // 해마다 제목을 두면 잘못 읽은 연도가 눈에 띈다. 직접 적는 줄은 날짜 칸에 연도가 있다.
   const yearOf = (row) => (!row ? null : row.suggested ? `${Number(row.suggested.slice(0, 4))}년` : row.isManual && !row.isDoubtful ? '직접 적은 것' : `${Number(row.date.slice(0, 4))}년`);
-  const stateOf = (data, type, { date }) => {
+  const stateOf = (data, type, { date, amount }) => {
     if (date === '') return 'new';
     const joined = rows.clinic.filter((row) => row.isOn && !isAsking(row) && pastVisitState(data, clinic.id, 'clinic', row.date, today()) === 'new').map((row) => row.date);
-    return pastVisitState(data, clinic.id, type, date, today(), joined);
+    const state = pastVisitState(data, clinic.id, type, date, today(), { joined, amount: amount === '' ? null : Number(amount.replace(/\D/g, '')) });
+    return state === 'mark' && methods[type] === '' ? 'saved' : state;
   };
   const isAsking = (row) => Boolean(row.suggested || row.isDoubtful);
-  const canTake = (state) => state === 'new' || state === 'fill';
+  const canTake = (state) => ['new', 'fill', 'mark'].includes(state);
   const picked = () => {
     const data = loadData();
-    return KINDS.flatMap(([type]) => rows[type].filter((row) => row.isOn && !isAsking(row) && canTake(stateOf(data, type, row))).map((row) => ({ ...row, kind: type })));
+    return KINDS.flatMap(([type]) => rows[type].filter((row) => row.isOn && !isAsking(row) && canTake(stateOf(data, type, row))).map((row) => ({ ...row, kind: type, state: stateOf(data, type, row) })));
   };
 
   async function readClipboard() {
@@ -157,7 +161,7 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
     }
     return h('li', { class: 'visit-line', 'data-row': row.id },
       day ? h('span', { class: 'field' }, day) : h('label', {}, check, h('span', {}, `${Number(row.date.slice(5, 7))}월 ${Number(row.date.slice(8))}일 `, h('span', { class: 'hint' }, name.slice(name.lastIndexOf('('))))),
-      canTake(state) ? h('span', { class: 'field' }, money, h('span', { 'aria-hidden': 'true' }, '원')) : h('span', { class: 'hint visit-skip' }, SKIPPED[state]),
+      state === 'mark' ? h('span', { class: 'hint visit-skip' }, '낸 방법만 더함') : canTake(state) ? h('span', { class: 'field' }, money, h('span', { 'aria-hidden': 'true' }, '원')) : h('span', { class: 'hint visit-skip' }, SKIPPED[state]),
       day ? button('지우기', () => { rows[kind] = rows[kind].filter((other) => other !== row); render(); }, { 'aria-label': `${name} 지우기` }) : null,
       row.note || state === 'fill' && kind === 'clinic' ? h('p', { class: 'hint' }, [state === 'fill' && kind === 'clinic' ? '넣어 둔 방문에 금액만 채웁니다.' : null, row.note].filter(Boolean).join(' ')) : null,
       error);
@@ -165,7 +169,7 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
 
   function showTotal() {
     const chosen = picked();
-    const total = chosen.reduce((sum, { amount }) => sum + Number(amount.replace(/\D/g, '')), 0);
+    const total = chosen.filter(({ state }) => state !== 'mark').reduce((sum, { amount }) => sum + Number(amount.replace(/\D/g, '')), 0);
     save.hidden = chosen.length === 0 && !waiting();
     save.textContent = chosen.length === 0 ? '넣기' : `${new Set(chosen.map(({ id, date }) => date || id)).size}건 넣기${total > 0 ? ` · ${formatMoney(total)}` : ''}`;
     formError.hidden = true;
@@ -180,6 +184,8 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
     privacy.hidden = own.length > 0;
     notice.hidden = notice.textContent === '';
     paste.classList.toggle('primary', picked().length === 0);
+    method.element.hidden = own.length === 0;
+    method.control.value = methods[kind];
     list.replaceChildren(...(own.length === 0 ? [] : [h('ul', { class: 'panel visit-lines' }, own.flatMap((row, index) => [yearOf(row) !== yearOf(own[index - 1]) ? h('li', { class: 'visit-year' }, yearOf(row)) : null, line(data, row)]))]));
     showTotal();
   }
@@ -211,7 +217,7 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
       list.querySelector('[aria-invalid]')?.focus();
       return;
     }
-    const entries = KINDS.flatMap(([type]) => parsePastVisits(chosen.filter((row) => row.kind === type), today()).rows.map(({ date, amount }) => ({ kind: type, date, amount })));
+    const entries = KINDS.flatMap(([type]) => parsePastVisits(chosen.filter((row) => row.kind === type), today()).rows.map(({ date, amount }) => ({ kind: type, date, amount, method: methods[type] || null })));
     const result = onSave(entries);
     if (result.ok) return;
     render();
@@ -225,6 +231,7 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
     h('form', { novalidate: true, onsubmit: submit },
       choices,
       h('div', { class: 'panel past-paste' }, hint, paste, typing, notice, privacy),
+      method.element,
       list,
       h('div', { class: 'past-more' }, button([icon('add'), '직접 한 줄 적기'], addLine)),
       formError,

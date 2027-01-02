@@ -52,7 +52,7 @@ import { createHelp } from './ui/help.js';
 import { askMedicineDone, askVisitDone } from './ui/finish.js';
 import { createFlow } from './ui/flow.js';
 import { createForm } from './ui/form.js';
-import { SLOT_LABEL, formatDate, formatFullDate } from './ui/format.js';
+import { COST_METHOD_LABEL, SLOT_LABEL, formatDate, formatFullDate } from './ui/format.js';
 import { createHospitalPage } from './ui/hospital.js';
 import { icon } from './ui/icon.js';
 import { createList } from './ui/list.js';
@@ -653,7 +653,7 @@ const actions = {
     const fileName = `하루챙김-의료비-${year}.csv`;
     if (!await confirmTable(fileName)) return;
     const data = loadData();
-    downloadText(fileName, medicalCsv(data, medicalYear(data, year)), 'text/csv');
+    downloadText(fileName, medicalCsv(data, medicalYear(data, year), COST_METHOD_LABEL), 'text/csv');
     showToast('표 파일을 다운로드 폴더에 내려받습니다.');
   },
   /** entries는 청구할 것에서 고른 것이다. 창에서 진료비나 약값만 고르면 나머지는 청구할 것에 남는다. */

@@ -8,7 +8,7 @@ import { hasCost } from '../rules/medical.js';
 import { open } from './dialogs.js';
 import { h } from './dom.js';
 import { createChoiceField, createField, dateInput, moneyInput, numberInput, showErrors, timeInput } from './field.js';
-import { DUE_LABEL, MEDICINE_COST_HINT, formatDate, formatRelative, groupDigits } from './format.js';
+import { COST_METHOD_CHOICES, DUE_LABEL, MEDICINE_COST_HINT, formatDate, formatRelative, groupDigits } from './format.js';
 import { TIMING_LABEL } from './measures.js';
 import { createMoreFields } from './more-fields.js';
 import { createPeriod, medicinePreview } from './period.js';
@@ -72,8 +72,12 @@ export function askVisitDone({ item, name }, onSave) {
   };
   const timing = createChoiceField('visit-timing', '혈당을 잰 때', Object.entries(TIMING_LABEL));
   timing.control.value = 'before';
-  const more = createMoreFields('visit-more', '들은 말, 혈압, 혈당', {
-    advice, high: { element: h('div', { class: 'field-pair' }, measures.high.element, measures.low.element), control: measures.high.control },
+  const methods = {
+    treatmentMethod: createChoiceField('visit-treatment-method', '진료비를 낸 방법', COST_METHOD_CHOICES), medicineMethod: createChoiceField('visit-medicine-method', '약값을 낸 방법', COST_METHOD_CHOICES),
+  };
+  for (const [key, field] of Object.entries(methods)) field.control.value = item[key] ?? '';
+  const more = createMoreFields('visit-more', '낸 방법, 들은 말, 혈압, 혈당', {
+    ...methods, advice, high: { element: h('div', { class: 'field-pair' }, measures.high.element, measures.low.element), control: measures.high.control },
     sugar: measures.sugar, timing: { element: timing.element, control: { value: '' } },
   });
   const next = { dueDate: createField('next-dueDate', '다음 방문일', dateInput(), 'calendar'), time: createField('next-time', '시간 (선택)', timeInput(), 'clock') };
@@ -86,7 +90,7 @@ export function askVisitDone({ item, name }, onSave) {
     fields: { ...costs, ...next, ...measures },
     onSave,
     parse() {
-      const parsed = parseCosts({ treatmentCost: costs.treatmentCost.control.value, medicineCost: costs.medicineCost.control.value });
+      const parsed = parseCosts({ treatmentCost: costs.treatmentCost.control.value, medicineCost: costs.medicineCost.control.value, treatmentMethod: methods.treatmentMethod.control.value, medicineMethod: methods.medicineMethod.control.value });
       const follow = !item.repeat && hasNext.isYes()
         ? parseNext(item, { dueDate: next.dueDate.control.value, time: next.time.control.value, timeIncomplete: next.time.control.validity.badInput }) : null;
       const measured = parseVisitMeasures({ ...Object.fromEntries(Object.entries(measures).map(([key, field]) => [key, field.control.value])), timing: timing.control.value }, visitMoment(item, today));

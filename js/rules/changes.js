@@ -27,7 +27,10 @@ export function buildItem({ paidDate = null, ...fields }, previous = null) {
   if (item.type === 'payment') item.skipped = previous.skipped;
   // 병원비와 들은 말의 칸은 다녀온 방문에만 있다. 칸이 없었으면 적어 둔 것을 그대로 둔다.
   if (item.type === 'visit') {
-    for (const key of ['treatmentCost', 'medicineCost', 'advice']) if (fields[key] === undefined) item[key] = previous[key];
+    for (const key of ['treatmentCost', 'medicineCost', 'treatmentMethod', 'medicineMethod', 'advice']) if (fields[key] === undefined) item[key] = previous[key];
+    // 금액을 지우면 낸 방법도 없다.
+    if (item.treatmentCost === null) item.treatmentMethod = null;
+    if (item.medicineCost === null) item.medicineMethod = null;
   }
   if (item.dueDate === previous.dueDate && sameRepeat(item.repeat, previous.repeat)) {
     item.repeat.anchorDate = previous.repeat.anchorDate;
@@ -147,7 +150,7 @@ export function undoCompleteAndAdded(data, id, added, original = null, isNew = f
 function undoOne(data, id, added, original, isNew) {
   let result = undoComplete(data, id);
   if (result.ok && original) {
-    const keys = { payment: ['amount', 'memo'], visit: ['treatmentCost', 'medicineCost', 'advice'] }[original.type] ?? [];
+    const keys = { payment: ['amount', 'memo'], visit: ['treatmentCost', 'medicineCost', 'treatmentMethod', 'medicineMethod', 'advice'] }[original.type] ?? [];
     const before = Object.fromEntries(keys.map((key) => [key, original[key]]));
     result = { ...result, data: { ...result.data, items: result.data.items.map((item) => (item.id === id ? { ...item, ...before } : item)) } };
   }

@@ -36,13 +36,17 @@ export default async function check(open) {
   await dialog.getByText('방문일을 골라 주세요').waitFor();
   assert.equal((await item('visit-today')).completedAt, null);
   await page.locator('#next-dueDate').fill('2027-01-27');
+  // 낸 방법은 더 적기에 있다. 금액이 없는 약값의 낸 방법은 저장하지 않는다.
+  await app.openMore(dialog);
+  await dialog.getByRole('group', { name: '진료비를 낸 방법' }).getByRole('button', { name: '카드', exact: true }).click();
+  await dialog.getByRole('group', { name: '약값을 낸 방법' }).getByRole('button', { name: '현금', exact: true }).click();
   await app.look('2-visit-next');
   await dialog.getByRole('button', { name: '방문 완료로 기록' }).click();
   await app.toasted('방문 완료로 기록했습니다. 다음 방문은 2027년 1월 27일');
   const nextVisits = async () => (await app.stored()).items.filter((entry) => entry.dueDate === '2027-01-27').length;
   assert.equal(await nextVisits(), 1);
   let done = await item('visit-today');
-  assert.deepEqual([done.completedAt, done.treatmentCost], ['2026-12-27', 8000]);
+  assert.deepEqual([done.completedAt, done.treatmentCost, done.treatmentMethod, done.medicineMethod], ['2026-12-27', 8000, 'card', null]);
   await app.undo();
   done = await item('visit-today');
   assert.deepEqual([done.completedAt, done.treatmentCost], [null, null]);

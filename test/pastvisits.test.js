@@ -50,7 +50,7 @@ const data = () => ({
 });
 
 test('이미 넣은 날, 기록을 기다리는 날, 약값을 붙일 수 없는 날을 가린다', () => {
-  const state = (kind, date, joined) => pastVisitState(data(), 'a', kind, date, TODAY, joined);
+  const state = (kind, date, joined) => pastVisitState(data(), 'a', kind, date, TODAY, { joined });
   assert.deepEqual(['2026-12-19', '2026-11-07', '2026-10-10', '2026-12-30', '2027-01-02'].map((date) => state('clinic', date)), ['new', 'saved', 'fill', 'waiting', 'future']);
   assert.deepEqual(['2026-12-19', '2026-11-07'].map((date) => state('pharmacy', date)), ['alone', 'fill']);
   assert.equal(state('pharmacy', '2026-12-19', ['2026-12-19']), 'fill');
@@ -72,6 +72,20 @@ test('새 방문을 만들고 빈 금액만 채우며, 모두 되돌린다', () 
   assert.deepEqual(removePastVisits(result.data, result.added), { ok: true, data: before, kept: 0 });
   const edited = { ...result.data, items: result.data.items.map((item) => (item.dueDate === '2026-12-19' || item.dueDate === '2026-10-10' ? { ...item, treatmentCost: 1 } : item)) };
   assert.equal(removePastVisits(edited, result.added).kept, 2);
+});
+
+test('낸 방법을 함께 넣고, 같은 금액이 이미 있으면 낸 방법만 더한다', () => {
+  const before = data();
+  const at = (kind, date, amount) => pastVisitState(before, 'a', kind, date, TODAY, { amount });
+  assert.deepEqual([at('clinic', '2026-11-07', 5000), at('clinic', '2026-11-07', 6000), at('clinic', '2026-11-07', null)], ['mark', 'saved', 'saved']);
+  const result = addPastVisits(before, 'a', [
+    { kind: 'clinic', date: '2026-12-19', amount: 10000, method: 'card' }, { kind: 'pharmacy', date: '2026-12-19', amount: 3000, method: 'cash' },
+    { kind: 'clinic', date: '2026-11-07', amount: 5000, method: 'transfer' },
+  ], TODAY);
+  assert.equal(validateData(result.data), null);
+  const by = (date) => result.data.items.find(({ dueDate }) => dueDate === date);
+  assert.deepEqual([by('2026-12-19').treatmentMethod, by('2026-12-19').medicineMethod, by('2026-11-07').treatmentMethod, by('2026-11-07').treatmentCost], ['card', 'cash', 'transfer', 5000]);
+  assert.deepEqual(removePastVisits(result.data, result.added), { ok: true, data: before, kept: 0 });
 });
 
 test('넣을 수 없는 날이 섞이면 아무것도 바꾸지 않는다', () => {

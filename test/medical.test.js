@@ -28,7 +28,7 @@ test('버전 11 방문에 병원비 항목을 더하고 나머지는 그대로 �
   const { treatmentCost, medicineCost, ...old } = visit('v', 'a', '2027-01-10');
   const before = { ...dataWith(old), schemaVersion: 11 };
   const upgraded = upgradeData(before);
-  assert.deepEqual(upgraded, { ...before, schemaVersion: 27, items: [{ ...old, treatmentCost: null, medicineCost: null, advice: '' }] });
+  assert.deepEqual(upgraded, { ...before, schemaVersion: 28, items: [{ ...old, treatmentCost: null, medicineCost: null, advice: '' }] });
   assert.equal(validateData(upgraded), null);
   assert.deepEqual(parseBackup(JSON.stringify(before)).data, upgraded);
   assert.equal('treatmentCost' in before.items[0], false);
@@ -115,13 +115,45 @@ test('한 해의 의료비를 병원별, 달마다로 정리하고 받은 보험
 });
 
 test('표 파일에는 숨긴 이름을 쓰지 않고, 이름을 계산식으로 읽지 않게 한다', () => {
-  const named = dataWith(visit('1', 'a', '2027-01-10', 5000, 7000), visit('2', 'b', '2027-02-10', null, 0), visit('3', 's', '2027-03-10', 100));
+  const named = dataWith(visit('1', 'a', '2027-01-10', 5000, 7000, { treatmentMethod: 'card', medicineMethod: 'cash' }), visit('2', 'b', '2027-02-10', null, 0), visit('3', 's', '2027-03-10', 100));
   named.clinics = [{ ...clinic('a'), name: '=가짜 "의원", 하나' }, { ...clinic('b'), name: '가짜 의원 b' }, clinic('s', true)];
-  assert.equal(medicalCsv(named, medicalYear(named, '2027')), [
-    '\ufeff"다녀온 날","병원","진료비","약값","합계"',
-    `"2027-01-10","'=가짜 ""의원"", 하나",5000,7000,12000`,
-    '"2027-02-10","가짜 의원 b","",0,0',
-    '"2027-03-10","병원 (이름 숨김)",100,"",100',
-    '"합계","",5100,7000,12100', '',
+  assert.equal(medicalCsv(named, medicalYear(named, '2027'), { card: '카드', cash: '현금' }), [
+    '\ufeff"다녀온 날","병원","진료비","약값","합계","진료비 낸 방법","약값 낸 방법"',
+    `"2027-01-10","'=가짜 ""의원"", 하나",5000,7000,12000,"카드","현금"`,
+    '"2027-02-10","가짜 의원 b","",0,0,"",""',
+    '"2027-03-10","병원 (이름 숨김)",100,"",100,"",""',
+    '"합계","",5100,7000,12100,"",""', '',
   ].join('\r\n'));
+});
+
+test('버전 27 방문에 낸 방법을 더하고, 금액이 있을 때만 적는다', () => {
+  const { treatmentMethod, medicineMethod, ...old } = visit('v', 'a', '2027-01-10', 5000);
+  const before = { ...dataWith(old), schemaVersion: 27 };
+  const upgraded = upgradeData(before);
+  assert.deepEqual(upgraded, { ...before, schemaVersion: 28, items: [{ ...old, treatmentMethod: null, medicineMethod: null }] });
+  assert.equal(validateData(upgraded), null);
+  assert.deepEqual(parseBackup(JSON.stringify(before)).data, upgraded);
+  const valid = (...rest) => validateData(dataWith(visit('v', 'a', '2027-01-10', 5000, null, ...rest))) === null;
+  assert.deepEqual([valid({ treatmentMethod: 'card' }), valid({ treatmentMethod: 'check' }), valid({ medicineMethod: 'cash' })], [true, false, false]);
+  const costs = { treatmentCost: '5,000', medicineCost: '', treatmentMethod: 'transfer', medicineMethod: 'cash' };
+  assert.deepEqual(parseCosts(costs).fields, { treatmentCost: 5000, treatmentMethod: 'transfer', medicineCost: null, medicineMethod: null });
+  assert.equal(parseCosts({ ...costs, treatmentMethod: '' }).fields.treatmentMethod, null);
+});
+
+test('낸 방법은 다음 방문에 이어지지 않고, 금액을 지우면 함께 지워지며, 고치지 않으면 남는다', () => {
+  const planned = visit('1', 'a', '2027-01-31', null, null, { completedAt: null, repeat: { kind: 'monthly', anchorDate: '2027-01-31' } });
+  const before = dataWith(planned);
+  const done = finishItem(before, planned, { changes: { treatmentCost: 100, medicineCost: null, treatmentMethod: 'card', medicineMethod: null }, today: '2027-01-31', createId: () => 'n' });
+  assert.deepEqual(done.data.items.map((item) => item.treatmentMethod), ['card', null]);
+  const fields = { type: 'visit', clinicId: 'a', dueDate: '2027-01-31', title: '', memo: '', sensitive: false, time: null, repeat: null };
+  const edit = (more) => updateItem(done.data, '1', { ...fields, ...more }).data.items[0].treatmentMethod;
+  assert.deepEqual([edit({}), edit({ treatmentCost: 200 }), edit({ treatmentCost: null }), edit({ treatmentCost: 200, treatmentMethod: 'cash' })], ['card', 'card', null, 'cash']);
+});
+
+test('한 해의 낸 방법별 합계는 적지 않은 것을 따로 두고, 하나도 없으면 비운다', () => {
+  const own = dataWith(visit('1', 'a', '2027-01-10', 5000, 7000, { treatmentMethod: 'card', medicineMethod: 'cash' }), visit('2', 'a', '2027-02-10', 300, 40, { treatmentMethod: 'card' }));
+  const { methods, total } = medicalYear(own, '2027');
+  assert.deepEqual(methods, [{ method: 'card', total: 5300 }, { method: 'cash', total: 7000 }, { method: null, total: 40 }]);
+  assert.equal(methods.reduce((sum, entry) => sum + entry.total, 0), total);
+  assert.deepEqual(medicalYear(dataWith(visit('1', 'a', '2027-01-10', 5000)), '2027').methods, []);
 });

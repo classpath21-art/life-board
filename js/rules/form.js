@@ -22,14 +22,15 @@ export function parseAmount(text) {
   return value !== null && !Number.isSafeInteger(value) ? { error: '금액이 너무 큽니다.' } : { value };
 }
 
-/** 방문의 진료비와 약값. 돌려주는 모양은 parseForm과 같다. */
+/** 방문의 진료비와 약값, 저마다 낸 방법('card', 'cash', 'transfer', 고르지 않았으면 ''). 금액이 없으면 낸 방법도 적지 않는다. 돌려주는 모양은 parseForm과 같다. */
 export function parseCosts(values) {
   const errors = {};
   const fields = {};
-  for (const key of ['treatmentCost', 'medicineCost']) {
+  for (const [key, method] of [['treatmentCost', 'treatmentMethod'], ['medicineCost', 'medicineMethod']]) {
     const cost = parseAmount(values[key]);
     if (cost.error) errors[key] = cost.error;
     else fields[key] = cost.value;
+    if (!cost.error && values[method] !== undefined) fields[method] = cost.value === null ? null : values[method] || null;
   }
   return finish(errors, fields);
 }
