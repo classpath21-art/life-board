@@ -4,6 +4,7 @@ import { findEntry } from '../rules/catalog.js';
 import { classifyDueDate, medicineDaysLeft } from '../rules/dates.js';
 import { itemStatus } from '../rules/lists.js';
 import { isHidden, itemTitle } from '../rules/names.js';
+import { canBeOuting, outingOf } from '../rules/notes.js';
 import { payKindOf } from '../rules/payees.js';
 import { clinicQuestions } from '../rules/questions.js';
 import { button, h, labeled } from './dom.js';
@@ -14,7 +15,7 @@ import { ASK_LABEL, completeButton, dueBadges, kindBadge, statusText } from './k
 import { medicineBadge } from './look.js';
 import { mustBadge } from './must.js';
 import { questionsButton } from './questions.js';
-import { rowAction } from './row.js';
+import { goTo, rowAction } from './row.js';
 
 function detailText(item, data, today) {
   if (item.type === 'payment') return formatAmount(item, findEntry(data.payees, item.payeeId));
@@ -91,6 +92,17 @@ export function boardCard(item, data, today, actions, { inFold = false } = {}) {
     item.type === 'visit' && (inFold || clinicQuestions(data, item.clinicId).length > 0) ? questionsButton(data, item.clinicId, name, actions) : null);
 }
 
+// 한 생활 일정을 나들이로 이어 적거나, 적은 나들이를 여는 버튼.
+function outingButton(item, name, data, actions) {
+  const written = outingOf(data, item.id);
+  if (!written && !canBeOuting(data, item)) return null;
+  const label = written ? '나들이 보기' : '나들이로 적기';
+  const element = goTo(label, () => actions.writeOuting(item.id));
+  element.classList.add('card-more');
+  element.setAttribute('aria-label', `${name} ${label}`);
+  return element;
+}
+
 /**
  * 일정 목록의 카드. 본문을 누르면 수정한다. 종류의 그림은 묶음의 제목에 있으므로 약의 그림만 넣는다.
  * 약의 병명, 복용 방법, 처방 병원은 약 관리에 있으므로 목록이 길어지지 않게 빼고, 왜 찾았는지 알 수 있게 찾을 때(isFound)만 보여준다.
@@ -125,5 +137,6 @@ export function listCard(item, data, today, actions, { isFound = false } = {}) {
         rowAction('수정'))),
     done
       ? button(item.skipped ? '건너뜀 취소' : '완료 취소', () => actions.undoComplete(item.id), { 'aria-label': `${name} ${item.skipped ? '건너뜀' : '완료'} 취소` })
-      : doneButton(item, name, actions));
+      : doneButton(item, name, actions),
+    done ? outingButton(item, name, data, actions) : null);
 }
