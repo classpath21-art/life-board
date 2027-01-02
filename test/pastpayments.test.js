@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createItem, emptyData, validateData } from '../js/rules/items.js';
 import { recentItems } from '../js/rules/lists.js';
-import { addPastPayments, parsePastPayments, pastMonths, removePastPayments } from '../js/rules/pastpayments.js';
+import { addPastPayments, parsePastPayments, pastMonths, removePastPayments, shareMonths } from '../js/rules/pastpayments.js';
 import { nextPayment } from '../js/rules/payees.js';
 import { yearPayments } from '../js/rules/paystats.js';
 
@@ -58,4 +58,22 @@ test('이미 납부가 있는 달이나 없는 대상이면 하나도 넣지 않
   assert.equal(code('a', '2027-02-01', '2027-02-02'), 'duplicate-month');
   assert.equal(code('b', '2027-03-01'), undefined);
   assert.equal(code('x', '2027-02-01'), 'not-found');
+});
+
+test('붙여넣은 것을 달마다 나누되, 한 달에 둘이면 더하거나 고르지 않고 묻는다', () => {
+  const empty = { isSaved: false, isClosed: false, amount: null, date: undefined, ask: null };
+  const found = (date, amount) => ({ date, amount });
+  const share = (records, slots = {}) => {
+    const { fills, asks, ...counts } = shareMonths(records, (month) => ({ ...empty, ...slots[month] }));
+    return [fills.map(({ date, amount }) => `${date} ${amount}`), asks.map((own) => own.map(({ date, amount }) => `${date} ${amount}`)), Object.entries(counts).filter(([, count]) => count > 0).flat()];
+  };
+  assert.deepEqual(share([found('2026-11-25', 300), found('2026-12-24', 400), found('2026-10-25', null)]), [['2026-12-24 400', '2026-11-25 300'], [], ['blank', 1]]);
+  assert.deepEqual(share([found('2026-12-31', 400), found('2026-12-01', 300)]), [[], [['2026-12-01 300', '2026-12-31 400']], []]);
+  // 앞에서 붙여넣어 채운 달에 다른 날이 오면 묻고, 같은 날이면 그대로 둔다. 직접 적은 달은 건드리지 않는다.
+  const filled = { '2026-12': { amount: 400, date: '2026-12-31' } };
+  assert.deepEqual(share([found('2026-12-01', 300)], filled), [[], [['2026-12-01 300', '2026-12-31 400']], []]);
+  assert.deepEqual(share([found('2026-12-31', 400)], filled), [[], [], ['repeated', 1]]);
+  assert.deepEqual(share([found('2026-12-31', 400)], { '2026-12': { amount: 500 } }), [[], [], ['kept', 1]]);
+  assert.deepEqual(share([found('2026-12-10', 9)], { '2026-12': { ask: [found('2026-12-01', 300), found('2026-12-31', 400)] } })[1], [['2026-12-01 300', '2026-12-10 9', '2026-12-31 400']]);
+  assert.deepEqual(share([found('2026-12-31', 1), found('2026-11-30', 2)], { '2026-12': { isSaved: true }, '2026-11': { isClosed: true } }), [[], [], ['saved', 1, 'closed', 1]]);
 });

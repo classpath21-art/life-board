@@ -78,3 +78,30 @@ export function removePastPayments(data, added) {
   const { list, kept } = removeUnchanged(data.items, added);
   return { ok: true, data: { ...data, items: list }, kept };
 }
+
+/**
+ * 붙여넣은 글에서 찾은 { date, amount }를 달마다 한 줄에 나눈다. 앱이 한 달의 두 건을 더하거나 고르지 않고 asks로 묻게 한다.
+ * slotOf('YYYY-MM')는 그 달의 { isSaved: 이미 넣은 달, isClosed: 넣을 수 없는 달, amount: 적혀 있는 금액이나 null, date: 붙여넣어 채운 날이면 그 날, ask: 묻고 있는 [{ date, amount }]나 null }이다.
+ * { fills: [{ date, amount }], asks: [[{ date, amount }, …]], saved, closed, kept: 직접 적어 둔 달, repeated: 앞에서 찾은 것, blank: 금액을 모르는 것 }이고 뒤의 것들은 건수다.
+ */
+export function shareMonths(records, slotOf) {
+  const result = { fills: [], asks: [], saved: 0, closed: 0, kept: 0, repeated: 0, blank: 0 };
+  for (const month of [...new Set(records.map(({ date }) => monthOf(date)))].sort().reverse()) {
+    const found = records.filter(({ date }) => monthOf(date) === month);
+    const slot = slotOf(month);
+    const before = slot.ask ?? (slot.date ? [{ date: slot.date, amount: slot.amount }] : []);
+    const fresh = found.filter(({ date, amount }) => amount !== null && !before.some((entry) => entry.date === date));
+    if (slot.isSaved) result.saved += found.length;
+    else if (slot.isClosed) result.closed += found.length;
+    else {
+      result.blank += found.filter(({ amount }) => amount === null).length;
+      result.repeated += found.length - fresh.length - found.filter(({ amount }) => amount === null).length;
+      const all = [...before, ...fresh].sort((a, b) => (a.date < b.date ? -1 : 1));
+      if (fresh.length === 0) continue;
+      if (slot.amount !== null && !slot.date) result.kept += fresh.length;
+      else if (all.length > 1) result.asks.push(all);
+      else result.fills.push(all[0]);
+    }
+  }
+  return result;
+}
