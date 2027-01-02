@@ -3,7 +3,7 @@
 import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 29;
+export const SCHEMA_VERSION = 30;
 
 const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses', 'questions', 'measures', 'measureRanges', 'claims', 'labTests', 'labs', 'meterReadings', 'lifeKinds', 'notes'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
@@ -323,6 +323,12 @@ function upgradeTo29(data) {
   return { ...data, schemaVersion: 29, notes };
 }
 
+// 29 → 30: 나들이에 이어 적은 생활 일정(itemId)을 더한다.
+function upgradeTo30(data) {
+  const notes = Array.isArray(data.notes) ? data.notes.map((note) => (isObject(note) ? { ...note, itemId: note.itemId ?? null } : note)) : data.notes;
+  return { ...data, schemaVersion: 30, notes };
+}
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -355,6 +361,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 26) upgraded = { ...upgraded, schemaVersion: 27 }; // 내는 방법에 카드 납부(card)가 생겼다. 있던 값은 그대로다.
   if (upgraded.schemaVersion === 27) upgraded = upgradeTo28(upgraded);
   if (upgraded.schemaVersion === 28) upgraded = upgradeTo29(upgraded);
+  if (upgraded.schemaVersion === 29) upgraded = upgradeTo30(upgraded);
   return upgraded;
 }
 
@@ -607,11 +614,11 @@ function validateMeasureRanges(ranges) {
 }
 
 function validateNote(note) {
-  const isRight = isObject(note) && hasExactKeys(note, ['id', 'kind', 'date', 'text', 'place', 'photoId']) && isNonEmptyText(note.id) && NOTE_KINDS.includes(note.kind) && isValidDate(note.date)
+  const isRight = isObject(note) && hasExactKeys(note, ['id', 'kind', 'date', 'text', 'place', 'photoId', 'itemId']) && isNonEmptyText(note.id) && NOTE_KINDS.includes(note.kind) && isValidDate(note.date)
     && typeof note.text === 'string' && [...note.text].length <= MAX_NOTE_LENGTH
-    // 간 곳과 사진은 나들이에만 있고, 나들이는 글을 비울 수 있다.
-    && (note.kind === 'outing' ? isNonEmptyText(note.place) && [...note.place].length <= MAX_PLACE_LENGTH && (note.photoId === null || isNonEmptyText(note.photoId))
-      : isNonEmptyText(note.text) && note.place === null && note.photoId === null);
+    // 간 곳과 사진, 이어 적은 일정은 나들이에만 있고, 나들이는 글을 비울 수 있다.
+    && (note.kind === 'outing' ? isNonEmptyText(note.place) && [...note.place].length <= MAX_PLACE_LENGTH && (note.photoId === null || isNonEmptyText(note.photoId)) && (note.itemId === null || isNonEmptyText(note.itemId))
+      : isNonEmptyText(note.text) && note.place === null && note.photoId === null && note.itemId === null);
   return isRight ? null : '일기·아이디어·나들이가 올바르지 않습니다.';
 }
 

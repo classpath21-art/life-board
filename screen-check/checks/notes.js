@@ -75,7 +75,7 @@ export default async function check(open) {
 
   // 많이 쌓이면 최근 7개만 보이고 찾으면 모두 보인다.
   const data = sampleData();
-  data.notes = Array.from({ length: 30 }, (_, index) => ({ id: `note-${index}`, kind: index % 3 ? 'diary' : 'idea', date: `2026-11-${String(index + 1).padStart(2, '0')}`, text: `예시 메모 ${index + 1}. 오늘 있었던 일을 짧게 적은 글입니다.`, place: null, photoId: null }));
+  data.notes = Array.from({ length: 30 }, (_, index) => ({ id: `note-${index}`, kind: index % 3 ? 'diary' : 'idea', date: `2026-11-${String(index + 1).padStart(2, '0')}`, text: `예시 메모 ${index + 1}. 오늘 있었던 일을 짧게 적은 글입니다.`, place: null, photoId: null, itemId: null }));
   const many = await open({ data });
   await openNotes(many);
   // 이번 달에 적은 것이 없으면 적은 것이 있는 마지막 달부터 보여준다.

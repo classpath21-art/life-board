@@ -160,7 +160,7 @@ export function createNotesPage({ load, photos, actions }, seen) {
   return { element, refresh, draft };
 }
 
-/** 적은 것을 고친다. 답은 'saved', 'delete', 그만두면 null이다. */
+/** 적은 것을 고친다. note에 id가 없으면 새로 적는 나들이이다. 답은 'saved', 'delete', 그만두면 null이다. */
 export function askNote(note, photos, onSave) {
   const isOut = isOuting(note.kind);
   // 나들이는 사진과 간 곳이 있어 일기나 아이디어로 바꾸지 않는다.
@@ -171,8 +171,8 @@ export function askNote(note, photos, onSave) {
   };
   for (const [name, field] of Object.entries(fields)) field.control.value = note[name];
   fields.text.update();
-  return askForm(isOut ? '나들이 수정' : '적은 것 수정', '수정 저장', {
-    fields, onSave, parse: () => parseNote({ kind: note.kind, ...Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.control.value])) }, todayLocal()),
-    extra: (close) => button('삭제', () => close('delete'), { class: 'danger' }),
+  return askForm(note.id === undefined ? '나들이 적기' : isOut ? '나들이 수정' : '적은 것 수정', note.id === undefined ? '적기' : '수정 저장', {
+    fields, onSave, parse: () => parseNote({ kind: note.kind, itemId: note.itemId, ...Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.control.value])) }, todayLocal()),
+    extra: (close) => (note.id === undefined ? null : button('삭제', () => close('delete'), { class: 'danger' })),
   }, ...(isOut ? [fields.place, fields.date, fields.text, fields.photoId] : [fields.kind, fields.text, fields.date]).map(({ element }) => element));
 }

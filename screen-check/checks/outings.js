@@ -1,4 +1,4 @@
-// 나들이: 사진과 함께 적기, 해마다 모아 보기, 크게 보기, 고치기와 지우기, 간 곳으로 찾기, 가장 큰 글자.
+// 나들이: 사진과 함께 적기, 해마다 모아 보기, 크게 보기, 고치기와 지우기, 간 곳으로 찾기, 가장 큰 글자, 한 생활 일정에서 이어 적기.
 import assert from 'node:assert/strict';
 import { sampleData } from '../data.js';
 import { paint, stored } from '../photos.js';
@@ -109,4 +109,44 @@ export default async function check(open) {
   await group('볼 것').getByRole('button', { name: '나들이' }).click();
   await main.locator('.outing-row').first().scrollIntoViewIfNeeded();
   await app.look('7-largest');
+
+  // 미술관에 다녀와 했어요?를 누르면 알림에서 이어 적는다. 화분 물 주기에는 묻지 않는다.
+  const life = (id, lifeKindId, title) => ({ type: 'life', id, lifeKindId, title, dueDate: '2026-12-27', time: null, repeat: null, memo: '', sensitive: false, completedAt: null, nextId: null });
+  const linked = await open({ data: sampleData((data) => {
+    data.lifeKinds.push({ id: 'art', group: 'other', name: '미술관', aliases: [] }, { id: 'plant', group: 'home', name: '화분 물 주기', aliases: [] });
+    data.items.push(life('art-1', 'art', '예시 현대미술관'), life('art-2', 'art', '가짜 전시'), life('plant-1', 'plant', ''));
+  }) });
+  const toast = linked.page.locator('#toast');
+  const done = async (name) => { await linked.settle(); await linked.button(`${name} 했어요?`).first().click(); await linked.toasted('한 일로 기록했습니다'); };
+  await done('화분 물 주기');
+  assert.equal(await toast.getByRole('button', { name: '나들이로 적기' }).count(), 0);
+  await done('미술관 · 예시 현대미술관');
+  await linked.look('8-asked');
+  await toast.getByRole('button', { name: '나들이로 적기' }).click();
+  await linked.dialog.waitFor();
+  assert.deepEqual([await linked.page.locator('#note-place').inputValue(), await linked.page.locator('#note-date').inputValue()], ['예시 현대미술관', '2026-12-27']);
+  await linked.dialog.locator('input[type=file][aria-label="사진 한 장 고르기"]').setInputFiles(await paint(linked.page, ['#e9e4dc', '#2d5d8a'], 900, 600));
+  await linked.dialog.getByText('사진을 넣었습니다').waitFor();
+  await linked.look('9-write');
+  await linked.dialog.locator('button[type=submit]').click();
+  await linked.toasted('나들이에 적었습니다');
+  await toast.getByRole('button', { name: '나들이 보기' }).click();
+  assert.equal(await linked.title(), '예시 현대미술관');
+
+  // 그때 적지 않았으면 완료 이력에서 적는다. 적은 것은 보기로 바뀐다.
+  await linked.menu('현황판');
+  await done('미술관 · 가짜 전시');
+  await linked.settle();
+  await linked.menu('일정');
+  await linked.button(/^완료 이력/).click();
+  await linked.button('미술관 · 예시 현대미술관 나들이 보기').waitFor();
+  assert.equal(await linked.button(/화분 물 주기 나들이/).count(), 0);
+  await linked.button('미술관 · 가짜 전시 나들이로 적기').scrollIntoViewIfNeeded();
+  await linked.look('10-later');
+  await linked.button('미술관 · 가짜 전시 나들이로 적기').click();
+  await linked.dialog.locator('button[type=submit]').click();
+  await linked.toasted('나들이에 적었습니다');
+  await linked.button('미술관 · 가짜 전시 나들이 보기').click();
+  assert.equal(await linked.title(), '가짜 전시');
+  assert.deepEqual((await linked.stored()).notes.map(({ itemId, place }) => [itemId, place]), [['art-1', '예시 현대미술관'], ['art-2', '가짜 전시']]);
 }

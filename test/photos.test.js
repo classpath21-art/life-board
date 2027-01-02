@@ -23,7 +23,7 @@ test('묶은 파일을 읽고, 다른 파일과 손상된 파일은 까닭을 �
   assert.deepEqual(parsePhotos(serializePhotos(photos)), { ok: true, photos });
   const problem = (file) => parsePhotos(typeof file === 'string' ? file : JSON.stringify(file)).error.message;
   const format = 'life-board-photos';
-  for (const [file, text] of [['{', '읽을 수 없습니다'], [{ schemaVersion: 29 }, '기록을 담은 백업 파일'], [{}, '사진 파일이 아닙니다'], [null, '사진 파일이 아닙니다'], [{ format, version: 2, photos }, '더 새로운 버전'], [{ format, version: 1, photos: [{ ...photos[0], id: '../x' }] }, '손상'], [{ format, version: 1 }, '손상']]) assert.match(problem(file), new RegExp(text));
+  for (const [file, text] of [['{', '읽을 수 없습니다'], [{ schemaVersion: 30 }, '기록을 담은 백업 파일'], [{}, '사진 파일이 아닙니다'], [null, '사진 파일이 아닙니다'], [{ format, version: 2, photos }, '더 새로운 버전'], [{ format, version: 1, photos: [{ ...photos[0], id: '../x' }] }, '손상'], [{ format, version: 1 }, '손상']]) assert.match(problem(file), new RegExp(text));
   assert.deepEqual([isJpeg(Uint8Array.of(0xff, 0xd8, 0xff, 0xe0)), isJpeg(Uint8Array.of(0x89, 0x50, 0x4e, 0x47)), isJpeg(new Uint8Array())], [true, false, false]);
 });
 

@@ -5,7 +5,7 @@ import { TODAY, sampleData } from '../data.js';
 import { paint, putPhotos, stored } from '../photos.js';
 
 export default async function check(open) {
-  const outing = (id, place, date) => ({ id, kind: 'outing', date, text: '', place, photoId: `photo-${id}` });
+  const outing = (id, place, date) => ({ id, kind: 'outing', date, text: '', place, photoId: `photo-${id}`, itemId: null });
   const app = await open({ data: sampleData((data) => { data.notes = [outing('a', '예시 미술관', '2026-12-26'), outing('b', '가짜 바닷가', '2026-08-15'), outing('c', '예시 산', '2025-05-03')]; }) });
   const { page, button, dialog, main } = app;
   const says = (text) => main.getByText(text).first().waitFor();

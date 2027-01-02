@@ -16,7 +16,7 @@ import { addClaim, dropVisits, entriesTotal, removeClaim, restoreClaims, setRece
 import { addReading, removeReading, restoreReadings, updateReading } from './rules/meters.js';
 import { addLab, removeLab, restoreLab, setLabRange, setLabTests, shownTests, updateLab } from './rules/labs.js';
 import { addMeasures, hasVisitMeasures, removeMeasure, restoreMeasure, setRanges, updateMeasure, visitedClinics } from './rules/measures.js';
-import { addNote, removeNote, restoreNotes, updateNote } from './rules/notes.js';
+import { addNote, canBeOuting, outingFrom, outingOf, removeNote, restoreNotes, updateNote } from './rules/notes.js';
 import { addQuestion, removeQuestion, restoreQuestion, setAsked } from './rules/questions.js';
 import { findSameLife, lifeKindCatalog, upcoming } from './rules/life.js';
 import { payKindCatalog, payeeCatalog } from './rules/payees.js';
@@ -176,13 +176,13 @@ function afterChange(message, onUndo = null, keep = false, more = null) {
 }
 
 // 방문, 납부, 입금, 다 먹은 약을 기록한 뒤에 알린다. 백업한 지 오래됐으면 하루에 한 번 지금 백업을 함께 보여준다.
-function afterRecord(message, onUndo) {
+function afterRecord(message, onUndo, more = null) {
   const today = todayLocal();
   const { items, pensions } = loadData();
   const lastBackup = store.loadLastBackup();
-  const isDue = needsBackup([...items, ...pensions], lastBackup, today, store.loadBackupCycle()) && store.loadReminded() !== today;
+  const isDue = !more && needsBackup([...items, ...pensions], lastBackup, today, store.loadBackupCycle()) && store.loadReminded() !== today;
   if (isDue) store.saveReminded(today);
-  afterChange(message, onUndo, false, isDue ? { text: backupAgeText(lastBackup, today), label: '지금 백업', onclick: actions.exportFile } : null);
+  afterChange(message, onUndo, false, isDue ? { text: backupAgeText(lastBackup, today), label: '지금 백업', onclick: actions.exportFile } : more);
 }
 
 // 고른 백업 폴더. 고르지 않았으면 null.
@@ -326,7 +326,10 @@ function settleLife(item) {
   }
   const { nextId } = result.data.items.find(({ id }) => id === item.id);
   const next = result.data.items.find(({ id }) => id === nextId);
-  afterRecord(`한 일로 기록했습니다.${next ? ` 다음은 ${formatDate(next.dueDate, todayLocal())}입니다.` : ''}`, () => undoCompletion(item.id, null, item));
+  // 다녀온 곳이면 나들이로 이어 적을 수 있게 한다. 지금 적지 않아도 완료 이력에서 적을 수 있다.
+  const more = canBeOuting(result.data, item) && !outingOf(result.data, item.id)
+    ? { text: '사진도 남길까요? 나중에 완료 이력에서 적어도 됩니다.', label: '나들이로 적기', onclick: () => writeOuting(item.id) } : null; // 알림은 누르면 사라지므로 두 번 눌리지 않는다.
+  afterRecord(`한 일로 기록했습니다.${next ? ` 다음은 ${formatDate(next.dueDate, todayLocal())}입니다.` : ''}`, () => undoCompletion(item.id, null, item), more);
 }
 
 /** 납부는 낸 금액과 낸 날을 확인하고 완료하거나, 이번만 건너뛴다. */
@@ -396,12 +399,12 @@ function claimChange(apply) {
   return step;
 }
 
-function afterNotes(result, before, message) {
+function afterNotes(result, before, message, more = null) {
   afterChange(message, () => {
     const undone = change((data) => restoreNotes(data, before, result.data.notes));
     if (undone.ok) afterChange('바꾸기 전으로 되돌렸습니다.');
     else reportFailure(undone);
-  });
+  }, false, more);
 }
 
 /** 일기·아이디어를 바꾸고 되돌릴 수 있게 알린다. */
@@ -440,6 +443,28 @@ async function eraseAll() {
   addForm = null;
   pastForm = null;
   return result;
+}
+
+/** 한 생활 일정을 나들이로 이어 적는다. 간 곳과 날짜는 채워 둔다. 이미 적었으면 그것을 연다. */
+async function writeOuting(itemId) {
+  const data = loadData();
+  const item = data.items.find(({ id }) => id === itemId);
+  const written = outingOf(data, itemId);
+  if (written) actions.openOuting(written.id);
+  if (!item || written) return;
+  let result = null;
+  let before = null;
+  const answer = await askNote(outingFrom(data, item, todayLocal()), photos, (fields) => {
+    result = change((latest) => {
+      before = latest.notes;
+      return addNote(latest, fields);
+    });
+    return result;
+  });
+  if (answer === 'saved') {
+    const { id } = outingOf(result.data, itemId);
+    afterNotes(result, before, '나들이에 적었습니다.', { text: '일기·아이디어·나들이에 모아 둡니다.', label: '나들이 보기', onclick: () => actions.openOuting(id) });
+  }
 }
 
 const actions = {
@@ -771,6 +796,9 @@ const actions = {
   /** 나들이만 보는 화면으로 바로 연다. */
   outings: () => navigate('notes', { shown: 'outing' }),
   openOuting: (id) => navigate('outing', id),
+  writeOuting(itemId) {
+    if (!isDoubleTap()) return writeOuting(itemId);
+  },
   /** 고른 구분과 보던 때를 기억해, 나들이를 크게 보고 돌아오면 그대로 보여준다. */
   keepNotes(id) {
     shownState = { name: 'notes', id };
