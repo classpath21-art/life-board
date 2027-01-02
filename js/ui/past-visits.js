@@ -44,16 +44,16 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
   const yearOf = (row) => (!row ? null : row.suggested ? `${Number(row.suggested.slice(0, 4))}년` : row.isManual && !row.isDoubtful ? '직접 적은 것' : `${Number(row.date.slice(0, 4))}년`);
   const stateOf = (data, type, { date, amount }) => {
     if (date === '') return 'new';
-    const joined = rows.clinic.filter((row) => row.isOn && !isAsking(row) && pastVisitState(data, clinic.id, 'clinic', row.date, today()) === 'new').map((row) => row.date);
+    const joined = rows.clinic.filter((row) => row.isOn && !row.isSkipped && !isAsking(row) && pastVisitState(data, clinic.id, 'clinic', row.date, today()) === 'new').map((row) => row.date);
     const state = pastVisitState(data, clinic.id, type, date, today(), { joined, amount: amount === '' ? null : Number(amount.replace(/\D/g, '')) });
     return state === 'mark' && methods[type] === '' ? 'saved' : state;
   };
-  const isAsking = (row) => Boolean(row.suggested || row.isDoubtful || row.choices);
+  const isAsking = (row) => !row.isSkipped && Boolean(row.suggested || row.isDoubtful || row.choices);
   // 그날 방문이 없는 약값은 사용자가 체크해야 방문을 새로 만들어 넣는다.
   const canTake = (state, row) => ['new', 'fill', 'mark'].includes(state) || (state === 'alone' && row.makesVisit);
   const picked = () => {
     const data = loadData();
-    return KINDS.flatMap(([type]) => rows[type].filter((row) => row.isOn && !isAsking(row) && canTake(stateOf(data, type, row), row)).map((row) => ({ ...row, kind: type, state: stateOf(data, type, row) })));
+    return KINDS.flatMap(([type]) => rows[type].filter((row) => row.isOn && !row.isSkipped && !isAsking(row) && canTake(stateOf(data, type, row), row)).map((row) => ({ ...row, kind: type, state: stateOf(data, type, row) })));
   };
 
   async function readClipboard() {
@@ -119,11 +119,26 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
     list.querySelector(`[data-row="${lastId}"] input[type="date"]`).focus();
   }
 
+  const skipButton = (row) => button('이날은 빼기', () => {
+    row.isSkipped = true;
+    render();
+    list.querySelector(`[data-row="${row.id}"] input`)?.focus();
+  });
+
+  // 묻는 줄을 답하지 않고 뺀 것. 다시 체크하면 다시 묻는다.
+  function skippedLine(row) {
+    const date = row.suggested ?? row.date;
+    return h('li', { class: 'visit-line', 'data-row': row.id },
+      h('label', {}, h('input', { type: 'checkbox', onchange: () => { row.isSkipped = false; render(); list.querySelector(`[data-row="${row.id}"] button`)?.focus(); } }),
+        h('span', {}, `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일`)),
+      h('span', { class: 'hint visit-skip' }, '뺐음'));
+  }
+
   // 잘못 읽은 것 같은 날짜. 추천하는 날로 고칠지 읽은 그대로 둘지 묻는다.
   function question(row) {
     const yearOfDate = (date) => `${Number(date.slice(0, 4))}년`;
     // 연도가 없는 글에서는 같은 해로 추천한 줄을 한 번에 정한다.
-    const same = row.noYear ? rows[kind].filter((other) => other.noYear && other.suggested?.slice(0, 4) === row.suggested.slice(0, 4)) : [row];
+    const same = row.noYear ? rows[kind].filter((other) => !other.isSkipped && other.noYear && other.suggested?.slice(0, 4) === row.suggested.slice(0, 4)) : [row];
     const settle = (choose, note) => {
       for (const one of same) Object.assign(one, { date: choose(one), suggested: undefined, note: [note, one.note].filter(Boolean).join(' ') || null });
       rows[kind].sort((a, b) => ((a.suggested ?? a.date) < (b.suggested ?? b.date) ? 1 : (a.suggested ?? a.date) > (b.suggested ?? b.date) ? -1 : 0));
@@ -137,12 +152,13 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
         : h('p', {}, h('strong', {}, `${formatFullDate(row.date)}로 읽혔습니다.`), ` 다른 날짜를 보면 ${formatFullDate(row.suggested)} 같습니다.`, row.amount ? ` 금액은 ${row.amount}원입니다.` : null),
       h('div', { class: 'visit-answers' },
         button(`${yearOfDate(row.suggested)}${row.noYear ? '이에요' : '으로 고치기'}`, () => settle((one) => one.suggested, row.noYear ? null : `${yearOfDate(row.read)}으로 읽힌 것을 고쳤습니다.`), { class: 'complete' }),
-        button(`${yearOfDate(row.date)}${row.noYear ? '이에요' : '이 맞아요'}`, () => settle((one) => one.date, null))));
+        button(`${yearOfDate(row.date)}${row.noYear ? '이에요' : '이 맞아요'}`, () => settle((one) => one.date, null)),
+        skipButton(row)));
   }
 
   // 금액이 여럿인 날. 앱이 더하거나 고르지 않는다. 은행 내역처럼 나란히 붙은 금액은 한 번 고르면 같은 자리를 다른 날에도 쓴다.
   function amountQuestion(row) {
-    const same = row.isRow ? rows[kind].filter((other) => other.isRow && other.choices?.length === row.choices.length) : [row];
+    const same = row.isRow ? rows[kind].filter((other) => !other.isSkipped && other.isRow && other.choices?.length === row.choices.length) : [row];
     const settle = (choose) => {
       for (const one of same) Object.assign(one, { amount: groupDigits(choose(one.choices)), choices: undefined });
       notice.textContent = '';
@@ -157,14 +173,14 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
       h('div', { class: 'visit-answers' },
         row.choices.map((amount, index) => button(formatMoney(amount), () => settle((amounts) => amounts[index]))),
         row.isRow ? null : button(`모두 더해 ${formatMoney(sum(row.choices))}`, () => settle(sum)),
-        button('직접 적기', () => settle(() => ''))));
+        button('직접 적기', () => settle(() => '')), skipButton(row)));
   }
 
   const placesOf = (data, row) => visitedElsewhere(data, clinic.id, row.date).map(({ name }) => name);
 
   // 그날 이 병원 방문이 없는 약값. 설명은 한 번만 쓰고, 다른 병원에 다녀온 날은 그 병원을 줄에 알린다.
   function aloneBox(data) {
-    const all = rows[kind].filter((row) => !isAsking(row) && stateOf(data, kind, row) === 'alone');
+    const all = rows[kind].filter((row) => !row.isSkipped && !isAsking(row) && stateOf(data, kind, row) === 'alone');
     const alone = all.filter((row) => !row.makesVisit);
     const made = all.length - alone.length;
     const free = alone.filter((row) => placesOf(data, row).length === 0);
@@ -180,6 +196,7 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
   }
 
   function line(data, row) {
+    if (row.isSkipped) return skippedLine(row);
     if (row.suggested) return question(row);
     if (row.choices && !row.isDoubtful) return amountQuestion(row);
     const state = stateOf(data, kind, row);

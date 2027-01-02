@@ -135,6 +135,11 @@ export default async function check(open) {
   await button('복사한 글자 붙여넣기').click();
   await app.submit();
   await app.has('테두리가 있는 줄을 먼저 정해 주세요');
+  // 묻는 줄은 답하지 않고 뺄 수 있고, 다시 체크하면 다시 묻는다.
+  await button('이날은 빼기').click();
+  await app.has('3건 넣기 · 24,000원');
+  await app.has('4월 15일 뺐음');
+  await page.locator('.visit-line').filter({ hasText: '뺐음' }).getByRole('checkbox').click();
   await button('모두 더해 6,500원').click();
   await app.has('4건 넣기 · 30,500원');
   await app.submit();
