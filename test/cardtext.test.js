@@ -2,7 +2,7 @@
 // 못 읽으면 비우거나 묻고, 틀린 금액은 내지 않아야 한다. 새로 못 읽는 모양을 만나면 TEXTS에 지어낸 글로 더한다.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readCardText } from '../js/rules/pastvisits.js';
+import { readRecords } from '../js/paste/records.js';
 
 const TODAY = '2027-01-02';
 const TRUTH = [['2026-12-03', 12300], ['2026-10-15', 8900], ['2026-08-20', 105000], ['2026-06-11', 7000]];
@@ -66,7 +66,7 @@ const NOISE = {
   '점 뒤 빈칸':t=>t.replace(/(\d{2,4})\.(\d\d)\.(\d\d)/g,'$1. $2. $3')
 };
 
-const pairs = (text) => readCardText(text, TODAY).rows.map((row) => [row.suggested ?? row.date, row.amount]);
+const pairs = (text) => readRecords(text, TODAY).rows.map((row) => [row.suggested ?? row.date, row.amount]);
 const isTrue = ([date, amount]) => amount === null || TRUTH.some(([day, paid]) => day === date && paid === amount);
 
 test('카드 문자, 카드 앱, 은행, 표, 영수증의 여러 모양을 읽는다', () => {
@@ -77,7 +77,7 @@ test('카드 문자, 카드 앱, 은행, 표, 영수증의 여러 모양을 읽�
       else assert.deepEqual(found, TRUTH, `${name} (${noise})`);
     }
   }
-  for (const name of ASKED) assert.ok(readCardText(TEXTS[name], TODAY).rows.every(({ choices, isRow }, index) => isRow && choices[0] === TRUTH[index][1]), name);
+  for (const name of ASKED) assert.ok(readRecords(TEXTS[name], TODAY).rows.every(({ choices, isRow }, index) => isRow && choices[0] === TRUTH[index][1]), name);
 });
 
 test('금액이나 날짜 하나가 빠져도 다른 날의 금액을 가져오지 않는다', () => {

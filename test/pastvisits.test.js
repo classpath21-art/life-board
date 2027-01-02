@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readRecords } from '../js/paste/records.js';
 import { createItem, emptyData, validateData } from '../js/rules/items.js';
-import { addPastVisits, parsePastVisits, pastVisitState, readCardText, removePastVisits, visitedElsewhere } from '../js/rules/pastvisits.js';
+import { addPastVisits, parsePastVisits, pastVisitState, removePastVisits, visitedElsewhere } from '../js/rules/pastvisits.js';
 
 const TODAY = '2027-01-01';
 const DAYS = ['2026.12.17', '2026.11.05', '2026.10.08'];
 const MONEY = ['10,000원', '10,500원', '9,000원'];
 const TOP = '2:14\n가맹점 검색결과\n예시\n직접입력 | 최신순\n총 3건\n2026.01.01~2026.12.31\n';
 const EXPECTED = [['2026-12-17', 10000], ['2026-11-05', 10500], ['2026-10-08', 9000]];
-const read = (text) => readCardText(text, TODAY);
+const read = (text) => readRecords(text, TODAY);
 const pairs = (text) => read(text).rows.map(({ date, amount }) => [date, amount]);
 
 test('카드 내역은 글자가 놓인 차례가 달라도 날짜와 금액을 짝짓는다', () => {

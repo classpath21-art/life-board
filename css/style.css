@@ -997,6 +997,7 @@ summary > .fold-mark { flex: none; }
 
 /* 지난 납부 넣기. 달, 날, 금액을 한 줄에 놓는다. */
 .past-steps { margin-top: 1rem; }
+.past-by-hand { margin-top: 1rem; }
 .past-row { display: grid; grid-template-columns: 2.75rem 4.75rem minmax(0, 1fr); align-items: center; gap: 0.25rem 0.5rem; padding-block: 0.5rem; }
 .past-head { color: var(--muted); }
 .past-row .field { display: flex; align-items: center; margin: 0; }

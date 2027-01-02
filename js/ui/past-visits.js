@@ -2,7 +2,10 @@
 // 복사한 글은 버튼을 누를 때만 읽고 저장하지 않는다. 적은 것은 다른 화면을 보고 와도 넣을 때까지 남는다.
 
 import { todayLocal } from '../rules/dates.js';
-import { parsePastVisits, pastVisitState, readCardText, visitedElsewhere } from '../rules/pastvisits.js';
+import { createAsk } from '../paste/ask.js';
+import { createPasteBox } from '../paste/box.js';
+import { readRecords } from '../paste/records.js';
+import { parsePastVisits, pastVisitState, visitedElsewhere } from '../rules/pastvisits.js';
 import { button, h } from './dom.js';
 import { createChoiceField, dateInput, moneyInput } from './field.js';
 import { COST_METHOD_CHOICES, formatDate, formatFullDate, formatMoney, groupDigits } from './format.js';
@@ -25,15 +28,9 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
   let kind = 'clinic';
   let errors = {};
   let lastId = 0;
-  let isTyping = false;
 
   const choices = h('div', { class: 'choices', role: 'group', 'aria-label': '넣을 돈' });
-  const hint = h('p', { class: 'hint' });
-  const privacy = h('p', { class: 'hint' }, '붙여넣은 글자는 저장하지 않습니다.');
-  const notice = h('p', { class: 'past-notice', role: 'status' });
-  const text = h('textarea', { rows: '4', autocomplete: 'off', 'aria-label': '복사한 글자' });
-  const typing = h('div', { class: 'past-typing field' }, text, button('글자에서 찾기', () => take(text.value)));
-  const paste = button([icon('note'), '복사한 글자 붙여넣기'], readClipboard);
+  const box = createPasteBox({ hint: HINT.clinic, onText: take, parts: { h, button, icon } });
   const list = h('div');
   const method = createChoiceField('past-method', '낸 방법', COST_METHOD_CHOICES, 'card', (value) => { methods[kind] = value; render(); });
   const formError = h('p', { class: 'field-error', role: 'alert', hidden: true });
@@ -48,7 +45,10 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
     const state = pastVisitState(data, clinic.id, type, date, today(), { joined, amount: amount === '' ? null : Number(amount.replace(/\D/g, '')) });
     return state === 'mark' && methods[type] === '' ? 'saved' : state;
   };
-  const isAsking = (row) => !row.isSkipped && Boolean(row.suggested || row.isDoubtful || row.choices);
+  const { isAsking, question } = createAsk({
+    rowsOf: () => rows[kind], onSettle, word: '낸', parts: { h, button },
+    format: { day: (date) => formatDate(date, today()), fullDate: formatFullDate, money: formatMoney, input: groupDigits },
+  });
   // 그날 방문이 없는 약값은 사용자가 체크해야 방문을 새로 만들어 넣는다.
   const canTake = (state, row) => ['new', 'fill', 'mark'].includes(state) || (state === 'alone' && row.makesVisit);
   const picked = () => {
@@ -56,28 +56,23 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
     return KINDS.flatMap(([type]) => rows[type].filter((row) => row.isOn && !row.isSkipped && !isAsking(row) && canTake(stateOf(data, type, row), row)).map((row) => ({ ...row, kind: type, state: stateOf(data, type, row) })));
   };
 
-  async function readClipboard() {
-    let copied = null;
-    try {
-      copied = await navigator.clipboard.readText();
-    } catch {
-      // 허용하지 않았거나 읽을 수 없는 브라우저이면 직접 붙여넣게 한다.
-    }
-    if (copied === null || copied.trim() === '') {
-      isTyping = true;
-      notice.textContent = copied === null ? '복사한 글자를 읽지 못했습니다. 아래 칸을 길게 눌러 붙여넣으세요.' : '복사한 글자가 없습니다. 카드 내역의 글자를 먼저 복사해 오세요.';
-      render();
-      return;
-    }
-    take(copied);
+  function onSettle(row) {
+    sortRows();
+    box.tell('');
+    render();
+    list.querySelector(`[data-row="${row.id}"] input`)?.focus();
+  }
+
+  function sortRows() {
+    const placeOf = (row) => row.suggested ?? row.date;
+    rows[kind].sort((a, b) => (placeOf(a) === placeOf(b) ? 0 : placeOf(a) < placeOf(b) ? 1 : -1));
   }
 
   function take(copied) {
-    const found = readCardText(copied, today());
+    const found = readRecords(copied, today());
     if (found.rows.length === 0) {
-      notice.textContent = '날짜를 찾지 못했습니다. 카드 내역의 날짜와 금액이 모두 들어가게 복사했는지 확인하거나, 직접 적어 주세요.';
-      render();
-      return;
+      box.tell('날짜를 찾지 못했습니다. 카드 내역의 날짜와 금액이 모두 들어가게 복사했는지 확인하거나, 직접 적어 주세요.');
+      return false;
     }
     const known = new Set(rows[kind].flatMap(({ date, read }) => [date, read]));
     const keysOf = (row) => (row.noYear && row.suggested ? [row.suggested] : [row.date, row.suggested]);
@@ -86,12 +81,11 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
       lastId += 1;
       rows[kind].push({ id: lastId, date, amount: groupDigits(amount ?? ''), isOn: !isCancelled, note: noteOf({ isCancelled, isDoubtful }), isManual: Boolean(isDoubtful), isDoubtful, suggested, noYear, choices: amounts, isRow, read: noYear ? undefined : date });
     }
-    const placeOf = (row) => row.suggested ?? row.date;
-    rows[kind].sort((a, b) => (placeOf(a) === placeOf(b) ? 0 : placeOf(a) < placeOf(b) ? 1 : -1));
+    sortRows();
     const asked = fresh.filter(({ suggested, isDoubtful }) => suggested || isDoubtful).length;
     const many = fresh.filter((row) => row.choices).length;
     const repeated = found.rows.length - fresh.length;
-    notice.textContent = [
+    box.tell([
       fresh.length > 0 ? `${fresh.length}일을 찾았습니다.` : '새로 찾은 날이 없습니다.',
       fresh.length > 0 && repeated > 0 ? `앞에서 찾은 ${repeated}일은 그대로 두었습니다.` : null,
       asked > 0 ? `${found.rows.some(({ noYear }) => noYear) ? '연도를 확인할' : '잘못 읽은 것 같은'} 날짜가 ${asked}일 있습니다. 아래에서 확인해 주세요.` : null,
@@ -99,11 +93,10 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
       many > 0 ? `금액이 여럿이라 골라야 할 날이 ${many}일 있습니다.` : null,
       fresh.some((row) => row.amount === null && !row.choices) ? '금액을 확실히 알 수 없는 날은 비워 두었습니다. 금액을 적어 주세요.' : null,
       found.expected !== null && found.expected !== found.found ? `카드 내역은 ${found.expected}건인데 ${found.found}건을 찾았습니다. 빠진 것이 없는지 보세요.` : null,
-    ].filter(Boolean).join(' ');
-    text.value = '';
-    isTyping = false;
+    ].filter(Boolean).join(' '));
     errors = {};
     render();
+    return true;
   }
 
   // 사진의 글자는 잘못 읽힐 수 있다. 앱이 고치지 않고 추천만 하며 사용자가 정한다.
@@ -119,12 +112,6 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
     list.querySelector(`[data-row="${lastId}"] input[type="date"]`).focus();
   }
 
-  const skipButton = (row) => button('이날은 빼기', () => {
-    row.isSkipped = true;
-    render();
-    list.querySelector(`[data-row="${row.id}"] input`)?.focus();
-  });
-
   // 묻는 줄을 답하지 않고 뺀 것. 다시 체크하면 다시 묻는다.
   function skippedLine(row) {
     const date = row.suggested ?? row.date;
@@ -132,48 +119,6 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
       h('label', {}, h('input', { type: 'checkbox', onchange: () => { row.isSkipped = false; render(); list.querySelector(`[data-row="${row.id}"] button`)?.focus(); } }),
         h('span', {}, `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일`)),
       h('span', { class: 'hint visit-skip' }, '뺐음'));
-  }
-
-  // 잘못 읽은 것 같은 날짜. 추천하는 날로 고칠지 읽은 그대로 둘지 묻는다.
-  function question(row) {
-    const yearOfDate = (date) => `${Number(date.slice(0, 4))}년`;
-    // 연도가 없는 글에서는 같은 해로 추천한 줄을 한 번에 정한다.
-    const same = row.noYear ? rows[kind].filter((other) => !other.isSkipped && other.noYear && other.suggested?.slice(0, 4) === row.suggested.slice(0, 4)) : [row];
-    const settle = (choose, note) => {
-      for (const one of same) Object.assign(one, { date: choose(one), suggested: undefined, note: [note, one.note].filter(Boolean).join(' ') || null });
-      rows[kind].sort((a, b) => ((a.suggested ?? a.date) < (b.suggested ?? b.date) ? 1 : (a.suggested ?? a.date) > (b.suggested ?? b.date) ? -1 : 0));
-      notice.textContent = '';
-      render();
-      list.querySelector(`[data-row="${row.id}"] input`)?.focus();
-    };
-    return h('li', { class: 'visit-line visit-question', 'data-row': row.id },
-      row.noYear
-        ? h('p', {}, h('strong', {}, `${Number(row.date.slice(5, 7))}월 ${Number(row.date.slice(8))}일은 몇 년인가요?`), ` 연도가 적혀 있지 않습니다. 놓인 차례를 보면 ${yearOfDate(row.suggested)} 같습니다.`, row.amount ? ` 금액은 ${row.amount}원입니다.` : null, same.length > 1 ? ` 고르면 같은 해로 보이는 ${same.length}일에 함께 씁니다.` : null)
-        : h('p', {}, h('strong', {}, `${formatFullDate(row.date)}로 읽혔습니다.`), ` 다른 날짜를 보면 ${formatFullDate(row.suggested)} 같습니다.`, row.amount ? ` 금액은 ${row.amount}원입니다.` : null),
-      h('div', { class: 'visit-answers' },
-        button(`${yearOfDate(row.suggested)}${row.noYear ? '이에요' : '으로 고치기'}`, () => settle((one) => one.suggested, row.noYear ? null : `${yearOfDate(row.read)}으로 읽힌 것을 고쳤습니다.`), { class: 'complete' }),
-        button(`${yearOfDate(row.date)}${row.noYear ? '이에요' : '이 맞아요'}`, () => settle((one) => one.date, null)),
-        skipButton(row)));
-  }
-
-  // 금액이 여럿인 날. 앱이 더하거나 고르지 않는다. 은행 내역처럼 나란히 붙은 금액은 한 번 고르면 같은 자리를 다른 날에도 쓴다.
-  function amountQuestion(row) {
-    const same = row.isRow ? rows[kind].filter((other) => !other.isSkipped && other.isRow && other.choices?.length === row.choices.length) : [row];
-    const settle = (choose) => {
-      for (const one of same) Object.assign(one, { amount: groupDigits(choose(one.choices)), choices: undefined });
-      notice.textContent = '';
-      render();
-      list.querySelector(`[data-row="${row.id}"] input`)?.focus();
-    };
-    const sum = (amounts) => amounts.reduce((total, amount) => total + amount, 0);
-    const why = row.choices.length === 1 ? '다른 날에는 금액이 여럿인데 이날은 하나뿐입니다. 잔액이 아닌지 보세요.'
-      : row.isRow ? '출금과 잔액이 함께 적힌 것일 수 있습니다.' : '같은 날 나누어 냈거나, 날짜 한 줄이 빠진 것일 수 있습니다.';
-    return h('li', { class: 'visit-line visit-question', 'data-row': row.id },
-      h('p', {}, h('strong', {}, `${formatDate(row.date, today())}에 낸 돈은 얼마인가요?`), ` ${why}`, same.length > 1 ? ` 고르면 ${same.length}일에 같은 자리의 금액을 씁니다.` : null),
-      h('div', { class: 'visit-answers' },
-        row.choices.map((amount, index) => button(formatMoney(amount), () => settle((amounts) => amounts[index]))),
-        row.isRow ? null : button(`모두 더해 ${formatMoney(sum(row.choices))}`, () => settle(sum)),
-        button('직접 적기', () => settle(() => '')), skipButton(row)));
   }
 
   const placesOf = (data, row) => visitedElsewhere(data, clinic.id, row.date).map(({ name }) => name);
@@ -197,8 +142,8 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
 
   function line(data, row) {
     if (row.isSkipped) return skippedLine(row);
-    if (row.suggested) return question(row);
-    if (row.choices && !row.isDoubtful) return amountQuestion(row);
+    const asked = question(row);
+    if (asked) return asked;
     const state = stateOf(data, kind, row);
     const name = row.date ? formatDate(row.date, today()) : '새 줄';
     const error = h('p', { class: 'field-error', id: `past-visit-${row.id}-error`, hidden: !errors[row.id] }, errors[row.id] ? `확인: ${Object.values(errors[row.id]).join(' ')}` : '');
@@ -245,12 +190,10 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
   function render() {
     const data = loadData();
     const own = rows[kind];
-    choices.replaceChildren(...KINDS.map(([type, label]) => button(`${label}${rows[type].length > 0 ? ` ${rows[type].length}` : ''}`, () => { kind = type; notice.textContent = ''; render(); choices.querySelector('[aria-pressed="true"]').focus(); }, { 'aria-pressed': String(type === kind) })));
-    hint.textContent = HINT[kind];
-    typing.hidden = !isTyping;
-    privacy.hidden = own.length > 0;
-    notice.hidden = notice.textContent === '';
-    paste.classList.toggle('primary', picked().length === 0);
+    choices.replaceChildren(...KINDS.map(([type, label]) => button(`${label}${rows[type].length > 0 ? ` ${rows[type].length}` : ''}`, () => { kind = type; box.tell(''); render(); choices.querySelector('[aria-pressed="true"]').focus(); }, { 'aria-pressed': String(type === kind) })));
+    box.setHint(HINT[kind]);
+    box.setUsed(own.length > 0);
+    box.paste.classList.toggle('primary', picked().length === 0);
     method.element.hidden = own.length === 0;
     method.control.value = methods[kind];
     list.replaceChildren(...(own.length === 0 ? [] : [aloneBox(data) ?? '', h('ul', { class: 'panel visit-lines' }, own.flatMap((row, index) => [yearOf(row) !== yearOf(own[index - 1]) ? h('li', { class: 'visit-year' }, yearOf(row)) : null, line(data, row)]))]));
@@ -297,7 +240,7 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
     pageHead(['hospital', 'visit'], '지난 방문 넣기', h('p', {}, clinic.name)),
     h('form', { novalidate: true, onsubmit: submit },
       choices,
-      h('div', { class: 'panel past-paste' }, hint, paste, typing, notice, privacy),
+      box.element,
       method.element,
       list,
       h('div', { class: 'past-more' }, button([icon('add'), '직접 한 줄 적기'], addLine)),
