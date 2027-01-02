@@ -58,7 +58,7 @@ export default async function check(open) {
   await app.look('3-mended');
   // 정하지 않으면 넣지 않는다. 고르면 그때 고친다.
   await app.submit();
-  await app.has('잘못 읽은 것 같은 날짜를 먼저 정해 주세요');
+  await app.has('테두리가 있는 줄을 먼저 정해 주세요');
   assert.deepEqual(await visits(), before);
   await button('2026년으로 고치기').click();
   await app.has('2020년으로 읽힌 것을 고쳤습니다');
@@ -120,6 +120,25 @@ export default async function check(open) {
   await app.submit();
   await app.toasted('지난 방문 6건을 넣었습니다');
   assert.equal((await visits()).length, before.length + 5);
+  await app.undo();
+  assert.deepEqual(await visits(), before);
+
+  // 은행 내역처럼 금액이 나란하면 고르게 하고, 한 번 고르면 같은 자리를 다른 날에도 쓴다. 같은 날 두 건은 더할지 묻는다.
+  await start();
+  await copy('2026-09-16 10:25:11 체크카드 예시의원 7,000 0 2,993,000\n2026-07-15 09:07:22 체크카드 예시의원 8,000 0 2,985,000\n2026-05-21 14:31:33 체크카드 예시의원 9,000 0 2,976,000');
+  await button('복사한 글자 붙여넣기').click();
+  await app.has('금액이 여럿이라 골라야 할 날이 3일 있습니다');
+  await app.look('10-amount');
+  await button('7,000원').click();
+  await app.has('3건 넣기 · 24,000원');
+  await copy('2026.04.15\n예시의원 5,000원\n예시카드 10:25\n예시의원 1,500원\n예시카드 10:31');
+  await button('복사한 글자 붙여넣기').click();
+  await app.submit();
+  await app.has('테두리가 있는 줄을 먼저 정해 주세요');
+  await button('모두 더해 6,500원').click();
+  await app.has('4건 넣기 · 30,500원');
+  await app.submit();
+  await app.toasted('지난 방문 4건을 넣었습니다');
   await app.undo();
   assert.deepEqual(await visits(), before);
 

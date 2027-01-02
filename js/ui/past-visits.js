@@ -12,13 +12,13 @@ import { icon } from './icon.js';
 const KINDS = [['clinic', '병원에 낸 돈'], ['pharmacy', '약국에 낸 돈']];
 const SKIPPED = { saved: '이미 넣음', waiting: '예정인 방문 있음', future: '오지 않은 날' };
 const HINT = {
-  clinic: '카드 앱이나 카드 문자에서 병원에 낸 것을 캡처하고, 갤러리에서 글자를 복사해 오세요.',
-  pharmacy: '카드 앱이나 카드 문자에서 약국에 낸 것을 복사해 오세요. 같은 날 방문의 약값으로 들어갑니다.',
+  clinic: '카드 앱, 카드 문자, 은행 내역에서 병원에 낸 것을 캡처하고, 갤러리에서 글자를 복사해 오세요.',
+  pharmacy: '카드 앱, 카드 문자, 은행 내역에서 약국에 낸 것을 복사해 오세요. 같은 날 방문의 약값으로 들어갑니다.',
 };
 
 /** clinic은 병원, loadData()는 지금 데이터, onSave(entries)는 저장 결과를 돌려준다. */
 export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
-  // 줄은 { id, date, amount: 적은 글자, isOn, note, isManual, suggested, isDoubtful }이다. suggested나 isDoubtful이 있으면 사용자가 정할 때까지 넣지 않는다.
+  // 줄은 { id, date, amount: 적은 글자, isOn, note, isManual, suggested, isDoubtful, choices, isRow }이다. suggested나 isDoubtful, choices가 있으면 사용자가 정할 때까지 넣지 않는다.
   const rows = { clinic: [], pharmacy: [] };
   // 낸 방법은 줄마다 묻지 않고 한 번만 고른다. 카드 내역을 붙여넣는 곳이라 카드가 골라져 있다.
   const methods = { clinic: 'card', pharmacy: 'card' };
@@ -48,7 +48,7 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
     const state = pastVisitState(data, clinic.id, type, date, today(), { joined, amount: amount === '' ? null : Number(amount.replace(/\D/g, '')) });
     return state === 'mark' && methods[type] === '' ? 'saved' : state;
   };
-  const isAsking = (row) => Boolean(row.suggested || row.isDoubtful);
+  const isAsking = (row) => Boolean(row.suggested || row.isDoubtful || row.choices);
   // 그날 방문이 없는 약값은 사용자가 체크해야 방문을 새로 만들어 넣는다.
   const canTake = (state, row) => ['new', 'fill', 'mark'].includes(state) || (state === 'alone' && row.makesVisit);
   const picked = () => {
@@ -82,20 +82,22 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
     const known = new Set(rows[kind].flatMap(({ date, read }) => [date, read]));
     const keysOf = (row) => (row.noYear && row.suggested ? [row.suggested] : [row.date, row.suggested]);
     const fresh = found.rows.filter((row) => !keysOf(row).some((date) => date && known.has(date)));
-    for (const { date, amount, isCancelled, count, suggested, isDoubtful, noYear } of fresh) {
+    for (const { date, amount, isCancelled, count, suggested, isDoubtful, noYear, choices: amounts, isRow } of fresh) {
       lastId += 1;
-      rows[kind].push({ id: lastId, date, amount: groupDigits(amount ?? ''), isOn: !isCancelled, note: noteOf({ isCancelled, count, isDoubtful }), isManual: Boolean(isDoubtful), isDoubtful, suggested, noYear, read: noYear ? undefined : date });
+      rows[kind].push({ id: lastId, date, amount: groupDigits(amount ?? ''), isOn: !isCancelled, note: noteOf({ isCancelled, isDoubtful }), isManual: Boolean(isDoubtful), isDoubtful, suggested, noYear, choices: amounts, isRow, read: noYear ? undefined : date });
     }
     const placeOf = (row) => row.suggested ?? row.date;
     rows[kind].sort((a, b) => (placeOf(a) === placeOf(b) ? 0 : placeOf(a) < placeOf(b) ? 1 : -1));
     const asked = fresh.filter(({ suggested, isDoubtful }) => suggested || isDoubtful).length;
+    const many = fresh.filter((row) => row.choices).length;
     const repeated = found.rows.length - fresh.length;
     notice.textContent = [
       fresh.length > 0 ? `${fresh.length}일을 찾았습니다.` : '새로 찾은 날이 없습니다.',
       fresh.length > 0 && repeated > 0 ? `앞에서 찾은 ${repeated}일은 그대로 두었습니다.` : null,
       asked > 0 ? `${found.rows.some(({ noYear }) => noYear) ? '연도를 확인할' : '잘못 읽은 것 같은'} 날짜가 ${asked}일 있습니다. 아래에서 확인해 주세요.` : null,
       asked === 0 && fresh.some(({ noYear }) => noYear) ? '연도가 적혀 있지 않아 가장 가까운 지난날로 보았습니다.' : null,
-      found.rows[0].amount === null ? '날짜와 금액의 짝을 맞추지 못했습니다. 금액을 적어 주세요.' : null,
+      many > 0 ? `금액이 여럿이라 골라야 할 날이 ${many}일 있습니다.` : null,
+      fresh.some((row) => row.amount === null && !row.choices) ? '금액을 확실히 알 수 없는 날은 비워 두었습니다. 금액을 적어 주세요.' : null,
       found.expected !== null && found.expected !== found.found ? `카드 내역은 ${found.expected}건인데 ${found.found}건을 찾았습니다. 빠진 것이 없는지 보세요.` : null,
     ].filter(Boolean).join(' ');
     text.value = '';
@@ -105,10 +107,9 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
   }
 
   // 사진의 글자는 잘못 읽힐 수 있다. 앱이 고치지 않고 추천만 하며 사용자가 정한다.
-  const noteOf = ({ isCancelled, count, isDoubtful }) => [
+  const noteOf = ({ isCancelled, isDoubtful }) => [
     isDoubtful ? '다른 날짜와 차례가 맞지 않습니다. 날짜를 고치거나 지워 주세요.' : null,
     isCancelled ? '취소가 섞여 있어 빼 두었습니다.' : null,
-    count > 1 ? `같은 날 ${count}건을 더했습니다.` : null,
   ].filter(Boolean).join(' ') || null;
 
   function addLine() {
@@ -139,6 +140,26 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
         button(`${yearOfDate(row.date)}${row.noYear ? '이에요' : '이 맞아요'}`, () => settle((one) => one.date, null))));
   }
 
+  // 금액이 여럿인 날. 앱이 더하거나 고르지 않는다. 은행 내역처럼 나란히 붙은 금액은 한 번 고르면 같은 자리를 다른 날에도 쓴다.
+  function amountQuestion(row) {
+    const same = row.isRow ? rows[kind].filter((other) => other.isRow && other.choices?.length === row.choices.length) : [row];
+    const settle = (choose) => {
+      for (const one of same) Object.assign(one, { amount: groupDigits(choose(one.choices)), choices: undefined });
+      notice.textContent = '';
+      render();
+      list.querySelector(`[data-row="${row.id}"] input`)?.focus();
+    };
+    const sum = (amounts) => amounts.reduce((total, amount) => total + amount, 0);
+    const why = row.choices.length === 1 ? '다른 날에는 금액이 여럿인데 이날은 하나뿐입니다. 잔액이 아닌지 보세요.'
+      : row.isRow ? '출금과 잔액이 함께 적힌 것일 수 있습니다.' : '같은 날 나누어 냈거나, 날짜 한 줄이 빠진 것일 수 있습니다.';
+    return h('li', { class: 'visit-line visit-question', 'data-row': row.id },
+      h('p', {}, h('strong', {}, `${formatDate(row.date, today())}에 낸 돈은 얼마인가요?`), ` ${why}`, same.length > 1 ? ` 고르면 ${same.length}일에 같은 자리의 금액을 씁니다.` : null),
+      h('div', { class: 'visit-answers' },
+        row.choices.map((amount, index) => button(formatMoney(amount), () => settle((amounts) => amounts[index]))),
+        row.isRow ? null : button(`모두 더해 ${formatMoney(sum(row.choices))}`, () => settle(sum)),
+        button('직접 적기', () => settle(() => ''))));
+  }
+
   const placesOf = (data, row) => visitedElsewhere(data, clinic.id, row.date).map(({ name }) => name);
 
   // 그날 이 병원 방문이 없는 약값. 설명은 한 번만 쓰고, 다른 병원에 다녀온 날은 그 병원을 줄에 알린다.
@@ -160,6 +181,7 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
 
   function line(data, row) {
     if (row.suggested) return question(row);
+    if (row.choices && !row.isDoubtful) return amountQuestion(row);
     const state = stateOf(data, kind, row);
     const name = row.date ? formatDate(row.date, today()) : '새 줄';
     const error = h('p', { class: 'field-error', id: `past-visit-${row.id}-error`, hidden: !errors[row.id] }, errors[row.id] ? `확인: ${Object.values(errors[row.id]).join(' ')}` : '');
@@ -227,7 +249,7 @@ export function createPastVisits({ clinic, loadData, onSave, onCancel }) {
     if (left) {
       kind = left.type;
       render();
-      formError.textContent = '잘못 읽은 것 같은 날짜를 먼저 정해 주세요.';
+      formError.textContent = '테두리가 있는 줄을 먼저 정해 주세요.';
       formError.hidden = false;
       list.querySelector(`[data-row="${left.row.id}"] :is(button, input)`).focus();
       return;
