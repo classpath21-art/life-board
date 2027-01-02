@@ -28,7 +28,7 @@ import { previousPayment } from './rules/payments.js';
 import { findDeposit, nextPendingMonth, payDate, pensionCatalog, removeDeposit, restoreDeposit, saveDeposit, undoSaveDeposit } from './rules/pensions.js';
 import { themeAt } from './rules/theme.js';
 import { particle } from './rules/words.js';
-import { createFolderStore, createKeeper, createStore } from './storage/store.js';
+import { createFolderStore, createPhotoStore, createKeeper, createStore } from './storage/store.js';
 import { pickFolder, saveToFolder } from './ui/backup-folder.js';
 import { isBackupPassword, lockText, makeBackupKey, unlockText } from './ui/backup-lock.js';
 import { askFilePassword, askNewPassword, createBackupLockPage } from './ui/backup-lock-setting.js';
@@ -77,6 +77,8 @@ import { pinSearches, useVoiceFields } from './ui/voice-field.js';
 import { useVoiceFill } from './ui/voice-fill.js';
 import { canHash } from './ui/secret.js';
 import { askNote, createNotesPage } from './ui/notes.js';
+import { createOutingPage } from './ui/outing.js';
+import { createPhotoBackupPage, createPhotos } from './ui/photo-backup.js';
 import { createQuestionsPage } from './ui/questions.js';
 import { createVisitLog } from './ui/visit-log.js';
 import { createSettings } from './ui/settings.js';
@@ -108,6 +110,7 @@ const DOUBLE_TAP_MS = 700;
 
 const store = createStore();
 const folderStore = createFolderStore();
+const photos = createPhotos({ store: createPhotoStore(), onChange: () => { if (current && (current === views.backup || current === views.photoBackup)) refresh(); } });
 const keeper = createKeeper();
 const container = document.getElementById('view');
 const addButton = document.getElementById('add');
@@ -197,6 +200,7 @@ async function setBackupFolder(folder, onUndo = null) {
     return;
   }
   backupFolder = folder;
+  await photos.forgetSaved();
   afterChange(`이제 백업을 ${folder ? `${folder.name} 폴더` : '다운로드 폴더'}에 저장합니다.`, onUndo);
 }
 
@@ -207,6 +211,12 @@ const backupKeyReady = folderStore.loadKey().then((key) => {
   if (key) refresh();
 });
 const getBackupLock = () => ({ isOn: store.loadBackupLock(), key: backupKey });
+
+// 사진을 백업하지 않았으면 기록을 백업할 때 함께 알린다.
+function photoReminder(data) {
+  const unsaved = photos.status(data.notes)?.unsaved ?? 0;
+  return unsaved > 0 ? ` 아직 백업하지 않은 나들이 사진이 ${unsaved}장 있습니다. 사진 백업에서 저장하세요.` : '';
+}
 
 // 확인을 받고 고른 폴더나 다운로드 폴더에 백업 파일을 저장한다. 성공하면 message에 저장한 곳을 담고, 그만두면 null.
 async function saveBackupFile() {
@@ -235,7 +245,7 @@ async function saveBackupFile() {
   const saved = store.saveLastBackup(today);
   if (!saved.ok) return saved;
   refresh();
-  return { ok: true, message };
+  return { ok: true, message: message + photoReminder(loaded.data) };
 }
 
 // 교체한 뒤 다른 변경이 없을 때만 교체 전 데이터로 돌아간다.
@@ -424,6 +434,7 @@ async function eraseAll() {
   if (!result.ok) return result;
   await folderStore.save(null);
   await folderStore.saveKey(null);
+  await photos.clear();
   backupFolder = null;
   backupKey = null;
   addForm = null;
@@ -757,6 +768,34 @@ const actions = {
   },
   /** 일기·아이디어. */
   notes: () => navigate('notes'),
+  /** 나들이만 보는 화면으로 바로 연다. */
+  outings: () => navigate('notes', { shown: 'outing' }),
+  openOuting: (id) => navigate('outing', id),
+  /** 고른 구분과 보던 때를 기억해, 나들이를 크게 보고 돌아오면 그대로 보여준다. */
+  keepNotes(id) {
+    shownState = { name: 'notes', id };
+    history.replaceState(shownState, '');
+  },
+  async savePhoto({ photoId, date }) {
+    const bytes = await photos.loadFull(photoId);
+    if (bytes) downloadText(`나들이-${date}.jpg`, bytes, 'image/jpeg');
+    showToast(bytes ? '사진을 다운로드 폴더에 내려받습니다.' : '사진이 이 휴대폰에 없습니다.', { isError: !bytes });
+  },
+  photoBackup: () => navigate('photoBackup'),
+  /** tell(글)은 얼마나 했는지 알린다. 잘못되었으면 결과를 돌려주어 화면에 쓴다. */
+  async savePhotos(tell) {
+    await Promise.all([folderReady, backupKeyReady]);
+    const { isOn: isLocked, key } = getBackupLock();
+    if (isLocked && !key) return { ok: false, error: { code: 'no-key', message: '백업을 잠그는 열쇠를 찾지 못해 저장하지 않았습니다. 백업 파일 잠금에서 비밀번호를 다시 정해 주세요.' } };
+    const result = await photos.save(loadData().notes, { folder: backupFolder, isLocked, key }, tell);
+    if (result.ok) showToast(result.message, { keep: true });
+    return result;
+  },
+  async restorePhotos(files, tell) {
+    const result = await photos.restore(files, loadData().notes, tell);
+    if (result?.ok) showToast(result.message, { keep: true });
+    return result;
+  },
   /** 적었으면 true. 못 적었으면 알린다. */
   addNote: (fields) => changeNotes((data) => addNote(data, fields), '적었습니다.'),
   /** onSaved(날짜)는 화면이 그 달을 보여주게 한다. */
@@ -764,7 +803,7 @@ const actions = {
     if (isDoubleTap()) return;
     let result = null;
     let before = null;
-    const answer = await askNote(note, (fields) => {
+    const answer = await askNote(note, photos, (fields) => {
       result = change((data) => {
         before = data.notes;
         return updateNote(data, note.id, fields);
@@ -775,7 +814,7 @@ const actions = {
       onSaved(result.data.notes.find(({ id }) => id === note.id).date);
       afterNotes(result, before, '고쳤습니다.');
     }
-    if (answer === 'delete' && await confirmDeleteNote(note.text)) changeNotes((data) => removeNote(data, note.id), '삭제했습니다.');
+    if (answer === 'delete' && await confirmDeleteNote(note.place ? `${note.place}\n${note.text}`.trim() : note.text)) changeNotes((data) => removeNote(data, note.id), '삭제했습니다.');
   },
   install: () => installer.start(installer.state().way),
   closeInstall() {
@@ -1026,10 +1065,10 @@ const installer = createInstaller({
   },
 });
 
-const context = { getInstall: installer.state, load: store.load, loadFolds: store.loadFolds, foldMemory, loadLastBackup: store.loadLastBackup, loadBackupCycle: store.loadBackupCycle, getKeepState: keeper.state, getBackupFolder: () => backupFolder, getBackupLock, loadTheme: store.loadTheme, loadLetters: store.loadLetters, loadSunStyle: store.loadSunStyle, loadFavorites: store.loadFavorites, loadMeasurePlace: store.loadMeasurePlace, loadMeasureView: store.loadMeasureView, saveMeasureView: store.saveMeasureView, loadMeasureClinic: store.loadMeasureClinic, loadDirectVoice: store.loadDirectVoice, loadVoiceWait: store.loadVoiceWait, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
+const context = { photos, getInstall: installer.state, load: store.load, loadFolds: store.loadFolds, foldMemory, loadLastBackup: store.loadLastBackup, loadBackupCycle: store.loadBackupCycle, getKeepState: keeper.state, getBackupFolder: () => backupFolder, getBackupLock, loadTheme: store.loadTheme, loadLetters: store.loadLetters, loadSunStyle: store.loadSunStyle, loadFavorites: store.loadFavorites, loadMeasurePlace: store.loadMeasurePlace, loadMeasureView: store.loadMeasureView, saveMeasureView: store.saveMeasureView, loadMeasureClinic: store.loadMeasureClinic, loadDirectVoice: store.loadDirectVoice, loadVoiceWait: store.loadVoiceWait, loadReadAloud: store.loadReadAloud, loadLock: store.loadLock, saveLock: store.saveLock, keys: createLockKeys(store), actions };
 const views = {
   board: createBoard(context), flow: createFlow(context), list: createList(context), settings: createSettings(context),
-  theme: createThemePage(context), letters: createLettersPage(context), sun: createSunPage(context), measures: createMeasuresPage(context), favorites: createFavoritesPage(context), folds: createFoldsPage(context), voice: createVoicePage(context), reading: createReadPage(context), backup: createBackupPage(context), backupLock: createBackupLockPage(context), backupCycle: createBackupCyclePage(context), about: createAboutPage(context), version: createVersionPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
+  theme: createThemePage(context), letters: createLettersPage(context), sun: createSunPage(context), measures: createMeasuresPage(context), favorites: createFavoritesPage(context), folds: createFoldsPage(context), voice: createVoicePage(context), reading: createReadPage(context), backup: createBackupPage(context), photoBackup: createPhotoBackupPage(context), backupLock: createBackupLockPage(context), backupCycle: createBackupCyclePage(context), about: createAboutPage(context), version: createVersionPage(context), story: createStoryPage(context), lock: createLockPage(context), guide: createGuide(context), help: createHelp(context),
   clinics: createClinicList(context), medicines: createMedicineList(context),
   payees: createPayeeList(context), payKinds: createPayKindList(context), lifeKinds: createLifeKindList(context), payments: createPayments(context),
   pensions: createPensions(context), pensionList: createPensionList(context),
@@ -1296,7 +1335,7 @@ const ADD_BUTTON = {
 const PARENT_VIEW = {
   theme: 'settings', letters: 'settings', sun: 'settings', favorites: 'settings', measures: 'settings', measureCompare: 'settings', folds: 'settings', voice: 'settings', reading: 'settings', backup: 'settings', backupLock: 'settings', backupCycle: 'settings', about: 'settings', version: 'settings', story: 'settings', lock: 'settings', help: 'settings', guide: 'settings', calories: 'settings',
   clinics: 'settings', clinic: 'settings', medicines: 'settings', medicine: 'settings', allergy: 'settings', hospital: 'settings', questions: 'settings', doseTimes: 'settings', doses: 'settings', pension: 'settings', pensionList: 'settings', pastDeposits: 'settings', flow: 'list', payCategory: 'payments', payTrend: 'payments', meter: 'payments', claims: 'payments', medicalYear: 'payments',
-  payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', lifeKinds: 'settings', lifeKind: 'settings', notes: 'settings', pastPayments: 'settings', pastVisits: 'settings', visitLog: 'settings',
+  payees: 'settings', payee: 'settings', payKinds: 'settings', payKind: 'settings', lifeKinds: 'settings', lifeKind: 'settings', notes: 'settings', outing: 'settings', photoBackup: 'settings', pastPayments: 'settings', pastVisits: 'settings', visitLog: 'settings',
 };
 
 function show(name, id) {
@@ -1313,7 +1352,8 @@ function show(name, id) {
   if (name === 'payCategory') view = createPayCategory(context, id);
   if (name === 'claims') view = createClaims(context, id);
   if (name === 'meter') view = createMeter(context, id);
-  if (name === 'notes') view = createNotesPage(context); // 열 때마다 새로 시작한다.
+  if (name === 'notes') view = createNotesPage(context, id); // 열 때마다 새로 시작한다.
+  if (name === 'outing') view = createOutingPage(context, id);
   if (name === 'medicalYear') view = createMedicalYear(context, id);
   if (name === 'payTrend') view = createPayTrend(context, id);
   if (name === 'doses') view = createDoseHistory(context, id === 'board');
@@ -1355,8 +1395,8 @@ addButton.addEventListener('click', () => ADD_BUTTON[shownName][1]());
 
 // 지킬 일정이나 연금이 생기면 앱을 열 때마다 한 번 저장 보호를 요청한다. 처음 연 빈 앱에서는 묻지 않는다.
 function askToKeep() {
-  const { items, pensions } = loadData();
-  if (keepAsked || items.length + pensions.length === 0) return;
+  const { items, pensions, notes } = loadData();
+  if (keepAsked || items.length + pensions.length + notes.length === 0) return;
   keepAsked = true;
   keeper.request();
 }
@@ -1445,6 +1485,9 @@ setInterval(() => { if (moment() !== shownMoment) refresh(); }, DAY_CHECK_MS);
 
 guardDoubleTap();
 lock.start();
+// 읽지 못한 기록으로 정리하면 쓰는 사진까지 지우게 되므로 그때는 정리하지 않는다.
+const loadedNotes = store.load();
+photos.start(loadedNotes.ok ? loadedNotes.data.notes : null);
 navigate('board', null, true);
 
 // 오프라인 실행과 새 버전 알림. 등록하지 못해도 앱은 그대로 쓸 수 있다.

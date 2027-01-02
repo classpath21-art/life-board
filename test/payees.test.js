@@ -154,5 +154,5 @@ test('내는 방법은 자동이체, 카드 납부, 직접 납부이고 버전 2
   assert.equal(validateData(data), null);
   assert.notEqual(validateData({ ...data, payees: [{ ...data.payees[0], method: 'cash' }] }), null);
   const old = { ...add({ method: 'auto' }), schemaVersion: 26 };
-  assert.deepEqual(upgradeData(old), { ...old, schemaVersion: 28 });
+  assert.deepEqual(upgradeData(old), { ...old, schemaVersion: 29 });
 });

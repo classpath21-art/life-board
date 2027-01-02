@@ -55,7 +55,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
       group('record', ['note', 'evening'], '적고 보는 것', '혈압 · 일기 · 청구 · 가스비',
         row('heart', 'visit', '혈압·혈당·검사', measureNote, actions.measures),
         row('calendar', 'bedtime', '복용 기록', '최근 7일', actions.doses),
-        row('note', 'evening', '일기·아이디어', noteNote, actions.notes),
+        row('note', 'evening', '일기·아이디어·나들이', noteNote, actions.notes),
         row('food', 'noon', '칼로리·당 찾기', '음식 이름으로', actions.calories),
         row('card', 'payment', '실손보험 청구', claimNote, actions.claims),
         row('hospital', 'visit', '한 해 의료비 정리', '진료비와 약값', () => actions.medicalYear(todayLocal().slice(0, 4))),
@@ -92,7 +92,7 @@ export function createSettings({ load, loadLastBackup, loadTheme, loadLetters, l
     status.hidden = result.ok;
     clinicNote.textContent = result.ok ? `${result.data.clinics.length}곳 · 전화번호, 주소` : '전화번호, 주소';
     medicineNote.textContent = result.ok ? `${result.data.medicines.length}종 · 복용 방법, 먹는 때` : '복용 방법, 먹는 때';
-    noteNote.textContent = result.ok && result.data.notes.length > 0 ? `${result.data.notes.length}개 · 짧은 메모` : '짧은 메모';
+    noteNote.textContent = result.ok && result.data.notes.length > 0 ? `${result.data.notes.length}개 · 짧은 메모와 사진` : '짧은 메모와 사진';
     measureNote.textContent = result.ok ? `${result.data.measures.length + result.data.labs.length}건 · 평균, 흐름` : '평균, 흐름';
     payeeNote.textContent = result.ok ? `${result.data.payees.length}개 · 기관, 납입 만기` : '기관, 납입 만기';
     pensionNote.textContent = result.ok ? `${result.data.pensions.length}개 · 회사, 보증 기간` : '회사, 보증 기간';

@@ -10,7 +10,7 @@ import { icon } from './icon.js';
 const NOT_HERE = new Set(['voice-text', 'bill-paste', 'medicine-paste', 'confirm-word', 'reset-word', 'recovery-code', 'theme-light', 'theme-dark',
   'medicine-name', 'medicine-directions', 'medicine-dosage', 'allergy-name']);
 // 이미 지난 일의 날짜라, 연도나 달을 말하지 않으면 지난날로 본다.
-const PAST = new Set(['paid-date', 'paidDate', 'claim-date', 'claim-received', 'deposit-date', 'measure-date', 'lab-date', 'reading-date', 'note-date', 'schedule-anchor']);
+const PAST = new Set(['paid-date', 'paidDate', 'claim-date', 'claim-received', 'deposit-date', 'measure-date', 'lab-date', 'reading-date', 'note-date', 'outing-date', 'schedule-anchor']);
 
 let fields = null;
 
