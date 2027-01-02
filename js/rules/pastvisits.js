@@ -17,7 +17,11 @@ const SHORT_DATE = new RegExp(`(?<![\\d.,:/-])(\\d{1,2})(?:${SEP}|\\s?월\\s?)(\
 // 찾은 기간(2026.01.01~2026.12.31)은 다녀온 날이 아니다.
 const PERIOD = new RegExp(`${FULL}\\s?[~∼〜]\\s?(?:${FULL}|\\d{1,2}[./-]\\d{1,2})`, 'g');
 const MONEY = /(?<![\d,.])([-−]\s?)?(\d{1,3}(?:,\s?\d{3})+|\d{3,8}(?=\s?원))(?![\d,])\s?원?/g;
-const TOTAL = /(?:합계|총\s?액|총|이용\s?금액|결제\s?금액)\s*[:：]?\s*[-−]?[\d,]+\s?원/g;
+// 낸 돈이 아닌 금액. 카드 문자에는 누적 금액과 잔액이 함께 온다.
+const TOTAL = /(?:합계|총|누적|잔액|한도)\s?(?:이용|사용|결제)?\s?(?:금?액)?\s*[:：]?\s*[-−]?[\d,]+\s?원/g;
+// 카드 문자의 낸 날. "거래시간 3/05 10:25"처럼 이름이 앞에 있거나 시각이 뒤에 있다. 시각은 잘려 있을 수 있다.
+const SPENT = '(?<![\\d.,:/-])(\\d{1,2})\\s?[./-]\\s?(\\d{1,2})';
+const MESSAGE_DATE = new RegExp(`(?:거래|승인|이용|결제|사용)\\s?(?:시간|일시|일자|일)\\s*[:：]?\\s*${SPENT}(?!\\d)|${SPENT}\\s+\\d{1,2}\\s?[:.]`, 'g');
 const CANCEL = /취소|환불/;
 
 const toDate = (year, month, day) => `${year.length === 2 ? `20${year}` : year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
@@ -28,10 +32,31 @@ function pastDate(month, day, today) {
   return [year, year - 1].map((value) => toDate(String(value), month, day)).find((date) => date <= today && isValidDate(date)) ?? '';
 }
 
+// 연도가 없는 날짜들의 연도를 놓인 차례로 정한다. 새것부터 놓였는데 1월 뒤에 11월이 오면 앞선 해다.
+// 차례를 알 수 없으면 가장 가까운 지난날로 본다. 차례로 정한 해가 그것과 다르면 suggested로 추천만 한다.
+function guessYears(entries, today) {
+  const near = entries.map((entry) => ({ ...entry, date: pastDate(entry.month, entry.day, today), noYear: true })).filter(({ date }) => date !== '');
+  const steps = near.slice(1).map(({ date }, index) => Math.sign(date.slice(5).localeCompare(near[index].date.slice(5))));
+  const [up, down] = [steps.filter((step) => step > 0).length, steps.filter((step) => step < 0).length];
+  if (near.length < 3 || Math.max(up, down) < Math.min(up, down) * 2) return near;
+  const fromNew = down > up ? near : near.toReversed();
+  let last = null;
+  const settled = fromNew.map((entry) => {
+    let { date } = entry;
+    while (last !== null && date > last) date = `${Number(date.slice(0, 4)) - 1}${date.slice(4)}`;
+    if (isValidDate(date)) last = date;
+    return date === entry.date || !isValidDate(date) ? entry : { ...entry, suggested: date };
+  });
+  return down > up ? settled : settled.toReversed();
+}
+
 function findDates(text, today) {
+  // 카드 문자에서는 낸 날만 본다. 문자 화면의 날짜 구분선(2025년 1월 2일)은 낸 날이 아니다.
+  const messages = [...text.matchAll(MESSAGE_DATE)].map((match) => ({ index: match.index, month: match[1] ?? match[3], day: match[2] ?? match[4] }));
+  if (messages.length > 0) return guessYears(messages, today);
   const full = [...text.matchAll(FULL_DATE)].map((match) => ({ index: match.index, date: toDate(match[1], match[2], match[3]) }));
-  const dates = full.length > 0 ? full : [...text.matchAll(SHORT_DATE)].map((match) => ({ index: match.index, date: pastDate(match[1], match[2], today) }));
-  return dates.filter(({ date }) => isValidDate(date));
+  if (full.length > 0) return full.filter(({ date }) => isValidDate(date));
+  return guessYears([...text.matchAll(SHORT_DATE)].map((match) => ({ index: match.index, month: match[1], day: match[2] })), today);
 }
 
 // 글에 적힌 조회 기간. 없거나 날짜가 아니면 null.
@@ -64,6 +89,13 @@ const FAR_DAYS = 730;
  * 연도만 바꿔 기간과 차례에 모두 맞는 날이 하나뿐이면 그날을 suggested로 추천한다. 날짜는 바꾸지 않는다. 추천할 수 없으면 isDoubtful로 알린다.
  */
 function settleYears(dates, period, today) {
+  // 연도가 없는 날짜는 이미 차례로 정했다. 기간이 적혀 있으면 그 안의 해가 먼저다.
+  if (dates.some(({ noYear }) => noYear)) {
+    return dates.map(({ suggested, ...entry }) => {
+      const inPeriod = period ? [entry.date, suggested, `${period.from.slice(0, 4)}${entry.date.slice(4)}`].find((date) => date && isValidDate(date) && date >= period.from && date <= period.to) : undefined;
+      return inPeriod ? { ...entry, date: inPeriod } : { ...entry, ...(suggested && { suggested }) };
+    });
+  }
   const isInside = (date) => date <= today && (!period || (date >= period.from && date <= period.to));
   const known = dates.map(({ date }) => (isInside(date) ? date : null));
   const [down, up] = [inOrder(known, (a, b) => a >= b), inOrder(known, (a, b) => a <= b)];
@@ -87,9 +119,9 @@ function settleYears(dates, period, today) {
 }
 
 /**
- * 글에서 [{ date, amount, isCancelled, count, suggested?, isDoubtful? }]를 날짜가 늦은 것부터 찾는다. 같은 날의 금액은 더하고 count에 건수를 둔다.
+ * 글에서 [{ date, amount, isCancelled, count, suggested?, isDoubtful?, noYear? }]를 날짜가 늦은 것부터 찾는다. 같은 날의 금액은 더하고 count에 건수를 둔다.
  * 날짜와 금액의 짝을 정하지 못하면 amount가 모두 null이다. 취소가 섞인 날은 isCancelled이고 사용자가 고르게 한다.
- * suggested는 연도를 잘못 읽은 것으로 보일 때 추천하는 날이고, isDoubtful은 추천할 날이 없지만 믿기 어려운 줄이다. 둘 다 사용자가 정한다.
+ * noYear는 글에 연도가 없어 앱이 정한 것이다. suggested는 연도를 잘못 읽은 것으로 보일 때 추천하는 날이고, isDoubtful은 추천할 날이 없지만 믿기 어려운 줄이다. 둘 다 사용자가 정한다.
  * expected는 글에 "총 11건"처럼 적힌 건수(없으면 null), found는 찾은 결제의 수다. 둘이 다르면 빠진 것이 있을 수 있다.
  */
 export function readCardText(raw, today) {
@@ -102,14 +134,14 @@ export function readCardText(raw, today) {
   const isUnder = dates.length > 0 && under.every((own) => own.length > 0) && !(amounts[0]?.index < dates[0].index);
   const isPaired = !isUnder && dates.length > 0 && dates.length === amounts.length;
   const pairs = dates.flatMap((entry, order) => {
-    const doubt = { ...(entry.suggested && { suggested: entry.suggested }), ...(entry.isDoubtful && { isDoubtful: true }) };
+    const doubt = { ...(entry.noYear && { noYear: true }), ...(entry.suggested && { suggested: entry.suggested }), ...(entry.isDoubtful && { isDoubtful: true }) };
     if (isUnder) return under[order].map((own) => ({ ...own, ...doubt, date: entry.date, isCancelled: own.isMinus || CANCEL.test(text.slice(entry.index, dates[order + 1]?.index)) }));
     if (isPaired) return [{ ...amounts[order], ...doubt, date: entry.date, isCancelled: amounts[order].isMinus || CANCEL.test(text) }];
     return [{ ...doubt, date: entry.date, amount: null, isCancelled: CANCEL.test(text) }];
   });
   const rows = new Map();
-  for (const { date, amount, isCancelled, suggested, isDoubtful } of pairs) {
-    const doubt = { ...(suggested && { suggested }), ...(isDoubtful && { isDoubtful }) };
+  for (const { date, amount, isCancelled, suggested, isDoubtful, noYear } of pairs) {
+    const doubt = { ...(noYear && { noYear }), ...(suggested && { suggested }), ...(isDoubtful && { isDoubtful }) };
     const row = rows.get(date);
     if (!row) rows.set(date, { date, amount, isCancelled, count: 1, ...doubt });
     else rows.set(date, { ...row, ...doubt, amount: row.amount === null ? null : row.amount + amount, isCancelled: row.isCancelled || isCancelled, count: row.count + 1 });
@@ -123,6 +155,7 @@ export function readCardText(raw, today) {
 /**
  * 그 날짜에 넣을 수 있는지. kind는 clinic(병원에 낸 돈)이나 pharmacy(약국에 낸 돈), joined는 함께 새로 넣을 방문의 날짜들이다.
  * amount는 적은 금액(모르면 null)이다.
+ * 이 병원에 그날 방문이 없으면 alone이고, 사용자가 고르면 약값만 있는 방문을 새로 만들 수 있다.
  * new 새 방문, fill 이미 있는 방문의 빈 금액 채우기, mark 같은 금액이 이미 있고 낸 방법만 비어 있음, saved 이미 금액이 있음, waiting 아직 다녀왔다고 기록하지 않은 방문이 있음, alone 약값을 붙일 방문이 없음, future 오지 않은 날.
  */
 export function pastVisitState(data, clinicId, kind, date, today, { joined = [], amount = null } = {}) {
@@ -132,8 +165,15 @@ export function pastVisitState(data, clinicId, kind, date, today, { joined = [],
   if (visited.some((item) => item[COST_OF[kind]] === null)) return 'fill';
   if (visited.some((item) => item[COST_OF[kind]] === amount && item[METHOD_OF[kind]] === null)) return 'mark';
   if (visited.length > 0) return 'saved';
-  if (kind === 'pharmacy') return joined.includes(date) ? 'fill' : 'alone';
-  return own.some((item) => item.completedAt === null && item.dueDate === date) ? 'waiting' : 'new';
+  if (kind === 'pharmacy' && joined.includes(date)) return 'fill';
+  if (own.some((item) => item.completedAt === null && item.dueDate === date)) return 'waiting';
+  return kind === 'pharmacy' ? 'alone' : 'new';
+}
+
+/** 그날 다녀온 다른 병원들. 약국에 낸 돈을 다른 병원에 넣으려는 것인지 알려 줄 때 쓴다. */
+export function visitedElsewhere(data, clinicId, date) {
+  const ids = new Set(data.items.filter((item) => item.type === 'visit' && item.clinicId !== clinicId && item.completedAt !== null && visitDate(item) === date).map((item) => item.clinicId));
+  return data.clinics.filter(({ id }) => ids.has(id));
 }
 
 /** rows는 [{ id, date, amount: 적은 글자 }]. 성공: { ok: true, rows: [{ id, date, amount }] }, 실패: { ok: false, errors: { id: { date나 amount: 쉬운 설명 } } } */
@@ -157,7 +197,7 @@ export function parsePastVisits(rows, today) {
 }
 
 /**
- * entries는 [{ kind, date, amount, method: 낸 방법이나 null }]. 이미 다녀온 방문이 있으면 빈 금액과 낸 방법만 채우고, 없으면 그날 다녀온 방문을 새로 만든다.
+ * entries는 [{ kind, date, amount, method: 낸 방법이나 null, makesVisit: 약값만 있는 방문을 만들지 }]. 이미 다녀온 방문이 있으면 빈 금액과 낸 방법만 채우고, 없으면 그날 다녀온 방문을 새로 만든다.
  * 적혀 있는 금액은 바꾸지 않는다. 하나라도 넣을 수 없으면 아무것도 바꾸지 않는다.
  * added는 되돌릴 때 쓰는 { items: 새로 만든 방문, filled: [{ id, before, after: 채운 항목 }] }이다. 최근 등록에 지난 것이 나오지 않게 목록의 앞에 넣는다.
  */
@@ -167,10 +207,10 @@ export function addPastVisits(data, clinicId, entries, today, createId) {
   const made = new Set();
   const filled = [];
   // 약값은 같은 때 새로 만든 방문에도 붙으므로 병원에 낸 돈을 먼저 넣는다.
-  for (const { kind, date, amount, method = null } of entries.toSorted((a, b) => (a.kind === b.kind ? 0 : a.kind === 'clinic' ? -1 : 1))) {
+  for (const { kind, date, amount, method = null, makesVisit = false } of entries.toSorted((a, b) => (a.kind === b.kind ? 0 : a.kind === 'clinic' ? -1 : 1))) {
     const [key, methodKey] = [COST_OF[kind], METHOD_OF[kind]];
     const state = pastVisitState({ ...data, items }, clinicId, kind, date, today, { amount });
-    if (state === 'new') {
+    if (state === 'new' || (state === 'alone' && makesVisit)) {
       const item = { ...createItem({ type: 'visit', clinicId, dueDate: date }, createId?.()), completedAt: date, [key]: amount, [methodKey]: method };
       made.add(item.id);
       items = [item, ...items];
