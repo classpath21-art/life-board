@@ -6,7 +6,7 @@ import { medicalYear, visitCost } from '../rules/medical.js';
 import { isHidden, itemTitle } from '../rules/names.js';
 import { button, h } from './dom.js';
 import { createFoldState, foldGroup } from './fold.js';
-import { formatDate, formatMoney, formatVisitCost } from './format.js';
+import { COST_METHOD_LABEL, formatDate, formatMoney, formatVisitCost } from './format.js';
 import { backTo, pageHead } from './heading.js';
 import { icon } from './icon.js';
 import { storageProblem } from './problem.js';
@@ -45,7 +45,7 @@ export function createMedicalYear({ load, actions }, { year: start, from = null 
 
   function content(data, today) {
     const summary = medicalYear(data, year);
-    const { total, treatment, medicine, visits, clinics, months, missing, received } = summary;
+    const { total, treatment, medicine, visits, clinics, months, methods, missing, received } = summary;
     const nameOf = (visit) => (isHidden(visit, data) ? HIDDEN : itemTitle(visit, data));
     const fact = (label, amount) => h('p', { class: 'pay-line' }, h('span', {}, label), h('strong', { class: 'pay-amount' }, formatMoney(amount)));
     return [
@@ -56,9 +56,11 @@ export function createMedicalYear({ load, actions }, { year: start, from = null 
         rows(clinics.map((entry) => costRow(entry.clinic?.name ?? HIDDEN, entry)))) : h('p', { class: 'none' }, '이 해에 적은 병원비가 없습니다.'),
       months.length > 0 ? foldGroup(folds, 'months', { picture: 'calendar', tone: 'visit', title: '달마다', count: `${months.length}개월`, line: '병원비를 낸 달' },
         rows(months.map((entry) => costRow(`${Number(entry.month.slice(5))}월`, entry)))) : null,
+      methods.length > 0 ? foldGroup(folds, 'methods', { picture: 'card', tone: 'visit', title: '낸 방법별', count: `${methods.filter(({ method }) => method).length}가지`, line: '카드, 현금, 계좌이체' },
+        rows(methods.map(({ method, total: sum }) => h('div', { class: 'entry-box' }, h('span', { class: 'row-text' }, line(COST_METHOD_LABEL[method] ?? '적지 않음', formatMoney(sum))))))) : null,
       visits.length > 0 ? foldGroup(folds, 'visits', { picture: 'list', tone: 'visit', title: '다녀온 날마다', count: `${visits.length}건`, line: '영수증과 견줄 때' },
         rows(visits.map((visit) => h('div', { class: 'entry-box' }, h('span', { class: 'row-text' },
-          line(formatDate(visitDate(visit), today), formatMoney(visitCost(visit))), note(nameOf(visit)), note(formatVisitCost(visit))))))) : null,
+          line(formatDate(visitDate(visit), today), formatMoney(visitCost(visit))), note(nameOf(visit)), note(formatVisitCost(visit, { withMethod: true }))))))) : null,
       missing.length > 0 ? foldGroup(folds, 'missing', { picture: 'note', tone: 'visit', title: '금액을 적지 않은 방문', count: `${missing.length}건`, line: '합계에 들어 있지 않음' },
         rows(missing.map((visit) => h('button', { type: 'button', class: 'row', onclick: () => actions.edit(visit.id) },
           h('span', { class: 'row-text' }, h('strong', {}, nameOf(visit)), h('span', { class: 'pay-line' }, note(formatDate(visitDate(visit), today)), rowAction('병원비 적기'))))))) : null,

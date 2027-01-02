@@ -1066,6 +1066,7 @@ body:has(.version) > .update { display: none; }
 .past-paste { display: grid; gap: 0.75rem; }
 .past-paste > * { margin: 0; }
 .past-paste > button { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+.past-paste + .field { margin: 1rem 0 0.75rem; }
 .past-typing { display: grid; gap: 0.5rem; margin: 0; }
 .past-typing textarea { width: 100%; max-height: 12rem; }
 .past-notice { font-weight: 600; }

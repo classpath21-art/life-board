@@ -23,6 +23,9 @@ const STATUS_LABEL = {
 export const CATEGORY_LABEL = {
   housing: '주거·공과금', insurance: '보험', telecom: '통신', tax: '세금', finance: '금융', other: '구독·기타', medical: '의료비',
 };
+/** 병원비를 낸 방법. 고르는 버튼에는 짧게 쓴다. */
+export const COST_METHOD_LABEL = { card: '카드', cash: '현금', transfer: '계좌이체' };
+export const COST_METHOD_CHOICES = [['', '안 적음'], ['card', '카드'], ['cash', '현금'], ['transfer', '이체']];
 export const METHOD_LABEL = { auto: '자동이체', card: '카드 납부', manual: '직접 납부' };
 
 export const PENSION_KIND_LABEL = {
@@ -65,9 +68,10 @@ export function formatSchedule({ kind, days, weekdays }) {
 export const formatWeekday = (date) => WEEKDAYS[weekday(date)];
 
 /** 방문에 적은 병원비. 둘 다 적었으면 나누어 보여준다. */
-export function formatVisitCost({ treatmentCost, medicineCost }) {
+export function formatVisitCost({ treatmentCost, medicineCost, treatmentMethod, medicineMethod }, { withMethod = false } = {}) {
   if (treatmentCost === null && medicineCost === null) return '병원비 미입력';
-  return [treatmentCost === null ? null : `진료비 ${formatMoney(treatmentCost)}`, medicineCost === null ? null : `약값 ${formatMoney(medicineCost)}`].filter(Boolean).join(' · ');
+  const how = (method) => (withMethod && method ? ` (${COST_METHOD_LABEL[method]})` : '');
+  return [treatmentCost === null ? null : `진료비 ${formatMoney(treatmentCost)}${how(treatmentMethod)}`, medicineCost === null ? null : `약값 ${formatMoney(medicineCost)}${how(medicineMethod)}`].filter(Boolean).join(' · ');
 }
 
 /** 'YYYY-MM' */

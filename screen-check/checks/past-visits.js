@@ -38,8 +38,13 @@ export default async function check(open) {
   await copy(CARD);
   await button('복사한 글자 붙여넣기').click();
   await app.has('3일을 찾았습니다. 카드 내역은 4건인데 3건을 찾았습니다');
+  // 낸 방법은 한 번만 고른다. 같은 금액을 넣어 둔 날에는 낸 방법만 더한다.
+  await app.has('낸 방법만 더함');
+  await app.has('3건 넣기 · 19,000원');
+  await button('안 적음').click();
   await app.has('이미 넣음');
   await app.has('2건 넣기 · 19,000원');
+  await button('카드').click();
   await button('복사한 글자 붙여넣기').click();
   await app.has('새로 찾은 날이 없습니다');
   await app.look('3-found');
@@ -49,7 +54,7 @@ export default async function check(open) {
   await button('복사한 글자 붙여넣기').click();
   await app.has('잘못 읽은 것 같은 날짜가 2일 있습니다');
   await app.has('2020년 5월 16일 (토)로 읽혔습니다. 다른 날짜를 보면 2026년 5월 16일 (토) 같습니다');
-  await app.has('8건 넣기 · 61,000원');
+  await app.has('9건 넣기 · 61,000원');
   await app.look('3-mended');
   // 정하지 않으면 넣지 않는다. 고르면 그때 고친다.
   await app.submit();
@@ -57,9 +62,9 @@ export default async function check(open) {
   assert.deepEqual(await visits(), before);
   await button('2026년으로 고치기').click();
   await app.has('2020년으로 읽힌 것을 고쳤습니다');
-  await app.has('9건 넣기 · 68,000원');
+  await app.has('10건 넣기 · 68,000원');
   await main.getByLabel('다녀온 날').fill('2026-04-11');
-  await app.has('10건 넣기 · 75,000원');
+  await app.has('11건 넣기 · 75,000원');
   await app.menu('현황판');
   await page.reload();
   await start();
@@ -71,7 +76,8 @@ export default async function check(open) {
   await copy(PHARMACY);
   await button('복사한 글자 붙여넣기').click();
   await app.has('이날 방문 없음');
-  await app.has('2건 넣기 · 29,000원');
+  await app.has('3건 넣기 · 29,000원');
+  await button('현금').click();
   await app.look('4-pharmacy');
 
   // 빈 금액은 그 칸에 알리고 아무것도 넣지 않는다. 다른 화면을 보고 와도 남는다.
@@ -86,10 +92,11 @@ export default async function check(open) {
   await start();
   await main.getByLabel('8월 29일 (토) 진료비').fill('12000');
   await app.submit();
-  await app.toasted('지난 방문 3건을 넣었습니다');
+  await app.toasted('지난 방문 4건을 넣었습니다');
   const added = (await visits()).filter(({ id }) => !before.some((visit) => visit.id === id));
-  assert.deepEqual(added.map((visit) => [visit.dueDate, visit.completedAt, visit.treatmentCost, visit.medicineCost]).sort(), [
-    ['2026-08-29', '2026-08-29', 12000, null], ['2026-10-10', '2026-10-10', 9000, 4800], ['2026-12-19', '2026-12-19', 10000, 5200]]);
+  assert.deepEqual(added.map((visit) => [visit.dueDate, visit.completedAt, visit.treatmentCost, visit.treatmentMethod, visit.medicineCost, visit.medicineMethod]).sort(), [
+    ['2026-08-29', '2026-08-29', 12000, 'card', null, null], ['2026-10-10', '2026-10-10', 9000, 'card', 4800, 'cash'], ['2026-12-19', '2026-12-19', 10000, 'card', 5200, 'cash']]);
+  assert.equal((await visits()).find(({ id }) => id === 'past').treatmentMethod, 'card');
   await app.undo();
   assert.deepEqual(await visits(), before);
 

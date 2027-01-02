@@ -12,8 +12,8 @@ import { itemTitle } from '../rules/names.js';
 import { createBillPaste } from './bill-paste.js';
 import { callLink } from './call.js';
 import { button, h } from './dom.js';
-import { addBeside, createField, dateInput, moneyInput, numberInput, showErrors, timeInput } from './field.js';
-import { CYCLE_HINT, CYCLE_LABEL, DUE_LABEL, MEDICINE_COST_HINT, REPEAT_LABEL, TYPE_LABEL, formatFullDate, groupDigits } from './format.js';
+import { addBeside, createChoiceField, createField, dateInput, moneyInput, numberInput, showErrors, timeInput } from './field.js';
+import { COST_METHOD_CHOICES, CYCLE_HINT, CYCLE_LABEL, DUE_LABEL, MEDICINE_COST_HINT, REPEAT_LABEL, TYPE_LABEL, formatFullDate, groupDigits } from './format.js';
 import { backTo, pageHead } from './heading.js';
 import { KIND_ICON, kindIcon } from './kind.js';
 import { fillLifeKinds, kindButtons } from './life.js';
@@ -82,6 +82,8 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     paidDate: createField('paidDate', '낸 날', dateInput(), 'calendar'),
     treatmentCost: createField('treatmentCost', '진료비 (원, 선택)', moneyInput(), 'card'),
     medicineCost: createField('medicineCost', '약값 (원, 선택)', moneyInput(), 'pill'),
+    treatmentMethod: createChoiceField('treatmentMethod', '진료비를 낸 방법', COST_METHOD_CHOICES),
+    medicineMethod: createChoiceField('medicineMethod', '약값을 낸 방법', COST_METHOD_CHOICES),
     advice: createField('advice', '들은 말 (선택)', h('textarea', { rows: '3' }), 'note'),
     time: createField('time', '시간 (선택)', timeInput(), 'clock'),
     repeat: createField('repeat', '반복', h('select', {},
@@ -176,7 +178,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     fields.lifeKindId.element,
     info,
     billPaste,
-    ['title', 'dueDate', 'startDate', 'amount', 'paidDate', 'time', 'treatmentCost', 'medicineCost', 'advice', 'repeat', 'months'].map((name) => fields[name].element),
+    ['title', 'dueDate', 'startDate', 'amount', 'paidDate', 'time', 'treatmentCost', 'treatmentMethod', 'medicineCost', 'medicineMethod', 'advice', 'repeat', 'months'].map((name) => fields[name].element),
     period.element,
     medicineCostNote,
     preview,
@@ -221,7 +223,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     const visible = new Set(TYPE_FIELDS[type]);
     if (visible.has('repeat') && fields.repeat.control.value === 'everyNMonths') visible.add('months');
     if (isPaid) visible.add('paidDate');
-    if (isVisited) ['treatmentCost', 'medicineCost', 'advice'].forEach((name) => visible.add(name));
+    if (isVisited) ['treatmentCost', 'treatmentMethod', 'medicineCost', 'medicineMethod', 'advice'].forEach((name) => visible.add(name));
     for (const [name, field] of Object.entries(fields)) field.element.hidden = !visible.has(name);
     period.element.hidden = type !== 'medicine';
     medicineCostNote.hidden = type !== 'medicine';
@@ -370,6 +372,7 @@ export function createForm({ previous = null, initial = null, loadData, loadDire
     showCall();
     if (isVisited) fields.advice.control.value = previous.advice;
     if (isVisited) for (const name of ['treatmentCost', 'medicineCost']) fields[name].control.value = groupDigits(previous[name] ?? '');
+    if (isVisited) for (const name of ['treatmentMethod', 'medicineMethod']) fields[name].control.value = previous[name] ?? '';
   } else {
     if (initial?.from) fill(initial.from);
     else period.fill(null);

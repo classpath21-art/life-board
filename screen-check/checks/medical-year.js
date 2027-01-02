@@ -52,8 +52,15 @@ export default async function check(open) {
   await main.locator('button.row').filter({ hasText: '병원비 적기' }).click();
   assert.ok(await page.locator('.back-to').filter({ hasText: '의료비 정리' }).isVisible());
   await page.locator('#medicineCost').fill('5000');
+  await main.getByRole('group', { name: '약값을 낸 방법' }).getByRole('button', { name: '현금', exact: true }).click();
+  await app.look('5-edit');
   await app.submit();
   await app.has('낸 의료비 87,000원');
+  // 낸 방법을 하나라도 적으면 방법별로 모아 보여준다.
+  await button(/^낸 방법별/).click();
+  await app.has('현금 5,000원 적지 않음 82,000원');
+  await app.has('약값 5,000원 (현금)');
+  await app.look('6-methods');
   await app.hasNot('금액을 적지 않은 방문');
 
   // 해를 옮긴다. 올해보다 뒤로는 가지 않는다.

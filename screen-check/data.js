@@ -25,7 +25,7 @@ export const pension = (id, name, extra = {}) => ({
   guaranteeYears: null, coverage: '', amount: 111000, bank: '예시은행', memo: '', sensitive: false, ...extra,
 });
 const visit = (id, clinicId, dueDate, extra = {}) => ({
-  ...base, id, type: 'visit', clinicId, dueDate, time: null, repeat: null, treatmentCost: null, medicineCost: null, advice: '', ...extra,
+  ...base, id, type: 'visit', clinicId, dueDate, time: null, repeat: null, treatmentCost: null, medicineCost: null, treatmentMethod: null, medicineMethod: null, advice: '', ...extra,
 });
 
 /** 일 년쯤 쓴 모습. 기록이 쌓여도 화면이 길어지지 않는지 볼 때 쓴다. */

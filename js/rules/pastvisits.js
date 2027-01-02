@@ -7,7 +7,8 @@ import { parseAmount } from './form.js';
 import { createItem } from './items.js';
 import { removeUnchanged } from './pastpayments.js';
 
-export const COST_OF = { clinic: 'treatmentCost', pharmacy: 'medicineCost' };
+const COST_OF = { clinic: 'treatmentCost', pharmacy: 'medicineCost' };
+const METHOD_OF = { clinic: 'treatmentMethod', pharmacy: 'medicineMethod' };
 
 const SEP = '\\s?[./-]\\s?';
 const FULL = `(20\\d{2}|(?<![\\d:])\\d{2})(?:${SEP}|\\s?년\\s?)(\\d{1,2})(?:${SEP}|\\s?월\\s?)(\\d{1,2})(?![\\d:,])`;
@@ -121,13 +122,16 @@ export function readCardText(raw, today) {
 
 /**
  * 그 날짜에 넣을 수 있는지. kind는 clinic(병원에 낸 돈)이나 pharmacy(약국에 낸 돈), joined는 함께 새로 넣을 방문의 날짜들이다.
- * new 새 방문, fill 이미 있는 방문의 빈 금액 채우기, saved 이미 금액이 있음, waiting 아직 다녀왔다고 기록하지 않은 방문이 있음, alone 약값을 붙일 방문이 없음, future 오지 않은 날.
+ * amount는 적은 금액(모르면 null)이다.
+ * new 새 방문, fill 이미 있는 방문의 빈 금액 채우기, mark 같은 금액이 이미 있고 낸 방법만 비어 있음, saved 이미 금액이 있음, waiting 아직 다녀왔다고 기록하지 않은 방문이 있음, alone 약값을 붙일 방문이 없음, future 오지 않은 날.
  */
-export function pastVisitState(data, clinicId, kind, date, today, joined = []) {
+export function pastVisitState(data, clinicId, kind, date, today, { joined = [], amount = null } = {}) {
   if (date > today) return 'future';
   const own = data.items.filter((item) => item.type === 'visit' && item.clinicId === clinicId);
   const visited = own.filter((item) => item.completedAt !== null && visitDate(item) === date);
-  if (visited.length > 0) return visited.some((item) => item[COST_OF[kind]] === null) ? 'fill' : 'saved';
+  if (visited.some((item) => item[COST_OF[kind]] === null)) return 'fill';
+  if (visited.some((item) => item[COST_OF[kind]] === amount && item[METHOD_OF[kind]] === null)) return 'mark';
+  if (visited.length > 0) return 'saved';
   if (kind === 'pharmacy') return joined.includes(date) ? 'fill' : 'alone';
   return own.some((item) => item.completedAt === null && item.dueDate === date) ? 'waiting' : 'new';
 }
@@ -153,9 +157,9 @@ export function parsePastVisits(rows, today) {
 }
 
 /**
- * entries는 [{ kind, date, amount }]. 이미 다녀온 방문이 있으면 빈 금액만 채우고, 없으면 그날 다녀온 방문을 새로 만든다.
+ * entries는 [{ kind, date, amount, method: 낸 방법이나 null }]. 이미 다녀온 방문이 있으면 빈 금액과 낸 방법만 채우고, 없으면 그날 다녀온 방문을 새로 만든다.
  * 적혀 있는 금액은 바꾸지 않는다. 하나라도 넣을 수 없으면 아무것도 바꾸지 않는다.
- * added는 되돌릴 때 쓰는 { items: 새로 만든 방문, filled: [{ id, key, amount }] }이다. 최근 등록에 지난 것이 나오지 않게 목록의 앞에 넣는다.
+ * added는 되돌릴 때 쓰는 { items: 새로 만든 방문, filled: [{ id, before, after: 채운 항목 }] }이다. 최근 등록에 지난 것이 나오지 않게 목록의 앞에 넣는다.
  */
 export function addPastVisits(data, clinicId, entries, today, createId) {
   if (!data.clinics.some(({ id }) => id === clinicId)) return { ok: false, error: { code: 'not-found', message: '병원을 찾을 수 없습니다.' } };
@@ -163,17 +167,19 @@ export function addPastVisits(data, clinicId, entries, today, createId) {
   const made = new Set();
   const filled = [];
   // 약값은 같은 때 새로 만든 방문에도 붙으므로 병원에 낸 돈을 먼저 넣는다.
-  for (const { kind, date, amount } of entries.toSorted((a, b) => (a.kind === b.kind ? 0 : a.kind === 'clinic' ? -1 : 1))) {
-    const key = COST_OF[kind];
-    const state = pastVisitState({ ...data, items }, clinicId, kind, date, today);
+  for (const { kind, date, amount, method = null } of entries.toSorted((a, b) => (a.kind === b.kind ? 0 : a.kind === 'clinic' ? -1 : 1))) {
+    const [key, methodKey] = [COST_OF[kind], METHOD_OF[kind]];
+    const state = pastVisitState({ ...data, items }, clinicId, kind, date, today, { amount });
     if (state === 'new') {
-      const item = { ...createItem({ type: 'visit', clinicId, dueDate: date }, createId?.()), completedAt: date, [key]: amount };
+      const item = { ...createItem({ type: 'visit', clinicId, dueDate: date }, createId?.()), completedAt: date, [key]: amount, [methodKey]: method };
       made.add(item.id);
       items = [item, ...items];
-    } else if (state === 'fill') {
-      const visit = items.find((item) => item.type === 'visit' && item.clinicId === clinicId && item.completedAt !== null && visitDate(item) === date && item[key] === null);
-      items = items.map((item) => (item === visit ? { ...item, [key]: amount } : item));
-      if (!made.has(visit.id)) filled.push({ id: visit.id, key, amount });
+    } else if (state === 'fill' || state === 'mark') {
+      const visit = items.find((item) => item.type === 'visit' && item.clinicId === clinicId && item.completedAt !== null && visitDate(item) === date
+        && (state === 'fill' ? item[key] === null : item[key] === amount && item[methodKey] === null));
+      const after = { [key]: amount, [methodKey]: method };
+      items = items.map((item) => (item === visit ? { ...item, ...after } : item));
+      if (!made.has(visit.id)) filled.push({ id: visit.id, before: { [key]: visit[key], [methodKey]: null }, after });
     } else return { ok: false, error: { code: state, message: '이미 넣었거나 넣을 수 없는 날이 있어 넣지 않았습니다.' } };
   }
   return { ok: true, data: { ...data, items }, added: { items: items.filter(({ id }) => made.has(id)), filled } };
@@ -183,9 +189,9 @@ export function addPastVisits(data, clinicId, entries, today, createId) {
 export function removePastVisits(data, added) {
   const { list, kept } = removeUnchanged(data.items, added.items);
   let changed = 0;
-  const items = added.filled.reduce((rest, { id, key, amount }) => {
+  const items = added.filled.reduce((rest, { id, before, after }) => {
     const visit = rest.find((item) => item.id === id);
-    if (visit?.[key] === amount) return rest.map((item) => (item === visit ? { ...item, [key]: null } : item));
+    if (visit && Object.entries(after).every(([key, value]) => visit[key] === value)) return rest.map((item) => (item === visit ? { ...item, ...before } : item));
     if (visit) changed += 1;
     return rest;
   }, list);

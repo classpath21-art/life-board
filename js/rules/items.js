@@ -3,13 +3,13 @@
 import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 27;
+export const SCHEMA_VERSION = 28;
 
 const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses', 'questions', 'measures', 'measureRanges', 'claims', 'labTests', 'labs', 'meterReadings', 'lifeKinds', 'notes'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
 const TYPE_KEYS = {
   payment: ['payeeId', 'amount', 'repeat', 'skipped'],
-  visit: ['clinicId', 'time', 'repeat', 'treatmentCost', 'medicineCost', 'advice'],
+  visit: ['clinicId', 'time', 'repeat', 'treatmentCost', 'medicineCost', 'treatmentMethod', 'medicineMethod', 'advice'],
   medicine: ['startDate', 'days', 'months', 'clinicId', 'medicineId'],
   life: ['lifeKindId', 'time', 'repeat'],
 };
@@ -66,6 +66,9 @@ const PAY_KINDS = [
 /** 계량기가 있는 납부 종류의 id와 쓴 양의 단위. */
 export const METER_KINDS = { gas: 'm³', electricity: 'kWh', water: 'm³' };
 export const MAX_READING = 9999999;
+
+/** 병원비를 낸 방법. 화면에 보이는 순서다. 적지 않았으면 null이다. */
+export const COST_METHODS = ['card', 'cash', 'transfer'];
 
 /** 짧은 메모의 구분과 글자 수의 한도. */
 export const NOTE_KINDS = ['diary', 'idea'];
@@ -306,6 +309,13 @@ function upgradeTo26(data) {
   return { ...data, schemaVersion: 26, clinics: withAliases(data.clinics), payees: withAliases(data.payees), lifeKinds: withAliases(data.lifeKinds) };
 }
 
+// 27 → 28: 방문에 진료비와 약값을 낸 방법을 더한다. 지금까지는 적지 않았다.
+function upgradeTo28(data) {
+  const items = Array.isArray(data.items)
+    ? data.items.map((item) => (isObject(item) && item.type === 'visit' ? { treatmentMethod: null, medicineMethod: null, ...item } : item)) : data.items;
+  return { ...data, schemaVersion: 28, items };
+}
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -336,6 +346,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 24) upgraded = upgradeTo25(upgraded);
   if (upgraded.schemaVersion === 25) upgraded = upgradeTo26(upgraded);
   if (upgraded.schemaVersion === 26) upgraded = { ...upgraded, schemaVersion: 27 }; // 내는 방법에 카드 납부(card)가 생겼다. 있던 값은 그대로다.
+  if (upgraded.schemaVersion === 27) upgraded = upgradeTo28(upgraded);
   return upgraded;
 }
 
@@ -369,6 +380,8 @@ export function createItem(fields, id = newId()) {
     item.time ??= null;
     item.treatmentCost ??= null;
     item.medicineCost ??= null;
+    item.treatmentMethod ??= null;
+    item.medicineMethod ??= null;
     item.advice ??= '';
   }
   if (item.type === 'life') {
@@ -450,6 +463,9 @@ export function validateItem(item) {
   if (['visit', 'life'].includes(item.type) && item.time !== null && !isTime(item.time)) return '시간은 HH:MM 형식이어야 합니다.';
   if (item.type === 'visit' && [item.treatmentCost, item.medicineCost].some((cost) => cost !== null && !isAmount(cost))) {
     return '진료비와 약값은 0 이상의 정수여야 합니다.';
+  }
+  if (item.type === 'visit' && [[item.treatmentMethod, item.treatmentCost], [item.medicineMethod, item.medicineCost]].some(([method, cost]) => method !== null && (cost === null || !COST_METHODS.includes(method)))) {
+    return '병원비를 낸 방법이 올바르지 않습니다.';
   }
   return validateRepeat(item.repeat, item.dueDate);
 }

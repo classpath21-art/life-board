@@ -3,6 +3,7 @@
 import { findEntry } from './catalog.js';
 import { receivedIn } from './claims.js';
 import { visitDate } from './clinics.js';
+import { COST_METHODS } from './items.js';
 import { isHidden, itemTitle } from './names.js';
 
 export const hasCost = (visit) => visit.treatmentCost !== null || visit.medicineCost !== null;
@@ -47,8 +48,19 @@ const byCost = (visits) => ({
 });
 
 /**
+ * 낸 방법별 합계. [{ method, total }]이고 method는 COST_METHODS의 순서이며 적지 않은 것(null)은 맨 뒤다. 0원인 것은 뺀다.
+ * 낸 방법을 하나도 적지 않았으면 빈 배열이다.
+ */
+function byMethod(visits) {
+  const entries = visits.flatMap((visit) => [[visit.treatmentMethod, visit.treatmentCost], [visit.medicineMethod, visit.medicineCost]]);
+  if (entries.every(([method]) => method === null)) return [];
+  return [...COST_METHODS, null].map((method) => ({ method, total: entries.reduce((sum, [own, cost]) => sum + (own === method ? cost ?? 0 : 0), 0) }))
+    .filter(({ total }) => total > 0);
+}
+
+/**
  * 한 해의 의료비 정리. 다녀온 날이 그 해에 있는 방문만 센다.
- * { total, treatment, medicine, visits, clinics, months, missing, received }. clinics는 medicalByClinic의 순서이고, months는 낸 달만 1월부터이다.
+ * { total, treatment, medicine, visits, clinics, months, methods, missing, received }. methods는 낸 방법별 합계, clinics는 medicalByClinic의 순서이고, months는 낸 달만 1월부터이다.
  * missing은 금액을 적지 않은 방문, received는 그 해에 들어온 보험금(없으면 null)이다. received는 다른 값에서 빼지 않는다.
  */
 export function medicalYear(data, year) {
@@ -59,6 +71,7 @@ export function medicalYear(data, year) {
     ...byCost(visits),
     clinics: (medicalByClinic(data, visited)?.clinics ?? []).map(({ clinic, visits: own }) => ({ clinic, ...byCost(own) })),
     months: months.map((month) => ({ month, ...byCost(visits.filter((visit) => visitDate(visit).startsWith(month))) })),
+    methods: byMethod(visits),
     missing: visited.filter((visit) => !hasCost(visit)),
     received: receivedIn(data, year),
   };
@@ -67,9 +80,9 @@ export function medicalYear(data, year) {
 // 표 프로그램이 글자를 계산식으로 읽지 않게 한다. 쉼표와 따옴표가 든 이름도 한 칸에 들어간다.
 const cell = (value) => (typeof value === 'number' ? String(value) : `"${(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value).replaceAll('"', '""')}"`);
 
-/** 한 해의 의료비를 표 프로그램이 읽는 글자(CSV)로 만든다. 다녀온 날의 순서이고, 이름을 숨긴 방문은 이름을 쓰지 않는다. */
-export function medicalCsv(data, { visits, treatment, medicine, total }) {
-  const rows = visits.toReversed().map((visit) => [visitDate(visit), isHidden(visit, data) ? '병원 (이름 숨김)' : itemTitle(visit, data), visit.treatmentCost ?? '', visit.medicineCost ?? '', visitCost(visit)]);
+/** 한 해의 의료비를 표 프로그램이 읽는 글자(CSV)로 만든다. 다녀온 날의 순서이고, 이름을 숨긴 방문은 이름을 쓰지 않는다. methodNames는 낸 방법의 이름이다. */
+export function medicalCsv(data, { visits, treatment, medicine, total }, methodNames) {
+  const rows = visits.toReversed().map((visit) => [visitDate(visit), isHidden(visit, data) ? '병원 (이름 숨김)' : itemTitle(visit, data), visit.treatmentCost ?? '', visit.medicineCost ?? '', visitCost(visit), methodNames[visit.treatmentMethod] ?? '', methodNames[visit.medicineMethod] ?? '']);
   // 앞의 표시가 있어야 엑셀이 한글을 바르게 읽는다.
-  return `\ufeff${[['다녀온 날', '병원', '진료비', '약값', '합계'], ...rows, ['합계', '', treatment, medicine, total]].map((row) => row.map(cell).join(',')).join('\r\n')}\r\n`;
+  return `\ufeff${[['다녀온 날', '병원', '진료비', '약값', '합계', '진료비 낸 방법', '약값 낸 방법'], ...rows, ['합계', '', treatment, medicine, total, '', '']].map((row) => row.map(cell).join(',')).join('\r\n')}\r\n`;
 }
