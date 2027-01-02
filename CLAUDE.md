@@ -46,7 +46,7 @@ node screen-check/run.js
 - `js/rules/pastpayments.js` 지난 납부 한꺼번에 넣기
 - `js/rules/pensions.js` 연금의 처음 받는 달, 보증 기간, 입금 예정일, 확인할 입금, 입금 확인과 취소, 달과 해의 합계
 - `js/rules/pastdeposits.js` 지난 입금 한꺼번에 넣기
-- `js/rules/pastvisits.js` 지난 방문 한꺼번에 넣기: 카드 내역에서 복사한 글의 날짜와 금액 짝짓기, 넣을 수 있는 날, 빈 금액 채우기와 되돌리기
+- `js/rules/pastvisits.js` 지난 방문 한꺼번에 넣기: 카드 내역에서 복사한 글의 날짜와 금액 짝짓기, 넣을 수 있는 날, 빈 금액 채우기와 되돌리기. 못 읽는 모양을 만나면 `test/cardtext.test.js`에 지어낸 글로 더한다
 - `js/rules/holidays.js` 주말, 공휴일, 대체공휴일 계산, 요일의 색을 달리할 날
 - `js/rules/bill.js` 고지서 글자에서 금액과 납부기한 찾기
 - `js/rules/aliases.js` 병원·납부 대상·생활 종류를 부르는 다른 말: 나누기, 서로 겹치지 않는지 검사

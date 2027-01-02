@@ -35,11 +35,11 @@ test('기간, 합계, 시각은 세지 않고 적힌 건수와 견준다', () =>
   assert.deepEqual(read('안녕하세요').rows, []);
 });
 
-test('짝을 정하지 못하면 금액을 비우고, 취소와 같은 날의 두 건을 알린다', () => {
+test('짝을 정하지 못하면 금액을 비우고, 취소를 알리며, 같은 날의 두 건은 더하지 않고 묻는다', () => {
   assert.deepEqual(pairs('2026.12.17\n2026.11.05\n2026.10.08\n10,000원\n9,000원'), [['2026-12-17', null], ['2026-11-05', null], ['2026-10-08', null]]);
   const [first, second] = read('2026.12.17\n예시의원 10,000원\n예시의원 -10,000원 취소\n2026.11.05\n예시의원 9,000원').rows;
   assert.deepEqual([first.isCancelled, second.isCancelled], [true, false]);
-  assert.deepEqual(read('2026.12.17\n예시의원 10,000원\n예시의원 2,000원').rows, [{ date: '2026-12-17', amount: 12000, isCancelled: false, count: 2 }]);
+  assert.deepEqual(read('2026.12.17\n예시의원 10,000원\n예시의원 2,000원').rows, [{ date: '2026-12-17', amount: null, isCancelled: false, count: 2, choices: [10000, 2000] }]);
 });
 
 const visit = (date, extra = {}) => ({ ...createItem({ type: 'visit', clinicId: 'a', dueDate: date }, `v-${date}`), ...extra });
