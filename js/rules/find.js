@@ -26,7 +26,7 @@ export const FEATURES = [
   { key: 'pensions', name: '연금 입금', path: '아래 메뉴 → 연금', words: '받은 돈 노후 통장 수입' },
   { key: 'claims', name: '실손보험 청구', path: RECORD, words: '실비 보험금 병원비 청구 입금 실손24' },
   { key: 'medicalYear', name: '한 해 의료비 정리', path: RECORD, words: '연말정산 병원비 약값 진료비 엑셀 표 파일 영수증' },
-  { key: 'clinics', name: '병원 관리', path: MANAGE, words: '전화번호 주소 의원 치과 물어볼 것 질문 진료 추가 새로 넣기 지난 방문 카드 내역 붙여넣기' },
+  { key: 'clinics', name: '병원 관리', path: MANAGE, words: '전화번호 주소 의원 치과 물어볼 것 질문 진료 추가 새로 넣기 지난 방문 카드 내역 붙여넣기 다녀온 내역 조회 기간별' },
   { key: 'medicines', name: '약 관리', path: MANAGE, words: '영양제 알레르기 부작용 사진 모양 색 햇살 효능 꼭 챙길 약 자세히' },
   { key: 'hospital', name: '병원에서 보여 주기', path: '약 관리', words: '먹는 약 목록 진료실 의사 보여주기' },
   { key: 'measures', name: '혈압·혈당 적기', path: `${RECORD} → 혈압·혈당·검사`, words: '평균 기록 재기 당뇨 고혈압 맥박 지난 방문 비교' },

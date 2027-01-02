@@ -7,6 +7,7 @@ import { createCatalogList } from './catalog.js';
 import { button, h, labeled } from './dom.js';
 import { formatDate } from './format.js';
 import { questionsButton } from './questions.js';
+import { visitLogButton } from './visit-log.js';
 import { showToast } from './toast.js';
 import { kindBadge } from './kind.js';
 
@@ -31,6 +32,7 @@ function clinicCard(clinic, data, today, actions) {
     h('p', {}, labeled('일정', `방문 ${visits}건 · 약 ${medicines}건`)),
     aliasLine(clinic),
     clinic.memo ? h('p', { class: 'card-memo' }, clinic.memo) : null,
+    visitLogButton(data, clinic, actions),
     questionsButton(data, clinic.id, clinic.name, actions),
     h('div', { class: 'entry-actions' },
       clinic.phone ? callLink(clinic.name, clinic.phone) : null,

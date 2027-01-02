@@ -15,6 +15,18 @@ export function visitedIn(items, period) {
     .sort((a, b) => (visitDate(a) < visitDate(b) ? 1 : -1));
 }
 
+/**
+ * 병원 하나에 다녀온 내역. from과 to는 'YYYY-MM'이고 둘 다 그 달을 포함하며, 비우면 끝이 없다. 금액을 적지 않은 방문도 넣는다.
+ * { visits: 최근 것부터, total, treatment, medicine, missing: 금액을 적지 않은 수 }를 돌려준다.
+ */
+export function clinicLog(data, clinicId, { from = '', to = '' } = {}) {
+  const visits = visitedIn(data.items, '').filter((visit) => {
+    const month = visitDate(visit).slice(0, 7);
+    return visit.clinicId === clinicId && (from === '' || month >= from) && (to === '' || month <= to);
+  });
+  return { ...byCost(visits), missing: visits.filter((visit) => !hasCost(visit)).length };
+}
+
 /** 금액을 적은 방문의 합계. */
 export const medicalTotal = (visits) => visits.reduce((sum, visit) => sum + visitCost(visit), 0);
 

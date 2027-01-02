@@ -5,7 +5,7 @@ import { finishItem, undoCompleteAndAdded, updateItem } from '../js/rules/change
 import { completeItem, undoComplete } from '../js/rules/completion.js';
 import { parseCosts, parseForm } from '../js/rules/form.js';
 import { createItem, emptyData, upgradeData, validateData } from '../js/rules/items.js';
-import { medicalByClinic, medicalCsv, medicalYear, visitedIn } from '../js/rules/medical.js';
+import { clinicLog, medicalByClinic, medicalCsv, medicalYear, visitedIn } from '../js/rules/medical.js';
 import { monthPayments } from '../js/rules/payments.js';
 import { categoryTrend, yearPayments } from '../js/rules/paystats.js';
 
@@ -156,4 +156,12 @@ test('한 해의 낸 방법별 합계는 적지 않은 것을 따로 두고, 하
   assert.deepEqual(methods, [{ method: 'card', total: 5300 }, { method: 'cash', total: 7000 }, { method: null, total: 40 }]);
   assert.equal(methods.reduce((sum, entry) => sum + entry.total, 0), total);
   assert.deepEqual(medicalYear(dataWith(visit('1', 'a', '2027-01-10', 5000)), '2027').methods, []);
+});
+
+test('병원 하나의 내역은 다녀온 것만 기간으로 거르고, 금액을 적지 않은 것도 센다', () => {
+  const ids = (range) => clinicLog(data, 'a', range).visits.map(({ id }) => id);
+  assert.deepEqual(ids(), ['2', '8', '1']); // 7은 아직 다녀오지 않았고, 8은 예정보다 먼저 다녀와 1월이다.
+  assert.deepEqual([ids({ from: '2027-02' }), ids({ to: '2027-01' }), ids({ from: '2027-01', to: '2027-01' }), ids({ from: '2026-01', to: '2026-12' })], [['2'], ['8', '1'], ['8', '1'], []]);
+  const { total, treatment, medicine, missing } = clinicLog(data, 'b', {});
+  assert.deepEqual([total, treatment, medicine, missing], [30900, 900, 30000, 1]);
 });
