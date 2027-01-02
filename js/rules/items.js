@@ -3,7 +3,7 @@
 import { particle } from './words.js';
 import { daysForMonths, isOccurrence, isValidDate, medicineEndDate } from './dates.js';
 
-export const SCHEMA_VERSION = 28;
+export const SCHEMA_VERSION = 29;
 
 const DATA_KEYS = ['schemaVersion', 'clinics', 'medicines', 'allergies', 'payees', 'payKinds', 'pensions', 'deposits', 'items', 'doseTimes', 'doses', 'questions', 'measures', 'measureRanges', 'claims', 'labTests', 'labs', 'meterReadings', 'lifeKinds', 'notes'];
 const COMMON_KEYS = ['id', 'type', 'title', 'dueDate', 'sensitive', 'memo', 'completedAt', 'nextId'];
@@ -71,8 +71,9 @@ export const MAX_READING = 9999999;
 export const COST_METHODS = ['card', 'cash', 'transfer'];
 
 /** 짧은 메모의 구분과 글자 수의 한도. */
-export const NOTE_KINDS = ['diary', 'idea'];
+export const NOTE_KINDS = ['diary', 'idea', 'outing'];
 export const MAX_NOTE_LENGTH = 200;
+export const MAX_PLACE_LENGTH = 40;
 
 /** 말로 찾을 때 함께 볼 다른 말의 수와 글자 수의 한도. */
 export const MAX_ALIASES = 5;
@@ -316,6 +317,12 @@ function upgradeTo28(data) {
   return { ...data, schemaVersion: 28, items };
 }
 
+// 28 → 29: 일기·아이디어에 나들이의 간 곳(place)과 사진의 이름(photoId)을 더한다.
+function upgradeTo29(data) {
+  const notes = Array.isArray(data.notes) ? data.notes.map((note) => (isObject(note) ? { ...note, place: note.place ?? null, photoId: note.photoId ?? null } : note)) : data.notes;
+  return { ...data, schemaVersion: 29, notes };
+}
+
 /** 예전 버전의 데이터를 지금 형식으로 바꾼다. 형식 검사는 하지 않는다. */
 export function upgradeData(data) {
   if (!isObject(data) || !Array.isArray(data.items)) return data;
@@ -347,6 +354,7 @@ export function upgradeData(data) {
   if (upgraded.schemaVersion === 25) upgraded = upgradeTo26(upgraded);
   if (upgraded.schemaVersion === 26) upgraded = { ...upgraded, schemaVersion: 27 }; // 내는 방법에 카드 납부(card)가 생겼다. 있던 값은 그대로다.
   if (upgraded.schemaVersion === 27) upgraded = upgradeTo28(upgraded);
+  if (upgraded.schemaVersion === 28) upgraded = upgradeTo29(upgraded);
   return upgraded;
 }
 
@@ -599,9 +607,12 @@ function validateMeasureRanges(ranges) {
 }
 
 function validateNote(note) {
-  const isRight = isObject(note) && hasExactKeys(note, ['id', 'kind', 'date', 'text']) && isNonEmptyText(note.id) && NOTE_KINDS.includes(note.kind) && isValidDate(note.date)
-    && isNonEmptyText(note.text) && [...note.text].length <= MAX_NOTE_LENGTH;
-  return isRight ? null : '일기·아이디어가 올바르지 않습니다.';
+  const isRight = isObject(note) && hasExactKeys(note, ['id', 'kind', 'date', 'text', 'place', 'photoId']) && isNonEmptyText(note.id) && NOTE_KINDS.includes(note.kind) && isValidDate(note.date)
+    && typeof note.text === 'string' && [...note.text].length <= MAX_NOTE_LENGTH
+    // 간 곳과 사진은 나들이에만 있고, 나들이는 글을 비울 수 있다.
+    && (note.kind === 'outing' ? isNonEmptyText(note.place) && [...note.place].length <= MAX_PLACE_LENGTH && (note.photoId === null || isNonEmptyText(note.photoId))
+      : isNonEmptyText(note.text) && note.place === null && note.photoId === null);
+  return isRight ? null : '일기·아이디어·나들이가 올바르지 않습니다.';
 }
 
 function validateLifeKind(kind) {
@@ -724,7 +735,7 @@ export function validateData(data) {
     ?? validateMeasureRanges(data.measureRanges)
     ?? validateList(data.labTests, validateLabTest, '검사 항목', labTestIds)
     ?? validateList(data.labs, validateLab, '검사 결과', new Set())
-    ?? validateList(data.notes, validateNote, '일기·아이디어', new Set())
+    ?? validateList(data.notes, validateNote, '일기·아이디어·나들이', new Set())
     ?? validateList(data.lifeKinds, validateLifeKind, '생활 종류', lifeKindIds)
     ?? validateList(data.meterReadings, validateReading, '지침', new Set())
     ?? validateList(data.claims, validateClaim, '실손보험 청구 표시', new Set())

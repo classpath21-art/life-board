@@ -48,3 +48,9 @@ export async function lockText(text, { key, salt, rounds }) {
 export async function unlockText(file, password) {
   return decrypt(await deriveKey(password, toBytes(file.salt), file.rounds), file);
 }
+
+/** 같은 열쇠로 잠근 파일 여럿을 비밀번호 한 번으로 연다. 맞으면 파일을 여는 함수를, 틀리면 null을 돌려준다. */
+export async function openLocked(file, password) {
+  const key = await deriveKey(password, toBytes(file.salt), file.rounds);
+  return await decrypt(key, file) === null ? null : (other) => decrypt(key, other);
+}

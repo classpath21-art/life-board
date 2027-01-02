@@ -24,6 +24,7 @@ export const FEATURE_VIEWS = {
   pensions: ['bank', 'pension', (actions) => actions.pensions()],
   meter: ['card', 'payment', (actions) => actions.meter('gas')],
   notes: ['note', 'evening', (actions) => actions.notes()],
+  outings: ['camera', 'evening', (actions) => actions.outings()],
   claims: ['card', 'payment', (actions) => actions.claims()],
   medicalYear: ['hospital', 'visit', (actions) => actions.medicalYear(todayLocal().slice(0, 4))],
   clinics: ['hospital', 'visit', (actions) => actions.clinics()],

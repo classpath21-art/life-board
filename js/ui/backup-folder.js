@@ -14,17 +14,42 @@ export async function pickFolder(scope = globalThis) {
   }
 }
 
-/** 저장한 뒤 다시 읽어 내용이 같으면 true. 쓰다가 실패한 파일은 정상 백업으로 보이지 않게 지운다. */
-export async function saveToFolder(folder, fileName, text) {
-  const mode = { mode: 'readwrite' };
+const MODE = { mode: 'readwrite' };
+
+/** 폴더에 쓸 수 있는지. 허락이 풀렸으면 묻는다. 누른 직후에만 물을 수 있다. */
+export async function canUseFolder(folder) {
+  try {
+    return await folder.queryPermission(MODE) === 'granted' || await folder.requestPermission(MODE) === 'granted';
+  } catch {
+    return false;
+  }
+}
+
+/** 이름이 같고 비어 있지 않은 파일이 있는지. */
+export async function isInFolder(folder, fileName) {
+  try {
+    return (await (await folder.getFileHandle(fileName)).getFile()).size > 0;
+  } catch {
+    return false;
+  }
+}
+
+function isSame(a, b) {
+  const [left, right] = [new Uint8Array(a), new Uint8Array(b)];
+  return left.length === right.length && left.every((byte, index) => byte === right[index]);
+}
+
+/** content는 글자나 사진의 ArrayBuffer이다. 저장한 뒤 다시 읽어 내용이 같으면 true. 쓰다가 실패한 파일은 정상 백업으로 보이지 않게 지운다. */
+export async function saveToFolder(folder, fileName, content) {
   let file = null;
   try {
-    if (await folder.queryPermission(mode) !== 'granted' && await folder.requestPermission(mode) !== 'granted') return false;
+    if (!await canUseFolder(folder)) return false;
     file = await folder.getFileHandle(fileName, { create: true });
     const writer = await file.createWritable();
-    await writer.write(text);
+    await writer.write(content);
     await writer.close();
-    if (await (await file.getFile()).text() === text) return true;
+    const saved = await file.getFile();
+    if (typeof content === 'string' ? await saved.text() === content : isSame(content, await saved.arrayBuffer())) return true;
   } catch {
     // 폴더가 지워졌거나 허락이 풀렸거나 공간이 모자란다.
   }

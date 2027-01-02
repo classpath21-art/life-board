@@ -7,6 +7,7 @@ import { h } from './dom.js';
 import { formatFullDate } from './format.js';
 import { appIcon, backTo, pageHead } from './heading.js';
 import { createLettersPicker } from './letters.js';
+import { photoBackupNote } from './photo-backup.js';
 import { storageProblem } from './problem.js';
 import { createReadSetting } from './read-aloud.js';
 import { row } from './row.js';
@@ -51,12 +52,13 @@ export function createReadPage({ loadReadAloud, actions }) {
   };
 }
 
-export function createBackupPage({ load, loadLastBackup, loadBackupCycle, getBackupFolder, getBackupLock, actions }) {
+export function createBackupPage({ load, photos, loadLastBackup, loadBackupCycle, getBackupFolder, getBackupLock, actions }) {
   const status = h('div');
   const lastBackup = h('span');
   const folderNote = h('span');
   const lockNote = h('span');
   const cycleNote = h('span');
+  const photoNote = h('span');
   const exportButton = row('save', 'medicine', '백업 파일 저장', lastBackup, actions.exportFile);
   const fileError = h('p', { class: 'field-error', role: 'alert', hidden: true });
   const picker = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-label': '백업 파일 고르기' });
@@ -84,6 +86,7 @@ export function createBackupPage({ load, loadLastBackup, loadBackupCycle, getBac
     folderNote.textContent = folder ? `${folder.name} 폴더에 저장합니다` : '정하지 않음 (다운로드 폴더에 저장)';
     lockNote.textContent = backupLockLabel(getBackupLock());
     cycleNote.textContent = backupCycleLabel(loadBackupCycle());
+    photoNote.textContent = result.ok ? photoBackupNote(photos.status(result.data.notes)) : '기록을 읽을 수 없습니다';
     exportButton.disabled = !result.ok;
   }
 
@@ -92,6 +95,7 @@ export function createBackupPage({ load, loadLastBackup, loadBackupCycle, getBac
       status,
       h('div', { class: 'sheet' },
         exportButton,
+        row('camera', 'medicine', '사진 백업', photoNote, actions.photoBackup),
         row('restore', 'visit', '백업 파일에서 복원', '지금 내용을 파일의 내용으로 모두 바꿉니다', () => picker.click()),
         // 폴더를 고를 수 없는 브라우저에서는 보이지 않는다.
         canPickFolder() ? row('folder', 'morning', '백업 폴더', folderNote, actions.chooseBackupFolder) : null,
@@ -100,11 +104,10 @@ export function createBackupPage({ load, loadLastBackup, loadBackupCycle, getBac
         picker,
         fileError),
       h('div', { class: 'backup-tips' },
-        h('p', {}, '백업할 때마다 새 파일이 생깁니다. 최근 두세 개만 두고 오래된 것은 휴대폰의 파일 앱에서 지우세요.'),
-        h('p', {}, '최근 파일 하나는 PC나 USB에도 복사해 두세요.')),
+        h('p', {}, '백업 파일은 최근 두세 개만 두고 오래된 것은 파일 앱에서 지우세요. 하나는 PC나 USB에도 복사해 두세요.')),
       // 잘못 누르지 않게 맨 아래에 따로 둔다.
       h('section', {}, h('h2', { class: 'section-title' }, '모두 지우기'), h('div', { class: 'sheet' },
-        row('trash', 'danger', '전체 삭제', '등록하고 적은 것을 모두 지우고 앱 잠금과 백업 파일 잠금도 끕니다', actions.clearAll)))),
+        row('trash', 'danger', '전체 삭제', '기록과 사진을 모두 지우고 잠금도 끕니다', actions.clearAll)))),
     refresh,
   };
 }
@@ -133,6 +136,7 @@ export function createAboutPage({ load, getKeepState, actions }) {
       keep), h('div', { class: 'sheet' }, h('div', { class: 'sheet-body about-list' },
       note('저장되는 곳', '일정은 이 기기의 이 브라우저에만 있습니다. 브라우저 데이터를 지우거나 기기를 바꾸면 사라지며, 다른 기기와 맞춰지지 않습니다.'),
       note('백업 파일', '백업 파일은 처음에는 잠겨 있지 않아 가진 사람이 모두 볼 수 있습니다. 백업과 복원의 백업 파일 잠금에서 비밀번호로 잠글 수 있고, 비밀번호를 잊으면 그 파일은 열 수 없습니다. 전체 삭제를 해도 내려받은 백업 파일은 지워지지 않습니다.'),
+      note('나들이 사진', '사진은 백업 파일에 들어가지 않습니다. 백업과 복원의 사진 백업에서 따로 저장하세요. 나들이를 지우거나 사진을 바꾸면 전의 사진은 7일 뒤에 지웁니다.'),
       note('앱 잠금', '화면을 가리는 잠금입니다. 기록을 암호로 바꾸지는 않으니 휴대폰의 화면 잠금도 함께 쓰세요.'),
       note('백업에 없는 것', '화면 밝기, 글자체와 크기, 해 그림의 모양, 접고 펼친 모습, 자주 쓰는 것, 혈압·혈당의 평균 낼 기록과 기준 병원, 앱 잠금, 백업 파일 잠금, 음성 설정은 백업 파일에 들어가지 않습니다. 휴대폰을 바꾸면 다시 고르세요.'),
       note('밖으로 나가는 것', '일정과 금액은 밖으로 보내지 않습니다. 다만 구글 음성 인식을 켜면 말하는 동안의 목소리가 구글 서버로 가고, 읽어 주기를 켜면 휴대폰의 음성에 따라 읽는 약 설명이 음성 회사의 서버로 갈 수 있습니다. 둘 다 전체의 환경 설정에서 끕니다.'),

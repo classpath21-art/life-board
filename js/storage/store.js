@@ -1,4 +1,4 @@
-// 저장소. 저장 방식(localStorage, 백업 폴더와 백업을 잠그는 열쇠만 IndexedDB)을 아는 유일한 파일이다.
+// 저장소. 저장 방식(기록은 localStorage, 나들이 사진과 백업 폴더와 백업을 잠그는 열쇠는 IndexedDB)을 아는 유일한 파일이다.
 // 다른 방식으로 바꿀 때는 아래 함수들의 약속을 지키며 이 파일만 바꾼다.
 
 import { isValidDate } from '../rules/dates.js';
@@ -502,26 +502,74 @@ export function createStore(backend = browserBackend) {
   return { load, save, restoreBackup, replaceAll, clearAll, loadLastBackup, saveLastBackup, loadTheme, saveTheme, loadLetters, saveLetters, loadFolds, saveFolds, loadSunStyle, saveSunStyle, loadFavorites, saveFavorites, loadMeasurePlace, saveMeasurePlace, loadMeasureView, saveMeasureView, loadMeasureClinic, saveMeasureClinic, loadInstall, saveInstall, loadBackupCycle, saveBackupCycle, loadReminded, saveReminded, loadDirectVoice, saveDirectVoice, loadVoiceWait, saveVoiceWait, loadReadAloud, saveReadAloud, loadLock, saveLock, loadBackupLock, saveBackupLock };
 }
 
+/** 표 여럿을 한 번에 다루는 IndexedDB. act는 표의 이름마다의 표를 받아 요청을 만들고, 그 결과를 돌려준다. */
+function openTables(getDatabase, name, tables) {
+  return (mode, act) => new Promise((resolve, reject) => {
+    const opening = getDatabase().open(name, 1);
+    opening.onupgradeneeded = () => tables.forEach((table) => opening.result.createObjectStore(table));
+    opening.onerror = () => reject(opening.error);
+    opening.onsuccess = () => {
+      const database = opening.result;
+      const transaction = database.transaction(tables, mode);
+      const request = act(Object.fromEntries(tables.map((table) => [table, transaction.objectStore(table)])));
+      transaction.oncomplete = () => { database.close(); resolve(request?.result); };
+      transaction.onabort = () => { database.close(); reject(transaction.error); };
+    };
+  });
+}
+
+/**
+ * 나들이 사진. 글자 저장소(localStorage)는 좁아서 사진이 쌓이면 기록까지 저장하지 못하게 되므로 사진만 IndexedDB에 둔다.
+ * 한 장은 큰 사진(full)과 목록에 쓸 작은 사진(thumb)의 ArrayBuffer이고, info는 { id, size, savedAt: 백업한 날이나 null, unusedSince: 기록에서 빠진 날이나 null }이다.
+ */
+export function createPhotoStore(getDatabase = () => indexedDB) {
+  const run = openTables(getDatabase, 'lifeboard:photos', ['full', 'thumb', 'info']);
+  const read = async (table, id) => {
+    try {
+      return await run('readonly', (tables) => tables[table].get(id)) ?? null;
+    } catch {
+      return null;
+    }
+  };
+  const write = async (act, message) => {
+    try {
+      await run('readwrite', act);
+      return { ok: true };
+    } catch (error) {
+      return failure(error?.name === 'QuotaExceededError' ? 'full' : 'write-failed', error?.name === 'QuotaExceededError' ? '사진을 저장할 자리가 모자랍니다. 적은 기록은 그대로입니다.' : message);
+    }
+  };
+  return {
+    add: (id, { full, thumb }, savedAt = null) => write((tables) => {
+      tables.full.put(full, id);
+      tables.thumb.put(thumb, id);
+      tables.info.put({ id, size: full.byteLength, savedAt, unusedSince: null }, id);
+    }, '사진을 저장하지 못했습니다. 다시 시도해 주세요.'),
+    /** 없거나 읽지 못하면 null. */
+    loadFull: (id) => read('full', id),
+    loadThumb: (id) => read('thumb', id),
+    /** 읽지 못하면 null. 사진이 없는 것과 다르다. */
+    async infos() {
+      try {
+        return await run('readonly', (tables) => tables.info.getAll());
+      } catch {
+        return null;
+      }
+    },
+    /** infos는 바꾼 info들이다. */
+    saveInfos: (infos) => write((tables) => infos.forEach((info) => tables.info.put(info, info.id)), '사진의 상태를 저장하지 못했습니다.'),
+    remove: (ids) => write((tables) => ids.forEach((id) => Object.values(tables).forEach((table) => table.delete(id))), '사진을 지우지 못했습니다.'),
+    clear: () => write((tables) => Object.values(tables).forEach((table) => table.clear()), '나들이 사진을 지우지 못했습니다. 다시 시도해 주세요.'),
+  };
+}
+
 /**
  * 고른 백업 폴더와 백업을 잠그는 열쇠. 글자가 아니라서 localStorage에 넣을 수 없어 이것만 IndexedDB에 둔다.
  * 일정은 여기에 넣지 않는다. 읽지 못하면 고르지 않은 것으로 본다.
  */
 export function createFolderStore(getDatabase = () => indexedDB) {
-  const NAME = 'lifeboard:folder';
-  const TABLE = 'folder';
-
-  const run = (mode, act) => new Promise((resolve, reject) => {
-    const opening = getDatabase().open(NAME, 1);
-    opening.onupgradeneeded = () => opening.result.createObjectStore(TABLE);
-    opening.onerror = () => reject(opening.error);
-    opening.onsuccess = () => {
-      const database = opening.result;
-      const transaction = database.transaction(TABLE, mode);
-      const request = act(transaction.objectStore(TABLE));
-      transaction.oncomplete = () => { database.close(); resolve(request.result); };
-      transaction.onabort = () => { database.close(); reject(transaction.error); };
-    };
-  });
+  const runTables = openTables(getDatabase, 'lifeboard:folder', ['folder']);
+  const run = (mode, act) => runTables(mode, ({ folder }) => act(folder));
 
   return {
     async load() {

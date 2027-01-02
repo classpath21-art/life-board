@@ -335,7 +335,7 @@ export function askBackupFolder(folder) {
       ] : null)), { hasClose: true });
 }
 
-const COUNT_LABEL = { items: ['일정', '건'], clinics: ['병원', '곳'], medicines: ['약', '종'], allergies: ['알레르기·부작용', '개'], payees: ['납부 대상', '개'], pensions: ['연금', '개'], deposits: ['입금 기록', '건'], doses: ['복용 기록', '건'], questions: ['물어볼 것', '개'], measures: ['혈압·혈당', '건'], claims: ['실손보험 청구 표시', '건'], labs: ['검사 결과', '장'], meterReadings: ['계량기 지침', '건'], notes: ['일기·아이디어', '개'] };
+const COUNT_LABEL = { items: ['일정', '건'], clinics: ['병원', '곳'], medicines: ['약', '종'], allergies: ['알레르기·부작용', '개'], payees: ['납부 대상', '개'], pensions: ['연금', '개'], deposits: ['입금 기록', '건'], doses: ['복용 기록', '건'], questions: ['물어볼 것', '개'], measures: ['혈압·혈당', '건'], claims: ['실손보험 청구 표시', '건'], labs: ['검사 결과', '장'], meterReadings: ['계량기 지침', '건'], notes: ['일기·아이디어·나들이', '개'] };
 const countText = (counts) => Object.entries(counts).map(([name, count]) => `${COUNT_LABEL[name][0]} ${count}${COUNT_LABEL[name][1]}`).join(', ');
 
 /** "2026년 12월 26일 (토) · 2일 전". */
@@ -391,8 +391,8 @@ export function confirmClear({ current, lastBackup, onBackup }) {
   showLast(lastBackup);
   return confirm('모두 지우기 전에 확인해 주세요', [
     h('p', {}, labeled('지워지는 것', current ? countText(countData(current)) : '저장된 모든 내용(읽을 수 없어 수는 알 수 없습니다)')),
-    h('p', {}, '앱 잠금을 켰으면 잠금도 함께 꺼집니다.'),
-    h('p', {}, labeled('남는 것', '내려받은 백업 파일')),
+    h('p', {}, '나들이 사진도 지우고, 앱 잠금을 켰으면 잠금도 함께 꺼집니다.'),
+    h('p', {}, labeled('남는 것', '저장해 둔 백업 파일과 사진 파일')),
     last,
     h('p', { class: 'warning' }, '주의: 지운 뒤에는 되돌릴 수 없습니다.'),
     current ? backupFirst(onBackup, () => showLast(todayLocal())) : null,

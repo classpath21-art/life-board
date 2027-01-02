@@ -16,7 +16,7 @@ export const FAVORITE_ITEMS = {
   measures: ['heart', 'visit', '혈압·혈당·검사'],
   payees: ['card', 'payment', '납부 대상 관리'],
   meter: ['card', 'payment', '가스비와 지침'],
-  notes: ['note', 'evening', '일기·아이디어'],
+  notes: ['note', 'evening', '일기·아이디어·나들이'],
   claims: ['card', 'payment', '실손보험 청구'],
   pensionList: ['bank', 'pension', '연금 관리'],
   calories: ['food', 'noon', '칼로리·당 찾기'],
