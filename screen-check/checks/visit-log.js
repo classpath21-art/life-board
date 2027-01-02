@@ -22,9 +22,33 @@ export default async function check(open) {
   };
   await openLog();
   assert.equal(await app.title(), '다녀온 내역');
-  await app.has('2026년 3번 다녀왔습니다 24,000원 진료비 19,000원 약값 5,000원 금액을 적지 않은 방문 1건은 합계에 없습니다.');
+  await app.has('2026년 3번 다녀왔습니다 24,000원 진료비 2번 19,000원 약값 1번 5,000원 금액을 적지 않은 방문 1건은 합계에 없습니다.');
   await app.has('9월 9일 (수) 15,000원 정기 검진 들은 말: 석 달 뒤에 다시 검사하기로 함 진료비 10,000원 (카드) · 약값 5,000원 (현금) 수정');
   await app.look('1-year');
+
+  // 합계의 약값을 누르면 약값을 적은 날만 그 금액으로 나오고, 기간을 바꾸거나 방문을 고치고 와도 그대로이다.
+  const rows = () => main.locator('.group button.row').count();
+  await button(/^약값 1번/).click();
+  await app.has('약값만 봅니다. 적지 않은 방문 2건은 뺐습니다.');
+  await app.has('9월 9일 (수) 5,000원 정기 검진 들은 말: 석 달 뒤에 다시 검사하기로 함 약값 5,000원 (현금) 수정');
+  await app.has('2026년 3번 다녀왔습니다 24,000원');
+  assert.equal(await rows(), 1);
+  await app.look('1-medicine');
+  await main.locator('.group button.row').click();
+  await page.locator('.back-to').click();
+  await app.has('약값만 봅니다');
+  await button('지난해').click();
+  await app.has('이 기간에 적은 약값이 없습니다. 적지 않은 방문 1건은 뺐습니다.');
+  assert.equal(await rows(), 0);
+  await app.look('1-medicine-none');
+  await button('모두 보기').click();
+  assert.equal(await rows(), 1);
+  assert.equal(await button(/^약값/).count(), 0);
+  await button('올해').click();
+  await button(/^진료비 2번/).click();
+  assert.equal(await rows(), 2);
+  await button(/^진료비 2번만/).click();
+  assert.equal(await rows(), 3);
 
   await button('지난해').click();
   await app.has('2025년 1번 다녀왔습니다 7,000원');
@@ -75,5 +99,6 @@ export default async function check(open) {
   await button('아주 크게').click();
   await openLog();
   await button('기간').click();
+  await button(/^약값 1번/).click();
   await app.look('5-largest');
 }
